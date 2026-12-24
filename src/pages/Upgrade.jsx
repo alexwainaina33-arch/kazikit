@@ -1,6 +1,7 @@
 ﻿import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
+import { verifyPurchase } from '../api/server'
 import toast from 'react-hot-toast'
 
 export default function Upgrade() {
@@ -35,26 +36,21 @@ export default function Upgrade() {
       ref: `kk_${productKey}_${user.id}_${Date.now()}`,
       callback: async res => {
         try {
-          await pb.collection('kk_subscriptions').create({
-            user: user.id,
-            plan: productKey,
-            paystack_reference: res.reference,
-            expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
-            active: true,
-          })
-          toast.success(`✅ ${product.name} unlocked!`)
+          await verifyPurchase(res.reference, productKey)
+          toast.success(`Payment verified — ${product.name} unlocked!`)
           setPurchases(prev => [...prev, { plan: productKey }])
 
-          // If CV or bundle download, trigger print
-          if (['cv_download','bundle'].includes(productKey)) {
+          if (['cv_download', 'bundle'].includes(productKey)) {
             setTimeout(() => {
               toast('Opening your CV for printing…', { icon: '🖨️' })
               window.dispatchEvent(new CustomEvent('kk_print_cv'))
             }, 1200)
           }
-        } catch {
-          toast.error('Payment received but activation failed. Email hello@kazikit.co.ke')
-        } finally { setLoading(null) }
+        } catch (error) {
+          toast.error(error.message || 'Payment verification is pending. Contact support if you were charged.')
+        } finally {
+          setLoading(null)
+        }
       },
       onClose: () => { toast('Payment cancelled'); setLoading(null) },
     })
@@ -73,15 +69,6 @@ export default function Upgrade() {
     <div>
       <div className="page-title">Buy What You Need</div>
       <p className="page-sub">No subscription. No monthly charge. Pay once for exactly what you need.</p>
-
-      {/* Test mode */}
-      <div style={{ background: 'var(--amber-light)', border: '1px solid #E8C080', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 20, display: 'flex', gap: 10 }}>
-        <span style={{ fontSize: 18 }}>🧪</span>
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--amber)', marginBottom: 2 }}>TEST MODE — no real money charged</div>
-          <p style={{ fontSize: 12, color: '#7A5020' }}>Test card: <strong>4084 0840 8408 4081</strong> · Any future expiry · CVV: 408 · PIN: 0000</p>
-        </div>
-      </div>
 
       {/* Free reminder */}
       <div style={{ background: 'var(--green-light)', border: '1px solid #A8D5B8', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 24, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
