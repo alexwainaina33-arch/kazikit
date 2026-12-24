@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
 import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
-import { generateCoverLetter, verifyPurchase } from '../api/server'
+import { generateCoverLetter, unlockCoverLetter, verifyPurchase } from '../api/server'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -20,6 +20,7 @@ export default function CoverLetter() {
   const [role, setRole]             = useState('')
   const [tone, setTone]             = useState('professional')
   const [letter, setLetter]         = useState('')
+  const [letterToken, setLetterToken] = useState('')
   const [generating, setGenerating] = useState(false)
   const [paid, setPaid]             = useState(false)
   const [purchases, setPurchases]   = useState([])
@@ -70,8 +71,20 @@ export default function CoverLetter() {
         role,
         tone,
       })
-      setLetter(generated)
-      toast.success('Cover letter generated!')
+      setLetterToken(generated.token)
+      setLetter(generated.preview)
+      if (hasPaidAccess) {
+        try {
+          const fullLetter = await unlockCoverLetter(generated.token)
+          setLetter(fullLetter)
+          setPaid(true)
+          toast.success('Your full cover letter is ready.')
+        } catch (error) {
+          toast.error(error.message || 'Letter generated, but secure access could not be loaded. Try again.')
+        }
+      } else {
+        toast.success('Cover letter preview generated! Unlock to copy or download the full letter.')
+      }
     } catch (err) {
       console.error(err)
       toast.error('Generation failed — check your connection and try again')
@@ -102,8 +115,10 @@ export default function CoverLetter() {
         callback: async response => {
           try {
             await verifyPurchase(response.reference, 'cover_letter')
+            const fullLetter = await unlockCoverLetter(letterToken)
+            setLetter(fullLetter)
             setPaid(true)
-            toast.success('Payment verified. Your download is unlocked.')
+            toast.success('Payment verified. Your full letter is unlocked.')
           } catch (error) {
             toast.error(error.message || 'Payment verification is pending. Contact support if you were charged.')
           } finally {
@@ -313,7 +328,20 @@ export default function CoverLetter() {
                   <button onClick={generate} disabled={generating} style={{ fontSize: 12, background: 'var(--cream-dark)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--radius)', padding: '6px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
                     ↻ Regenerate
                   </button>
-                  {hasPaidAccess ? (
+                  {hasPaidAccess && !paid && letterToken ? (
+                    <button onClick={async () => {
+                      try {
+                        const fullLetter = await unlockCoverLetter(letterToken)
+                        setLetter(fullLetter)
+                        setPaid(true)
+                        toast.success('Your full cover letter is ready.')
+                      } catch (error) {
+                        toast.error(error.message || 'Could not unlock the letter. Try again.')
+                      }
+                    }} style={{ fontSize: 12, background: 'var(--forest)', border: 'none', color: 'white', borderRadius: 'var(--radius)', padding: '6px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
+                      ↻ Retry unlock
+                    </button>
+                  ) : hasPaidAccess ? (
                     <>
                       <button onClick={copyLetter} style={{ fontSize: 12, background: 'var(--green-light)', border: '1px solid #D5DEDA', color: 'var(--forest)', borderRadius: 'var(--radius)', padding: '6px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
                         {copied ? '✓ Copied!' : '📋 Copy'}
