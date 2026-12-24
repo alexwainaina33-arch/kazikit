@@ -12,8 +12,9 @@ export default async function handler(req, res) {
     if (typeof token !== 'string' || !token || token.length > 20000) {
       return res.status(400).json({ error: 'The cover letter session is invalid. Generate the letter again.' })
     }
-    if (!process.env.ANTHROPIC_API_KEY) {
-      throw new Error('The cover-letter encryption secret is not configured.')
+    const secret = process.env.KAZIKIT_COVER_LETTER_SECRET
+    if (!secret || secret.length < 32) {
+      throw new Error('KAZIKIT_COVER_LETTER_SECRET must be configured with at least 32 characters.')
     }
 
     const pocketBase = new PocketBase(process.env.POCKETBASE_URL || 'https://fieldtrack-kenya.fly.dev')
@@ -26,7 +27,7 @@ export default async function handler(req, res) {
       return res.status(402).json({ error: 'Purchase the cover-letter download or a qualifying bundle to unlock the full letter.' })
     }
 
-    const letter = openCoverLetter(token, user.id, process.env.ANTHROPIC_API_KEY)
+    const letter = openCoverLetter(token, user.id, secret)
     if (!letter) {
       return res.status(400).json({ error: 'This cover-letter session has expired or is invalid. Generate the letter again.' })
     }
