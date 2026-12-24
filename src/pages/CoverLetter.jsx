@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { pb, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
+import { pb } from '../api/pocketbase'
+import { generateCoverLetter, verifyPurchase } from '../api/server'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -68,60 +69,15 @@ export default function CoverLetter() {
       cvData.languages?.filter(l=>l.language).map(l => `Language: ${l.language} (${l.proficiency})`).join(', ') || '',
     ].filter(Boolean).join('\n')
 
-    const toneGuide = {
-      professional: 'formal and professional, suitable for a corporate Kenyan employer, third-person references to the company as appropriate',
-      confident: 'confident and direct, assertive about achievements, suitable for a sales or marketing role',
-      warm: 'warm, genuine, and personable — the tone of someone who cares about the mission, suitable for NGO or development sector',
-      concise: 'short, punchy, and direct — no fluff, suitable for a tech or startup company',
-    }[tone]
-
     try {
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 1000,
-          system: `You are an expert career coach specialising in East African job applications, particularly Kenya. You write highly targeted, authentic cover letters that connect a candidate's specific experience to a specific job. 
-
-Rules:
-- Write in the CANDIDATE'S voice, first person
-- Reference the COMPANY NAME and ROLE specifically — never use generic placeholders
-- Pull at least 2-3 specific details from the candidate's CV that directly match the job requirements
-- Reference at least 1 specific thing from the job description that shows you read it properly
-- For Kenyan context: mention Kenya, Nairobi, or East Africa where relevant and natural
-- Length: 3 paragraphs, 200-280 words total
-- Tone: ${toneGuide}
-- Opening: Do NOT start with "I am writing to apply for..." — find a stronger opening
-- Do NOT include the date, address blocks, or "Dear Hiring Manager" — just the letter body starting from the first paragraph
-- End with a call to action and sign-off: "Yours sincerely," then the candidate's name on the next line
-- Output ONLY the letter text, nothing else, no preamble, no commentary`,
-          messages: [{
-            role: 'user',
-            content: `Write a cover letter using this information:
-
-CANDIDATE CV:
-${cvSummary}
-
-TARGET COMPANY: ${company || 'the company in the job description'}
-TARGET ROLE: ${role || 'the role in the job description'}
-
-JOB DESCRIPTION:
-${jobDesc}
-
-Write the cover letter now.`
-          }]
-        })
+      const generated = await generateCoverLetter({
+        cvSummary,
+        jobDescription: jobDesc,
+        company,
+        role,
+        tone,
       })
-
-      if (!response.ok) {
-        const err = await response.json()
-        throw new Error(err.error?.message || 'Generation failed')
-      }
-
-      const data = await response.json()
-      const text = data.content?.[0]?.text || ''
-      setLetter(text)
+      setLetter(generated)
       toast.success('Cover letter generated!')
     } catch (err) {
       console.error(err)
@@ -142,16 +98,14 @@ Write the cover letter now.`
       ref: `kk_cover_${user.id}_${Date.now()}`,
       callback: async res => {
         try {
-          await pb.collection('kk_subscriptions').create({
-            user: user.id, plan: 'cover_letter',
-            paystack_reference: res.reference,
-            expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
-            active: true,
-          })
+          await verifyPurchase(res.reference, 'cover_letter')
           setPaid(true)
-          toast.success('Unlocked! You can now copy and download your letter.')
-        } catch { toast.error('Payment received but unlock failed. Email hello@kazikit.co.ke') }
-        finally { setPaying(false) }
+          toast.success('Payment verified. Your download is unlocked.')
+        } catch (error) {
+          toast.error(error.message || 'Payment verification is pending. Please contact support if you were charged.')
+        } finally {
+          setPaying(false)
+        }
       },
       onClose: () => { toast('Payment cancelled'); setPaying(false) },
     })
@@ -184,14 +138,6 @@ Write the cover letter now.`
         <p className="page-sub" style={{ marginBottom: 0 }}>
           Paste a job description. Get a professional cover letter in 30 seconds. Ksh 50 to download.
         </p>
-      </div>
-
-      {/* Test mode */}
-      <div style={{ background: 'var(--ochre-lite)', border: '1px solid var(--ochre)', borderRadius: 'var(--radius)', padding: '10px 16px', marginBottom: 20, display: 'flex', gap: 10, fontSize: 13 }}>
-        <span>🧪</span>
-        <div>
-          <strong style={{ color: 'var(--ochre)' }}>TEST MODE</strong> · Test card: 4084 0840 8408 4081 · Any future expiry · CVV: 408 · PIN: 0000
-        </div>
       </div>
 
       {/* CV missing warning */}
