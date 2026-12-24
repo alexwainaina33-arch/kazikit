@@ -343,7 +343,7 @@ export default function CoverLetter() {
                 )}
 
                 {/* Letter content */}
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 13, lineHeight: 1.9, color: '#10201C', whiteSpace: 'pre-wrap', filter: !paid ? 'blur(0)' : 'none' }}>
+                <div style={{ fontFamily: 'Georgia, serif', fontSize: 13, lineHeight: 1.9, color: '#10201C', whiteSpace: 'pre-wrap', filter: !hasPaidAccess ? 'blur(2px)' : 'none' }}>
                   <div style={{ marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border)' }}>
                     <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 16, color: 'var(--ink)', marginBottom: 2 }}>{cvData?.full_name}</div>
                     <div style={{ fontSize: 12, color: 'var(--text2)' }}>{cvData?.email} · {cvData?.phone}</div>
@@ -357,7 +357,7 @@ export default function CoverLetter() {
                 </div>
               </div>
 
-              {paid && (
+              {hasPaidAccess && (
                 <div style={{ padding: '12px 16px', background: 'var(--green-light)', borderTop: '1px solid #D5DEDA', fontSize: 12, color: 'var(--forest)', fontWeight: 600, textAlign: 'center' }}>
                   ✓ Unlocked — copy or download your letter above · Regenerate as many times as you like
                 </div>
