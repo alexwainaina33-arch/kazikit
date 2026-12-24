@@ -5,22 +5,22 @@ import toast from 'react-hot-toast'
 
 // ── Templates ────────────────────────────────────────────────────
 const TEMPLATES = {
-  modern:  { label: 'Modern',  accent: '#1D6A3A', hbg: '#1D6A3A', dark: false },
-  classic: { label: 'Classic', accent: '#1A4F8A', hbg: '#ffffff', dark: false },
-  bold:    { label: 'Bold',    accent: '#C17B2A', hbg: '#1A1814', dark: true  },
-  executive:{ label: 'Executive', accent: '#2C2C2C', hbg: '#2C2C2C', dark: true },
+  modern:  { label: 'Modern',  accent: '#0B3B32', hbg: '#0B3B32', dark: false },
+  classic: { label: 'Classic', accent: '#072A24', hbg: '#ffffff', dark: false },
+  bold:    { label: 'Bold',    accent: '#C8963E', hbg: '#072A24', dark: true  },
+  executive:{ label: 'Executive', accent: '#10201C', hbg: '#10201C', dark: true },
 }
 
 // ── Section definitions ───────────────────────────────────────────
 const SECTION_DEFS = {
-  summary:        { label: 'Profile Summary',      icon: '👤', color: '#E8F5ED', tc: '#1D6A3A' },
-  experience:     { label: 'Work Experience',      icon: '💼', color: '#E8F0FB', tc: '#1A4F8A' },
-  education:      { label: 'Education',            icon: '🎓', color: '#FEF3E2', tc: '#C17B2A' },
-  skills:         { label: 'Skills',               icon: '⚡', color: '#E8F5ED', tc: '#1D6A3A' },
-  certifications: { label: 'Certifications',       icon: '📜', color: '#E8F0FB', tc: '#1A4F8A' },
-  languages:      { label: 'Languages',            icon: '🌐', color: '#FEF3E2', tc: '#C17B2A' },
-  achievements:   { label: 'Achievements & Awards',icon: '🏆', color: '#FEF3E2', tc: '#C17B2A' },
-  referees:       { label: 'Referees',             icon: '👥', color: '#E8F5ED', tc: '#1D6A3A' },
+  summary:        { label: 'Profile Summary',      icon: '👤', color: '#E4EEEA', tc: '#0B3B32' },
+  experience:     { label: 'Work Experience',      icon: '💼', color: '#E4EEEA', tc: '#072A24' },
+  education:      { label: 'Education',            icon: '🎓', color: '#F7F0E4', tc: '#C8963E' },
+  skills:         { label: 'Skills',               icon: '⚡', color: '#E4EEEA', tc: '#0B3B32' },
+  certifications: { label: 'Certifications',       icon: '📜', color: '#E4EEEA', tc: '#072A24' },
+  languages:      { label: 'Languages',            icon: '🌐', color: '#F7F0E4', tc: '#C8963E' },
+  achievements:   { label: 'Achievements & Awards',icon: '🏆', color: '#F7F0E4', tc: '#C8963E' },
+  referees:       { label: 'Referees',             icon: '👥', color: '#E4EEEA', tc: '#0B3B32' },
 }
 
 const DEFAULT_ORDER   = ['summary','experience','education','skills','certifications','languages','achievements','referees']
@@ -49,7 +49,7 @@ const inp = { width:'100%', padding:'7px 10px', border:'1px solid var(--border)'
 const Lbl = ({children, style}) => <div style={{fontSize:10,fontWeight:700,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.6px',marginBottom:6,marginTop:14,...style}}>{children}</div>
 const Fld = ({label, children, half}) => <div style={{marginBottom:8,flex:half?'1':'unset'}}><label style={{fontSize:11,fontWeight:600,color:'var(--text2)',marginBottom:3,display:'block'}}>{label}</label>{children}</div>
 const Blk = ({children, dragging}) => <div style={{border:`1.5px solid ${dragging?'var(--green)':'var(--border)'}`,borderRadius:8,padding:10,marginBottom:8,background:'var(--surface2)',transition:'border-color .15s'}}>{children}</div>
-const Abtn = ({onClick,label='+ Add entry'}) => <button onClick={onClick} style={{fontSize:12,color:'var(--green)',background:'var(--green-light)',border:'1px solid #A8D5B8',borderRadius:6,padding:'5px 12px',cursor:'pointer',fontFamily:'inherit',fontWeight:600}}>{label}</button>
+const Abtn = ({onClick,label='+ Add entry'}) => <button onClick={onClick} style={{fontSize:12,color:'var(--green)',background:'var(--green-light)',border:'1px solid #D5DEDA',borderRadius:6,padding:'5px 12px',cursor:'pointer',fontFamily:'inherit',fontWeight:600}}>{label}</button>
 const Rbtn = ({onClick}) => <div style={{display:'flex',justifyContent:'flex-end',marginBottom:4}}><button onClick={onClick} style={{fontSize:11,color:'var(--red)',background:'#FDEAEA',border:'none',borderRadius:5,padding:'3px 8px',cursor:'pointer',fontFamily:'inherit',fontWeight:600}}>✕ Remove</button></div>
 
 // ── Drag-to-reorder hook ─────────────────────────────────────────
@@ -204,7 +204,7 @@ export default function CVBuilder() {
               </div>
               <Lbl style={{marginTop:4}}>Custom accent colour</Lbl>
               <div style={{display:'flex',gap:8,alignItems:'center'}}>
-                {['#1D6A3A','#1A4F8A','#C17B2A','#B83232','#6B4EBF','#0D7A8A','#2C2C2C'].map(col=>(
+                {['#0B3B32','#072A24','#C8963E','#E3B462','#52635E','#10201C'].map(col=>(
                   <div key={col} onClick={()=>s('accentColor',col)} style={{
                     width:24,height:24,borderRadius:'50%',background:col,cursor:'pointer',
                     border:`3px solid ${cv.accentColor===col?'white':'transparent'}`,
@@ -465,7 +465,7 @@ export default function CVBuilder() {
                   ))}
                 </>}
                 {cv.refereesOnRequest && (
-                  <div style={{background:'var(--green-light)',border:'1px solid #A8D5B8',borderRadius:8,padding:'10px 14px',fontSize:13,color:'var(--green)',fontStyle:'italic'}}>
+                  <div style={{background:'var(--green-light)',border:'1px solid #D5DEDA',borderRadius:8,padding:'10px 14px',fontSize:13,color:'var(--green)',fontStyle:'italic'}}>
                     ✓ Your CV will show: <strong>"References available upon request"</strong>
                   </div>
                 )}
@@ -488,8 +488,8 @@ export function CVPreview({ cv }) {
   const template  = cv.template || 'modern'
   const baseT     = TEMPLATES[template] || TEMPLATES.modern
   const accent    = cv.accentColor || baseT.accent
-  const hbg       = template === 'executive' ? cv.accentColor || '#2C2C2C'
-                  : template === 'bold'      ? '#1A1814'
+  const hbg       = template === 'executive' ? cv.accentColor || '#10201C'
+                  : template === 'bold'      ? '#072A24'
                   : template === 'classic'   ? '#ffffff'
                   : accent
   const isDark    = template === 'bold' || template === 'executive'
@@ -508,8 +508,8 @@ export function CVPreview({ cv }) {
   const skillStyle = {
     modern:   { background:`${accent}18`, color:accent, borderRadius:20, padding:'3px 10px' },
     classic:  { background:'transparent', color:accent, border:`1px solid ${accent}`, borderRadius:2, padding:'2px 8px' },
-    bold:     { background:'#2a2a2a', color:accent, borderRadius:3, padding:'3px 10px', borderLeft:`3px solid ${accent}` },
-    executive:{ background:'#333', color:accent, borderRadius:3, padding:'3px 10px', borderLeft:`3px solid ${accent}` },
+    bold:     { background:'#10201C', color:accent, borderRadius:3, padding:'3px 10px', borderLeft:`3px solid ${accent}` },
+    executive:{ background:'#072A24', color:accent, borderRadius:3, padding:'3px 10px', borderLeft:`3px solid ${accent}` },
   }[template] || {}
 
   const renderSection = (id) => {
@@ -593,7 +593,7 @@ export function CVPreview({ cv }) {
             <div style={{display:'flex',flexWrap:'wrap',gap:16}}>
               {cv.languages.filter(l=>l.language).map((l,i)=>(
                 <div key={i}>
-                  <span style={{fontSize:12,fontWeight:700,color:isDark?'#eee':'#333'}}>{l.language}</span>
+                  <span style={{fontSize:12,fontWeight:700,color:isDark?'#eee':'#072A24'}}>{l.language}</span>
                   <span style={{fontSize:10,color:isDark?'#888':'#888',marginLeft:4}}>{l.proficiency}</span>
                 </div>
               ))}
