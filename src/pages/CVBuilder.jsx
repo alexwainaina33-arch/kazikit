@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef, useCallback } from 'react'
+﻿import { useState, useEffect, useRef } from 'react'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
@@ -24,7 +24,6 @@ const SECTION_DEFS = {
 }
 
 const DEFAULT_ORDER   = ['summary','experience','education','skills','certifications','languages','achievements','referees']
-const DEFAULT_VISIBLE = new Set(['summary','experience','education','skills','referees'])
 
 const EMPTY = {
   full_name: '', job_title: '', email: '', phone: '',
