@@ -29,14 +29,14 @@ export default function App() {
           position="top-center"
           toastOptions={{
             style: {
-              fontFamily: 'Outfit, sans-serif',
+              fontFamily: 'Instrument Sans, sans-serif',
               fontSize: 14,
-              background: '#0D0D0B',
-              color: '#F5F0E6',
-              border: '1px solid rgba(255,255,255,0.1)',
-              borderRadius: '4px',
+              background: '#072A24',
+              color: '#FAFAF8',
+              border: '1px solid rgba(227,180,98,0.35)',
+              borderRadius: '12px',
             },
-            success: { iconTheme: { primary: '#1D6A3A', secondary: '#F5F0E6' } },
+            success: { iconTheme: { primary: '#C8963E', secondary: '#FAFAF8' } },
             error:   { iconTheme: { primary: '#B83232', secondary: '#F5F0E6' } },
           }}
         />
