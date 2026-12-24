@@ -52,26 +52,8 @@ export default function CoverLetter() {
     setGenerating(true)
     setLetter('')
 
-    // Build CV summary for the prompt
-    const cvSummary = [
-      `Name: ${cvData.full_name}`,
-      cvData.job_title ? `Current/Target Role: ${cvData.job_title}` : '',
-      cvData.location ? `Location: ${cvData.location}` : '',
-      cvData.summary ? `Profile: ${cvData.summary}` : '',
-      cvData.experience?.filter(e=>e.company).map(e =>
-        `Experience: ${e.role} at ${e.company} (${e.duration || 'dates not specified'}). ${e.description || ''}`
-      ).join('\n') || '',
-      cvData.education?.filter(e=>e.school).map(e =>
-        `Education: ${e.degree} from ${e.school} (${e.year || ''})`
-      ).join('\n') || '',
-      cvData.skills?.length ? `Skills: ${cvData.skills.join(', ')}` : '',
-      cvData.certifications?.filter(c=>c.title).map(c => `Certification: ${c.title} — ${c.issuer || ''}`).join('\n') || '',
-      cvData.languages?.filter(l=>l.language).map(l => `Language: ${l.language} (${l.proficiency})`).join(', ') || '',
-    ].filter(Boolean).join('\n')
-
     try {
       const generated = await generateCoverLetter({
-        cvSummary,
         jobDescription: jobDesc,
         company,
         role,
