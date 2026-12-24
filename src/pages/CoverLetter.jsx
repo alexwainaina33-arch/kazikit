@@ -63,6 +63,7 @@ export default function CoverLetter() {
     if (!cvData?.full_name) return toast.error('Fill in your CV first — we need your details to write the letter')
 
     setGenerating(true)
+    setPaid(false)
     setLetter('')
 
     try {
@@ -391,7 +392,7 @@ export default function CoverLetter() {
                 </div>
               </div>
 
-              {hasPaidAccess && (
+              {paid && (
                 <div style={{ padding: '12px 16px', background: 'var(--green-light)', borderTop: '1px solid #D5DEDA', fontSize: 12, color: 'var(--forest)', fontWeight: 600, textAlign: 'center' }}>
                   ✓ Unlocked — copy or download your letter above · Regenerate as many times as you like
                 </div>
