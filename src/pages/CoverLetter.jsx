@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { pb } from '../api/pocketbase'
+import { pb, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
 import { generateCoverLetter, verifyPurchase } from '../api/server'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
