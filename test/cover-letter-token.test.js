@@ -18,7 +18,9 @@ test('cover-letter token cannot be opened by another account', () => {
 
 test('tampered tokens and wrong secrets are rejected', () => {
   const token = sealCoverLetter(letter, 'user-1', secret, 1000)
-  const changed = token.slice(0, -1) + (token.endsWith('a') ? 'b' : 'a')
+  const parts = token.split('.')
+  parts[2] = (parts[2][0] === 'A' ? 'B' : 'A') + parts[2].slice(1)
+  const changed = parts.join('.')
   assert.equal(openCoverLetter(changed, 'user-1', secret, 2000), null)
   assert.equal(openCoverLetter(token, 'user-1', 'different-secret-with-enough-length', 2000), null)
 })
