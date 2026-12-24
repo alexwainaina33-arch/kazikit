@@ -1,44 +1,56 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400;1,700&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,600&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=JetBrains+Mono:wght@400;500&display=swap');
 
-/* ── Design tokens ─────────────────────────────────────────── */
+/* DoubleX shared product design system — aligned to doublexsoftware.com */
 :root {
-  /* Palette: Kenya — red soil, forest, savanna, ink */
-  --ink:        #0D0D0B;
-  --forest:     #0B3D1E;
-  --forest-mid: #155C2E;
-  --forest-lite:#1D6A3A;
-  --cream:      #F5F0E6;
-  --cream-dark: #EDE7D8;
-  --ochre:      #C4730A;
-  --ochre-lite: #F4E4C8;
-  --red:        #B83232;
-  --red-lite:   #FDEAEA;
-  --sky:        #1A4F8A;
-  --sky-lite:   #E4EDF8;
-  --border:     #D8D0BF;
-  --border-dark:#3A3A32;
-  --text:       #0D0D0B;
-  --text2:      #4A4740;
-  --text3:      #8A8478;
+  --dx-ink: #10201C;
+  --dx-muted: #52635E;
+  --dx-paper: #FAFAF8;
+  --dx-forest: #0B3B32;
+  --dx-deep: #072A24;
+  --dx-mint: #E4EEEA;
+  --dx-rule: #D5DEDA;
+  --dx-brass: #C8963E;
+  --dx-brass-light: #E3B462;
+  --dx-serif: 'Fraunces', Georgia, serif;
+  --dx-sans: 'Instrument Sans', 'Segoe UI', Arial, sans-serif;
 
-  /* Semantic aliases (keep old vars working) */
-  --bg:           var(--cream);
-  --surface:      #FFFFFF;
-  --surface2:     var(--cream-dark);
-  --green:        var(--forest-lite);
-  --green-light:  #E2F0E8;
-  --green-mid:    var(--forest-mid);
-  --amber:        var(--ochre);
-  --amber-light:  var(--ochre-lite);
-  --blue:         var(--sky);
-  --blue-light:   var(--sky-lite);
-  --radius:       4px;
-  --radius-sm:    3px;
+  /* Existing KaziKit semantic names mapped to the DoubleX website tokens */
+  --ink: var(--dx-ink);
+  --forest: var(--dx-forest);
+  --forest-mid: var(--dx-deep);
+  --forest-lite: #1A6A58;
+  --cream: var(--dx-paper);
+  --cream-dark: var(--dx-mint);
+  --ochre: var(--dx-brass);
+  --ochre-lite: var(--dx-brass-light);
+  --red: #B83232;
+  --red-lite: #FDEAEA;
+  --sky: #1A4F8A;
+  --sky-lite: #E4EDF8;
+  --border: var(--dx-rule);
+  --border-dark: #12362F;
+  --text: var(--dx-ink);
+  --text2: var(--dx-muted);
+  --text3: var(--dx-muted);
 
-  /* Typography scale */
-  --font-display: 'Playfair Display', Georgia, serif;
-  --font-body:    'Outfit', system-ui, sans-serif;
-  --font-mono:    'JetBrains Mono', monospace;
+  /* Semantic aliases retained so existing product screens keep working */
+  --bg: var(--dx-paper);
+  --surface: #FFFFFF;
+  --surface2: var(--dx-mint);
+  --green: var(--dx-forest);
+  --green-light: var(--dx-mint);
+  --green-mid: var(--dx-deep);
+  --amber: var(--dx-brass);
+  --amber-light: #F7F0E4;
+  --blue: var(--sky);
+  --blue-light: var(--sky-lite);
+  --radius: 16px;
+  --radius-sm: 10px;
+
+  /* Typography shared with the DoubleX main website */
+  --font-display: var(--dx-serif);
+  --font-body: var(--dx-sans);
+  --font-mono: 'JetBrains Mono', monospace;
 }
 
 /* ── Reset ──────────────────────────────────────────────────── */
