@@ -384,12 +384,12 @@ export default function CoverLetter() {
                   </div>
                   {fitReport.matchedRequirements?.length > 0 && (
                     <div style={{ fontSize: 12, color: 'var(--forest)', marginBottom: 5 }}>
-                      **Matched:** {fitReport.matchedRequirements.join(', ')}
+                      <strong>Matched:</strong> {fitReport.matchedRequirements.join(', ')}
                     </div>
                   )}
                   {fitReport.gaps?.length > 0 && (
                     <div style={{ fontSize: 12, color: 'var(--text2)' }}>
-                      **Not found in your CV:** {fitReport.gaps.join(', ')}
+                      <strong>Not found in your CV:</strong> {fitReport.gaps.join(', ')}
                     </div>
                   )}
                   <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 7 }}>
