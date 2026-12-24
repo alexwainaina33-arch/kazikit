@@ -2,7 +2,7 @@
 
 KaziKit is a Kenya-focused job-application toolkit built with React and PocketBase. It brings CV creation, job-application tracking, interview practice and AI-assisted cover-letter drafting into one web application.
 
-> **Project status:** Active portfolio project. The repository contains the application UI and client-side workflows. Payment verification, AI API security and PocketBase access rules still require a server-side security review before the app should be treated as production-ready.
+> **Project status:** Active full-stack portfolio project. This branch adds authenticated server-side AI and payment endpoints alongside the React/PocketBase application. Live service configuration, PocketBase access rules and end-to-end verification are still required before production use.
 
 ## Product capabilities
 
