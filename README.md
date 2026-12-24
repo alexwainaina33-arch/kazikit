@@ -87,7 +87,12 @@ There is currently no dedicated automated test script defined in `package.json`.
 The current client code contains integration patterns that must be hardened before production use:
 
 1. **AI requests:** cover-letter generation now goes through an authenticated Vercel API endpoint. The Anthropic key remains server-side, input lengths and tone are validated, and the prompt treats CV/job-ad text as untrusted content. Add durable rate limiting, usage quotas and monitoring before public launch.
-2. **Payment confirmation:** browser callbacks now send the reference to a server endpoint. The server checks the authenticated user, verifies the transaction with Paystack, validates currency and amount against a server-side product catalogue, and creates the entitlement through PocketBase server credentials. The endpoint checks for an existing Paystack reference before creating an entitlement and safely handles retries. Add a unique index on `kk_subscriptions.paystack_reference` in PocketBase to enforce this under concurrent requests.
+2. **Payment confirmation:** browser callbacks now send the reference to a server endpoint. The server checks the authenticated user, verifies the transaction with Paystack, validates currency and amount against a server-side product catalogue, and creates the entitlement through PocketBase server credentials. The endpoint checks for an existing Paystack reference before creating an entitlement and safely handles retries. Add this unique index in PocketBase to enforce one entitlement per payment under concurrent requests:
+
+```sql
+CREATE UNIQUE INDEX IF NOT EXISTS idx_kk_subscriptions_paystack_reference
+ON kk_subscriptions (paystack_reference);
+```
 3. **PocketBase access rules:** inspect the live collection API rules for kk_users, kk_cvs, kk_subscriptions and application data. Client users must not be able to create or modify paid entitlements. This repository does not contain the live PocketBase schema/rules, so this review remains outstanding.
 4. **Server credentials:** configure all server-only variables in Vercel. Keep AI, Paystack and PocketBase superuser credentials out of frontend variables and source control. Use production keys only after successful test-mode verification.
 5. **Marketing integrity:** the landing page no longer presents fabricated activity, invented testimonials or unsupported competitor statistics as evidence.
@@ -103,7 +108,7 @@ npm run lint
 npm run build
 ```
 
-A GitHub Actions workflow runs `npm ci`, `npm run lint` and `npm run build` for pull requests and the portfolio branch. There is not yet a dedicated automated test suite; add integration tests for authentication, CV persistence, payment verification/idempotency and AI-request failure cases.
+A GitHub Actions workflow runs dependency auditing, `npm ci`, `npm run lint` and `npm run build` for pull requests and the portfolio branch. Dependabot is configured to propose weekly npm and GitHub Actions updates. There is not yet a dedicated automated test suite; add integration tests for authentication, CV persistence, payment verification/idempotency and AI-request failure cases.
 
 ## Portfolio context
 
