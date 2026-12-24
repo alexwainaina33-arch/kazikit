@@ -23,6 +23,7 @@ export default function CoverLetter() {
   const [letterToken, setLetterToken] = useState('')
   const [generating, setGenerating] = useState(false)
   const [paid, setPaid]             = useState(false)
+  const [purchaseVerified, setPurchaseVerified] = useState(false)
   const [purchases, setPurchases]   = useState([])
   const [purchaseLoading, setPurchaseLoading] = useState(true)
   const [purchaseError, setPurchaseError] = useState(false)
@@ -93,7 +94,7 @@ export default function CoverLetter() {
     }
   }
 
-  const hasPaidAccess = paid || hasActiveEntitlement(purchases, 'cover_letter')
+  const hasPaidAccess = paid || purchaseVerified || hasActiveEntitlement(purchases, 'cover_letter')
 
   // Pay for download only after purchase history has been checked.
   const payAndDownload = () => {
@@ -115,10 +116,15 @@ export default function CoverLetter() {
         callback: async response => {
           try {
             await verifyPurchase(response.reference, 'cover_letter')
-            const fullLetter = await unlockCoverLetter(letterToken)
-            setLetter(fullLetter)
-            setPaid(true)
-            toast.success('Payment verified. Your full letter is unlocked.')
+            setPurchaseVerified(true)
+            try {
+              const fullLetter = await unlockCoverLetter(letterToken)
+              setLetter(fullLetter)
+              setPaid(true)
+              toast.success('Payment verified. Your full letter is unlocked.')
+            } catch (unlockError) {
+              toast.error(unlockError.message || 'Payment is verified. Use Retry unlock to retrieve your full letter.')
+            }
           } catch (error) {
             toast.error(error.message || 'Payment verification is pending. Contact support if you were charged.')
           } finally {
