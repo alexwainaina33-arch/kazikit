@@ -2,7 +2,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
-import { format, differenceInDays, isToday, isThisWeek } from 'date-fns'
+import { format, differenceInDays, isThisWeek } from 'date-fns'
 
 const SC = {
   applied:   { label: 'Applied',   bg: '#E8F0FB', tc: '#1A4F8A' },
@@ -286,7 +286,7 @@ export default function Dashboard() {
               {apps.slice(0, 6).map(a => {
                 const sc = SC[a.status] || SC.applied
                 let daysAgo = '—'
-                try { daysAgo = differenceInDays(new Date(), new Date(a.applied_date || a.created)) } catch {}
+                try { daysAgo = differenceInDays(new Date(), new Date(a.applied_date || a.created)) } catch { daysAgo = '—' }
                 const needsFollowUp = a.status === 'applied' && typeof daysAgo === 'number' && daysAgo >= 5
                 return (
                   <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
