@@ -1,3 +1,4 @@
+import PocketBase from 'pocketbase'
 import { requireUser, sendError, methodNotAllowed } from '../lib/server-auth.js'
 
 const TONES = {
@@ -12,11 +13,43 @@ export default async function handler(req, res) {
 
   try {
     await requireUser(req)
-    const { cvSummary, jobDescription, company, role, tone } = req.body || {}
-
-    if (typeof cvSummary !== 'string' || !cvSummary.trim() || cvSummary.length > 12000) {
-      return res.status(400).json({ error: 'Your CV details are missing or too long. Review your CV and try again.' })
+    const { jobDescription, company, role, tone } = req.body || {}
+    const pocketBase = new PocketBase(process.env.POCKETBASE_URL || 'https://fieldtrack-kenya.fly.dev')
+    pocketBase.authStore.save(user.token)
+    let cv
+    try {
+      cv = await pocketBase.collection('kk_cvs').getFirstListItem(`user = "${user.id}"`)
+    } catch (error) {
+      if (error?.status === 404) {
+        return res.status(400).json({ error: 'Complete your CV before generating a cover letter.' })
+      }
+      throw error
     }
+
+    const cvSummary = [
+      cv.full_name ? `Name: ${cv.full_name}` : '',
+      cv.job_title ? `Current/Target Role: ${cv.job_title}` : '',
+      cv.location ? `Location: ${cv.location}` : '',
+      cv.summary ? `Profile: ${cv.summary}` : '',
+      cv.experience?.filter(item => item.company).map(item =>
+        `Experience: ${item.role} at ${item.company} (${item.duration || 'dates not specified'}). ${item.description || ''}`
+      ).join('\\n') || '',
+      cv.education?.filter(item => item.school).map(item =>
+        `Education: ${item.degree} from ${item.school} (${item.year || ''})`
+      ).join('\\n') || '',
+      cv.skills?.length ? `Skills: ${cv.skills.join(', ')}` : '',
+      cv.certifications?.filter(item => item.title).map(item =>
+        `Certification: ${item.title} — ${item.issuer || ''}`
+      ).join('\\n') || '',
+      cv.languages?.filter(item => item.language).map(item =>
+        `Language: ${item.language} (${item.proficiency})`
+      ).join(', ') || '',
+    ].filter(Boolean).join('\\n')
+
+    if (!cv.full_name || !cvSummary.trim()) {
+      return res.status(400).json({ error: 'Complete your CV before generating a cover letter.' })
+    }
+
     if (typeof jobDescription !== 'string' || jobDescription.trim().length < 80 || jobDescription.length > 12000) {
       return res.status(400).json({ error: 'Paste a job description between 80 and 12,000 characters.' })
     }
