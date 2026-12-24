@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
 import { verifyPurchase } from '../api/server'
@@ -6,6 +7,7 @@ import toast from 'react-hot-toast'
 
 export default function Upgrade() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [loading, setLoading] = useState(null)
   const [purchases, setPurchases] = useState([])
 
@@ -40,11 +42,9 @@ export default function Upgrade() {
           toast.success(`Payment verified — ${product.name} unlocked!`)
           setPurchases(prev => [...prev, { plan: productKey }])
 
-          if (['cv_download', 'bundle'].includes(productKey)) {
-            setTimeout(() => {
-              toast('Opening your CV for printing…', { icon: '🖨️' })
-              window.dispatchEvent(new CustomEvent('kk_print_cv'))
-            }, 1200)
+          if (['cv_download', 'bundle', 'full_kit'].includes(productKey)) {
+            toast('Your CV download is unlocked. Opening the CV Builder…', { icon: '🖨️' })
+            setTimeout(() => navigate('/cv'), 700)
           }
         } catch (error) {
           toast.error(error.message || 'Payment verification is pending. Contact support if you were charged.')
