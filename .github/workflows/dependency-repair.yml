@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   repair:
-    name: Apply compatible npm security fixes
+    name: Repair, test and verify dependencies
     runs-on: ubuntu-latest
     steps:
       - name: Check out development branch
@@ -35,7 +35,13 @@ jobs:
       - name: Apply non-breaking security fixes
         run: npm audit fix
       - name: Verify dependency tree
-        run: npm audit --audit-level=moderate
+        run: npm audit --audit-level=low
+      - name: Run automated tests
+        run: npm test
+      - name: Run ESLint
+        run: npm run lint
+      - name: Build production assets
+        run: npm run build
       - name: Commit updated lockfile when needed
         run: |
           if git diff --quiet -- package.json package-lock.json; then
