@@ -46,15 +46,19 @@ Vite prints the local development URL in the terminal.
 
 ### Environment configuration
 
-The Paystack public key is read from:
+Copy `.env.example` to `.env.local` for local development. The browser reads only `VITE_PAYSTACK_PUBLIC_KEY`; Vite exposes every `VITE_*` variable to the browser bundle, so **never put a secret in a `VITE_*` variable**.
 
-```text
-VITE_PAYSTACK_PUBLIC_KEY
-```
+The server-side API functions also require these environment variables in Vercel (and in the local serverless development environment):
 
-Create a local `.env.local` file and set that variable if you need to exercise the payment UI. Vite exposes `VITE_*` variables to browser code, so **never put secret keys or private credentials in them**.
+| Variable | Purpose | Exposure |
+| --- | --- | --- |
+| `POCKETBASE_URL` | PocketBase server URL | Server only |
+| `ANTHROPIC_API_KEY` | Authenticates AI cover-letter requests | Server only |
+| `PAYSTACK_SECRET_KEY` | Verifies Paystack transactions | Server only |
+| `POCKETBASE_SUPERUSER_EMAIL` | Server-side PocketBase entitlement writer | Server only |
+| `POCKETBASE_SUPERUSER_PASSWORD` | Server-side PocketBase entitlement writer | Server only |
 
-The PocketBase endpoint is currently configured in `src/api/pocketbase.js`. Review that configuration before using a different environment.
+Never commit real values. The existing browser PocketBase URL is configured in `src/api/pocketbase.js` and should be aligned with `POCKETBASE_URL` when deploying to another environment.
 
 ## Available scripts
 
@@ -69,7 +73,11 @@ There is currently no dedicated automated test script defined in `package.json`.
 
 ## Architecture at a glance
 
-- `src/api/pocketbase.js` — PocketBase client and product/pricing definitions.
+- `src/api/pocketbase.js` — browser PocketBase client and product/pricing definitions.
+- `src/api/server.js` — authenticated browser calls to the server API.
+- `api/_lib/auth.js` — verifies PocketBase user sessions for server endpoints.
+- `api/cover-letter.js` — server-side Anthropic integration with request validation.
+- `api/payments/verify.js` — verifies Paystack transactions before writing entitlements to PocketBase.
 - `src/context/AuthContext.jsx` — authentication state and account actions.
 - `src/pages/` — landing, account, dashboard and product workflows.
 - `src/` — React application entry points and shared UI.
@@ -78,13 +86,13 @@ There is currently no dedicated automated test script defined in `package.json`.
 
 The current client code contains integration patterns that must be hardened before production use:
 
-1. **AI requests:** the cover-letter page currently calls the Anthropic API directly from the browser. Move this request behind a trusted server endpoint, keep provider credentials server-side, and enforce authentication, input limits and usage controls.
-2. **Payment confirmation:** the browser callback currently creates a purchase record in PocketBase. A trusted server must verify each Paystack transaction with Paystack before granting entitlements. Do not rely on a browser callback as proof of payment.
-3. **Database permissions:** review PocketBase collection API rules for every user-owned collection. Confirm that users can only read and modify their own records and cannot grant themselves paid entitlements.
-4. **Environment separation:** use separate development and production credentials and endpoints. Keep private credentials out of the frontend bundle.
-5. **Marketing evidence:** remove or substantiate simulated activity, statistics and competitor comparisons before presenting them as factual claims.
+1. **AI requests:** cover-letter generation now goes through an authenticated Vercel API endpoint. The Anthropic key remains server-side, input lengths and tone are validated, and the prompt treats CV/job-ad text as untrusted content. Add durable rate limiting, usage quotas and monitoring before public launch.
+2. **Payment confirmation:** browser callbacks now send the reference to a server endpoint. The server checks the authenticated user, verifies the transaction with Paystack, validates currency and amount against a server-side product catalogue, and creates the entitlement through PocketBase server credentials. The operation is idempotent by Paystack reference.
+3. **PocketBase access rules:** inspect the live collection API rules for kk_users, kk_cvs, kk_subscriptions and application data. Client users must not be able to create or modify paid entitlements. This repository does not contain the live PocketBase schema/rules, so this review remains outstanding.
+4. **Server credentials:** configure all server-only variables in Vercel. Keep AI, Paystack and PocketBase superuser credentials out of frontend variables and source control. Use production keys only after successful test-mode verification.
+5. **Marketing integrity:** the landing page no longer presents fabricated activity, invented testimonials or unsupported competitor statistics as evidence.
 
-These are known review items, not claims that the backend has already been secured or that an exploit has been demonstrated.
+The API code is implemented in this branch, but it has not yet been exercised against the live PocketBase and Paystack accounts. Do not enable paid production traffic until environment variables, collection rules and end-to-end payment tests have been verified.
 
 ## Quality checks
 
@@ -95,7 +103,7 @@ npm run lint
 npm run build
 ```
 
-The repository does not currently define a test suite. Add focused tests for authentication, CV persistence, application tracking, payment entitlement handling and AI-request failure cases as the corresponding trusted backend flows are implemented.
+A GitHub Actions workflow runs `npm ci`, `npm run lint` and `npm run build` for pull requests and the portfolio branch. There is not yet a dedicated automated test suite; add integration tests for authentication, CV persistence, payment verification/idempotency and AI-request failure cases.
 
 ## Portfolio context
 
