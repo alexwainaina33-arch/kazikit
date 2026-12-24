@@ -27,7 +27,7 @@ export async function generateCoverLetter(payload) {
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok || typeof data.preview !== 'string' || typeof data.token !== 'string') {
-    throw new Error(data.error || 'Cover-letter generation failed.')
+    throw new Error(data.error || `Cover-letter generation failed (HTTP ${response.status}).`)
   }
   return { preview: data.preview, token: data.token }
 }
