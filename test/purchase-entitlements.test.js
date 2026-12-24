@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { hasActiveEntitlement } from '../lib/purchase-entitlements.js'
+import { hasActiveEntitlement, hasActivePlan } from '../lib/purchase-entitlements.js'
 
 const now = Date.parse('2026-12-24T12:00:00.000Z')
 const active = (plan, overrides = {}) => ({
@@ -33,4 +33,12 @@ test('unknown features, unknown plans, and missing expiry are denied', () => {
   assert.equal(hasActiveEntitlement([active('cv_download', { expires_at: '' })], 'cv_download', now), false)
   assert.equal(hasActiveEntitlement([active('full_kit')], 'unknown', now), false)
   assert.equal(hasActiveEntitlement(null, 'cv_download', now), false)
+})
+
+test('active plan checks reject inactive, expired, and missing-expiry records', () => {
+  assert.equal(hasActivePlan([active('full_kit')], ['full_kit'], now), true)
+  assert.equal(hasActivePlan([active('full_kit', { active: false })], ['full_kit'], now), false)
+  assert.equal(hasActivePlan([active('full_kit', { expires_at: '2026-12-24T11:59:59.000Z' })], ['full_kit'], now), false)
+  assert.equal(hasActivePlan([active('full_kit', { expires_at: '' })], ['full_kit'], now), false)
+  assert.equal(hasActivePlan(null, ['full_kit'], now), false)
 })
