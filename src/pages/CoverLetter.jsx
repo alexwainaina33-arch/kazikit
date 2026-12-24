@@ -34,6 +34,12 @@ export default function CoverLetter() {
   // Load the candidate CV and their purchase history independently.
   useEffect(() => {
     let cancelled = false
+    setCvData(null)
+    setPurchases([])
+    setPaid(false)
+    setPurchaseVerified(false)
+    setLetter('')
+    setLetterToken('')
     pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
       .then(record => { if (!cancelled) setCvData(record) })
       .catch(() => { if (!cancelled) setCvData(null) })
