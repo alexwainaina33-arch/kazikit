@@ -26,7 +26,7 @@ jobs:
       - name: Dependency security audit
         run: |
           npm audit --json > audit-report.json || true
-          node --input-type=module -e "import fs from 'node:fs'; const report = JSON.parse(fs.readFileSync('audit-report.json', 'utf8')); const items = Object.entries(report.vulnerabilities || {}); console.log('Dependency advisories:', items.length); for (const [name, item] of items) console.log(`- ${name}: ${item.severity}; direct=${item.isDirect}; fix=${JSON.stringify(item.fixAvailable)}`)"
+          node --input-type=module -e "import fs from 'node:fs'; const report = JSON.parse(fs.readFileSync('audit-report.json', 'utf8')); const items = Object.entries(report.vulnerabilities || {}); console.log('Dependency advisories:', items.length); for (const [name, item] of items) console.log('- ' + name + ': ' + item.severity + '; direct=' + item.isDirect + '; fix=' + JSON.stringify(item.fixAvailable))"
       - name: Lint
         run: npm run lint
       - name: Build
