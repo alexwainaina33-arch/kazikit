@@ -312,3 +312,113 @@ label {
   body > * { display: none !important; }
   #cvprint { display: block !important; position: fixed; inset: 0; z-index: 9999; background: white; overflow: auto; }
 }
+
+/* ── Responsive landing page ─────────────────────────────── */
+.landing-nav { min-height: 60px; }
+.mobile-menu-toggle {
+  display: none;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+}
+.mobile-menu-toggle span {
+  display: block;
+  width: 19px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.landing-nav-links { display: flex; gap: 2px; align-items: center; }
+.landing-nav-links a { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+.landing-hero-grid,
+.landing-feature-grid,
+.landing-pricing-grid,
+.landing-faq-grid { min-width: 0; }
+.landing-hero-grid > *,
+.landing-feature-grid > *,
+.landing-pricing-grid > *,
+.landing-faq-grid > * { min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  html { scroll-padding-top: 76px; }
+  body { overflow-x: hidden; }
+  .landing-nav {
+    height: auto !important;
+    min-height: 60px;
+    padding: 8px 18px !important;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .landing-nav > div:first-child { font-size: 21px !important; }
+  .mobile-menu-toggle { display: flex; margin-left: auto; flex: 0 0 44px; }
+  .landing-nav-links {
+    display: none;
+    order: 3;
+    flex: 0 0 100%;
+    width: 100%;
+    padding: 8px 0 6px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px !important;
+    border-top: 1px solid var(--border);
+  }
+  .landing-nav-links.is-open { display: flex; }
+  .landing-nav-links a {
+    width: 100%;
+    min-height: 46px;
+    justify-content: flex-start;
+    padding: 11px 12px !important;
+    margin: 0 !important;
+    border-radius: 3px;
+  }
+  .landing-nav-links a:last-child {
+    justify-content: center;
+    margin-top: 4px !important;
+  }
+  .landing-hero-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 30px !important;
+    align-items: stretch !important;
+  }
+  .landing-hero-grid h1 {
+    font-size: clamp(39px, 11vw, 58px) !important;
+    letter-spacing: -1.5px !important;
+    overflow-wrap: normal;
+  }
+  .landing-hero-grid > div:last-child { padding: 24px 20px !important; }
+  .landing-hero-grid > div:first-child > div:nth-of-type(3) { gap: 8px 12px !important; }
+  .landing-feature-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .landing-pricing-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; }
+  .landing-faq-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .landing-faq-grid > div { border-left: 0 !important; }
+  #features, #pricing, #how-it-works, #faq { scroll-margin-top: 76px; }
+  #features > div:first-of-type,
+  #pricing > div:first-of-type,
+  #faq > div:first-of-type { margin-bottom: 28px !important; }
+  #features [style*="grid-template-columns: '1fr 1fr'"] { grid-template-columns: minmax(0, 1fr) !important; }
+  #features > div:nth-of-type(2) > div:first-child { padding: 28px 22px !important; }
+  #features > div:nth-of-type(2) > div:first-child > div[style*="grid-template-columns"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #pricing > div[style*="grid-template-columns: repeat(auto-fit"] { grid-template-columns: minmax(0, 1fr) !important; }
+  #faq button { min-height: 56px; padding: 17px 14px !important; }
+  section { max-width: 100%; }
+  section[style*="margin: 80px auto 0"] { margin-top: 56px !important; }
+  footer { padding: 30px 20px !important; }
+  footer > div:last-child > div { flex-wrap: wrap; }
+}
+
+@media (max-width: 380px) {
+  .landing-nav { padding-left: 14px !important; padding-right: 14px !important; }
+  .landing-hero-grid h1 { font-size: 38px !important; }
+  .landing-hero-grid > div:first-child > div:nth-of-type(2) a { width: 100%; text-align: center; }
+  .landing-hero-grid > div:first-child > div:nth-of-type(3) { font-size: 11px !important; }
+  #pricing > div:nth-of-type(2) { padding: 14px !important; }
+}
