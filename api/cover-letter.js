@@ -1,4 +1,4 @@
-import { requireUser, sendError, methodNotAllowed } from './_lib/auth.js'
+import { requireUser, sendError, methodNotAllowed } from '../lib/server-auth.js'
 
 const TONES = {
   professional: 'formal and professional, suitable for a corporate Kenyan employer',
