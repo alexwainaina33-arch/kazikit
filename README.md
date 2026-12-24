@@ -42,7 +42,7 @@ npm install
 npm run dev
 ```
 
-Vite prints the local development URL in the terminal.
+Vite prints the local development URL in the terminal. This starts the browser app only; it does not run the serverless API routes. To test the complete app locally, install/use the Vercel CLI and run `npx vercel dev` from the repository root after configuring the environment variables.
 
 ### Environment configuration
 
