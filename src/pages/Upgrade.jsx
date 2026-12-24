@@ -111,6 +111,9 @@ export default function Upgrade() {
         </div>
       </div>
 
+      {purchaseLoading && <p style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 16 }}>Checking your purchase access…</p>}
+      {purchaseError && <p role="alert" style={{ fontSize: 12, color: 'var(--danger, #A33)', marginBottom: 16 }}>We could not verify your purchase history. Refresh this page before purchasing to avoid duplicate charges.</p>}
+
       {/* Purchase history */}
       {purchases.length > 0 && (
         <div style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 24 }}>
