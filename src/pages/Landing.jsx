@@ -69,6 +69,7 @@ export default function Landing() {
             borderRadius: 'var(--radius)', fontSize: 13, fontWeight: 700, marginLeft: 6,
             letterSpacing: '0.02em', border: '2px solid var(--forest)', transition: 'all 0.15s',
           }}
+            onClick={() => setMobileMenuOpen(false)}
             onMouseEnter={e => { e.currentTarget.style.background = 'var(--ink)'; e.currentTarget.style.borderColor = 'var(--ink)' }}
             onMouseLeave={e => { e.currentTarget.style.background = 'var(--forest)'; e.currentTarget.style.borderColor = 'var(--forest)' }}
           >
