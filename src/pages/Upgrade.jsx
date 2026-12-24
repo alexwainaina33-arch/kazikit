@@ -71,11 +71,11 @@ export default function Upgrade() {
       <p className="page-sub">No subscription. No monthly charge. Pay once for exactly what you need.</p>
 
       {/* Free reminder */}
-      <div style={{ background: 'var(--green-light)', border: '1px solid #A8D5B8', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 24, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ background: 'var(--green-light)', border: '1px solid #D5DEDA', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 24, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 18 }}>✅</span>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--green)' }}>These are always free for you</div>
-          <div style={{ fontSize: 12, color: '#1D4A2B', marginTop: 2 }}>Build & edit your CV · Live preview · Track 5 applications · Dashboard · Basic interview questions</div>
+          <div style={{ fontSize: 12, color: '#0B3B32', marginTop: 2 }}>Build & edit your CV · Live preview · Track 5 applications · Dashboard · Basic interview questions</div>
         </div>
       </div>
 
@@ -129,7 +129,7 @@ export default function Upgrade() {
               )}
 
               {product.key === 'interview_prep' && purchased && (
-                <div style={{ background: 'var(--green-light)', border: '1px solid #A8D5B8', borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12, color: 'var(--green)', fontWeight: 600 }}>
+                <div style={{ background: 'var(--green-light)', border: '1px solid #D5DEDA', borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12, color: 'var(--green)', fontWeight: 600 }}>
                   ✅ Unlocked — full access active
                 </div>
               )}
