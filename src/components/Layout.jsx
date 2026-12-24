@@ -1,5 +1,6 @@
 ﻿import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useState } from 'react'
 
 const NAV = [
   { to: '/dashboard',    icon: '🏠', label: 'Dashboard'       },
@@ -13,6 +14,7 @@ const NAV = [
 export default function Layout({ children }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   function handleLogout() {
     navigate('/', { replace: true })
@@ -20,10 +22,11 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--cream)' }}>
+    <div className="app-shell" style={{ display: 'flex', minHeight: '100vh', background: 'var(--cream)' }}>
 
       {/* ── SIDEBAR ──────────────────────────────────── */}
-      <aside style={{
+      {mobileNavOpen && <button className="app-nav-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
+      <aside className={`app-sidebar${mobileNavOpen ? ' is-open' : ''}`} style={{
         width: 228, flexShrink: 0,
         background: 'var(--ink)',
         display: 'flex', flexDirection: 'column',
@@ -42,7 +45,7 @@ export default function Layout({ children }) {
         {/* Nav */}
         <nav style={{ padding: '12px 10px', flex: 1 }}>
           {NAV.map(({ to, icon, label, badge }) => (
-            <NavLink key={to} to={to} style={({ isActive }) => ({
+            <NavLink key={to} to={to} onClick={() => setMobileNavOpen(false)} style={({ isActive }) => ({
               display: 'flex', alignItems: 'center', gap: 10,
               padding: '10px 12px', borderRadius: 'var(--radius)',
               fontSize: 13, fontWeight: isActive ? 700 : 500,
@@ -92,7 +95,14 @@ export default function Layout({ children }) {
       </aside>
 
       {/* ── MAIN ─────────────────────────────────────── */}
-      <main style={{ flex: 1, padding: 'clamp(24px,3vw,40px)', overflowY: 'auto', maxWidth: 1000 }}>
+      <main className="app-main" style={{ flex: 1, padding: 'clamp(24px,3vw,40px)', overflowY: 'auto', maxWidth: 1000 }}>
+        <div className="app-mobile-topbar">
+          <button type="button" className="app-mobile-menu-button" aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(open => !open)}>
+            <span /> <span /> <span />
+          </button>
+          <strong>Kazi<span>Kit</span></strong>
+          <span className="app-mobile-topbar-label">Kenya job toolkit</span>
+        </div>
         {children}
       </main>
     </div>
