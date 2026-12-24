@@ -41,7 +41,7 @@ export default function Landing() {
       }}>
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 900, color: 'var(--forest)', letterSpacing: '-0.5px' }}>
           Kazi<span style={{ color: 'var(--ochre)' }}>Kit</span>
-          <span style={{ fontSize: 10, fontFamily: 'var(--font-body)', fontWeight: 600, color: 'var(--text3)', letterSpacing: '0.1em', textTransform: 'uppercase', marginLeft: 6 }}>Nairobi</span>
+          <a href="https://www.doublexsoftware.com/" target="_blank" rel="noreferrer" style={{ fontSize: 10, fontFamily: 'var(--font-body)', fontWeight: 700, color: 'var(--text2)', letterSpacing: '0.08em', textTransform: 'uppercase', marginLeft: 10, textDecoration: 'none' }}>by DoubleX ↗</a>
         </div>
         <button
           className="mobile-menu-toggle"
@@ -465,7 +465,7 @@ export default function Landing() {
         <div style={{ maxWidth: 1100, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 32, marginBottom: 28 }}>
           <div>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 900, color: 'white', marginBottom: 6 }}>Kazi<span style={{ color: 'var(--ochre)' }}>Kit</span></div>
-            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', lineHeight: 1.7 }}>Kenya's job hunt toolkit.<br />No subscription. Pay per use.</p>
+            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.58)', lineHeight: 1.7 }}>Kenya's job search workspace.<br />A product by <a href="https://www.doublexsoftware.com/" target="_blank" rel="noreferrer" style={{ color: 'var(--ochre-lite)', fontWeight: 700 }}>DoubleX Software</a>.</p>
           </div>
           <div>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 12 }}>Product</div>
@@ -486,7 +486,7 @@ export default function Landing() {
           </div>
         </div>
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 18, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>© 2025 KaziKit · No subscription · CV download Ksh 70</span>
+          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>© 2026 KaziKit · A DoubleX Software product</span>
           <div style={{ display: 'flex', gap: 16 }}>
             {[['Sign up','/signup'],['Log in','/login'],['Contact','mailto:hello@kazikit.co.ke']].map(([l,p]) => (
               <Link key={l} to={p} style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>{l}</Link>
