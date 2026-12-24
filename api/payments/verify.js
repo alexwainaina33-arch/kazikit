@@ -67,13 +67,27 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, alreadyActivated: true, plan: productKey })
     }
 
-    await admin.collection('kk_subscriptions').create({
-      user: user.id,
-      plan: productKey,
-      paystack_reference: reference,
-      expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
-      active: true,
-    })
+    try {
+      await admin.collection('kk_subscriptions').create({
+        user: user.id,
+        plan: productKey,
+        paystack_reference: reference,
+        expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+        active: true,
+      })
+    } catch (createError) {
+      // If a unique reference index rejects a simultaneous retry, confirm the winning record.
+      let racedRecord = null
+      try {
+        racedRecord = await admin.collection('kk_subscriptions').getFirstListItem(
+          `paystack_reference = "${reference}"`,
+        )
+      } catch (lookupError) {
+        if (lookupError?.status !== 404) throw lookupError
+      }
+      if (racedRecord?.user !== user.id || racedRecord?.plan !== productKey) throw createError
+      return res.status(200).json({ success: true, alreadyActivated: true, plan: productKey })
+    }
 
     return res.status(200).json({ success: true, alreadyActivated: false, plan: productKey })
   } catch (error) {
