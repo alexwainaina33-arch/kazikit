@@ -5,11 +5,11 @@ import { useAuth } from '../context/AuthContext'
 import { format, differenceInDays, isThisWeek } from 'date-fns'
 
 const SC = {
-  applied:   { label: 'Applied',   bg: '#E8F0FB', tc: '#1A4F8A' },
-  interview: { label: 'Interview', bg: '#FEF3E2', tc: '#C17B2A' },
-  offer:     { label: 'Offer',     bg: '#E8F5ED', tc: '#1D6A3A' },
+  applied:   { label: 'Applied',   bg: '#E4EEEA', tc: '#072A24' },
+  interview: { label: 'Interview', bg: '#F7F0E4', tc: '#C8963E' },
+  offer:     { label: 'Offer',     bg: '#E4EEEA', tc: '#0B3B32' },
   rejected:  { label: 'Rejected',  bg: '#FDEAEA', tc: '#B83232' },
-  ghosted:   { label: 'Ghosted',   bg: '#F0EDE6', tc: '#6B6560' },
+  ghosted:   { label: 'Ghosted',   bg: '#E4EEEA', tc: '#52635E' },
 }
 
 // Rotating Kenya-specific tips — 14 so each day of the fortnight is unique
@@ -37,7 +37,7 @@ function getHealthScore(apps) {
   })
   if (recent.length >= 5) return { score: 'Strong', color: 'var(--green)', bg: 'var(--green-light)', msg: 'You\'re applying consistently. Keep the momentum going.' }
   if (recent.length >= 2) return { score: 'Active', color: 'var(--amber)', bg: 'var(--amber-light)', msg: 'Good start. Try to log 5+ applications per week.' }
-  return { score: 'Getting started', color: '#1A4F8A', bg: '#E8F0FB', msg: 'Log your applications here so you can track your progress.' }
+  return { score: 'Getting started', color: '#072A24', bg: '#E4EEEA', msg: 'Log your applications here so you can track your progress.' }
 }
 
 function getNextAction(apps) {
@@ -124,7 +124,7 @@ export default function Dashboard() {
 
       {/* ── NEXT ACTION ALERT ──────────────────────────────── */}
       {nextAction && (
-        <div style={{ background: nextAction.type === 'followup' ? 'var(--amber-light)' : 'var(--green-light)', border: `1px solid ${nextAction.type === 'followup' ? '#E8C080' : '#A8D5B8'}`, borderRadius: 'var(--radius)', padding: '14px 18px', marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ background: nextAction.type === 'followup' ? 'var(--amber-light)' : 'var(--green-light)', border: `1px solid ${nextAction.type === 'followup' ? '#E3B462' : '#D5DEDA'}`, borderRadius: 'var(--radius)', padding: '14px 18px', marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>{nextAction.type === 'followup' ? '⚡' : '🎯'}</span>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: nextAction.type === 'followup' ? 'var(--amber)' : 'var(--green)', marginBottom: 2 }}>
@@ -147,7 +147,7 @@ export default function Dashboard() {
       {/* ── STAT CARDS ─────────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 20 }}>
         {[
-          { label: 'Total applied', value: counts.total,        color: '#1A4F8A', bg: '#E8F0FB', icon: '📋', to: '/applications' },
+          { label: 'Total applied', value: counts.total,        color: '#072A24', bg: '#E4EEEA', icon: '📋', to: '/applications' },
           { label: 'Interviews',    value: counts.interviews,   color: 'var(--amber)', bg: 'var(--amber-light)', icon: '🎤', to: '/applications' },
           { label: 'Offers',        value: counts.offers,       color: 'var(--green)', bg: 'var(--green-light)', icon: '🎉', to: '/applications' },
           { label: 'Response rate', value: counts.rate + '%',   color: 'var(--text)', bg: 'var(--surface2)', icon: '📊', to: '/applications' },
@@ -168,11 +168,11 @@ export default function Dashboard() {
       {/* ── TIP + HEALTH ROW ───────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
         {/* Daily tip */}
-        <div style={{ background: 'var(--green-light)', border: '1px solid #A8D5B8', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12 }}>
+        <div style={{ background: 'var(--green-light)', border: '1px solid #D5DEDA', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12 }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>{tip.icon}</span>
           <div>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--green)', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 4 }}>Tip of the day</div>
-            <div style={{ fontSize: 13, color: '#1D4A2B', lineHeight: 1.65 }}>{tip.tip}</div>
+            <div style={{ fontSize: 13, color: '#0B3B32', lineHeight: 1.65 }}>{tip.tip}</div>
           </div>
         </div>
         {/* Job hunt health */}
@@ -223,21 +223,21 @@ export default function Dashboard() {
         <div className="card">
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>⚡ Quick actions</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button onClick={() => navigate('/applications')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--green-light)', border: '1px solid #A8D5B8', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+            <button onClick={() => navigate('/applications')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--green-light)', border: '1px solid #D5DEDA', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
               <span style={{ fontSize: 20, flexShrink: 0 }}>➕</span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--green)' }}>Log a new application</div>
                 <div style={{ fontSize: 11, color: 'var(--text3)' }}>Track a company you just applied to</div>
               </div>
             </button>
-            <button onClick={() => navigate('/cv')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: '#E8F0FB', border: '1px solid #B8CBF0', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+            <button onClick={() => navigate('/cv')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: '#E4EEEA', border: '1px solid #D5DEDA', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
               <span style={{ fontSize: 20, flexShrink: 0 }}>📄</span>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#1A4F8A' }}>Update my CV</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#072A24' }}>Update my CV</div>
                 <div style={{ fontSize: 11, color: 'var(--text3)' }}>Edit sections, reorder, download PDF</div>
               </div>
             </button>
-            <button onClick={() => navigate('/interview')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--amber-light)', border: '1px solid #E8C080', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+            <button onClick={() => navigate('/interview')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--amber-light)', border: '1px solid #E3B462', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
               <span style={{ fontSize: 20, flexShrink: 0 }}>🎯</span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--amber)' }}>Practise interview questions</div>
@@ -325,11 +325,11 @@ export default function Dashboard() {
 
       {/* ── UPSELL STRIP (only if not purchased) ───────────── */}
       {!hasInterviewPrep && apps.length >= 3 && (
-        <div style={{ marginTop: 16, background: 'var(--amber-light)', border: '1px solid #E8C080', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ marginTop: 16, background: 'var(--amber-light)', border: '1px solid #E3B462', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>🎯</span>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--amber)' }}>You have {counts.interviews} interview{counts.interviews !== 1 ? 's' : ''} — are you prepared?</div>
-            <div style={{ fontSize: 13, color: '#7A5020' }}>Unlock full interview prep with real Safaricom, KCB, and NGO questions. One-time Ksh 79.</div>
+            <div style={{ fontSize: 13, color: '#072A24' }}>Unlock full interview prep with real Safaricom, KCB, and NGO questions. One-time Ksh 79.</div>
           </div>
           <Link to="/upgrade" style={{ background: 'var(--amber)', color: 'white', padding: '9px 18px', borderRadius: 8, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
             Unlock for Ksh 79 →
