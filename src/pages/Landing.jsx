@@ -229,7 +229,7 @@ export default function Landing() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 24 }}>
               {['Passport photo upload','Custom accent colour','Drag-to-reorder sections','Referees with full details','Languages & proficiency','Certifications','Achievements & Awards','Live preview'].map(f => (
                 <div key={f} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: 12, color: 'rgba(255,255,255,0.8)' }}>
-                  <span style={{ color: '#4ADE80', flexShrink: 0, fontWeight: 700 }}>✓</span> {f}
+                  <span style={{ color: '#E3B462', flexShrink: 0, fontWeight: 700 }}>✓</span> {f}
                 </div>
               ))}
             </div>
@@ -257,7 +257,7 @@ export default function Landing() {
                 {sec === 'SKILLS' ? (
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                     {['Excel','Swahili','Marketing','CRM'].map(sk => (
-                      <span key={sk} style={{ background: '#D6EEE0', color: 'var(--forest)', fontSize: 9, padding: '2px 7px', borderRadius: 2, fontWeight: 600 }}>{sk}</span>
+                      <span key={sk} style={{ background: '#E4EEEA', color: 'var(--forest)', fontSize: 9, padding: '2px 7px', borderRadius: 2, fontWeight: 600 }}>{sk}</span>
                     ))}
                   </div>
                 ) : sec === 'REFEREES' ? (
@@ -287,7 +287,7 @@ export default function Landing() {
           </div>
           <div style={{ background: 'var(--surface)', border: '1.5px solid var(--border)', padding: '28px 24px' }}>
             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 12 }}>03 — App Tracker</div>
-            <div style={{ fontSize: 11, fontWeight: 700, background: '#D6EEE0', color: 'var(--forest)', padding: '3px 9px', borderRadius: 2, display: 'inline-block', marginBottom: 14 }}>FREE up to 5</div>
+            <div style={{ fontSize: 11, fontWeight: 700, background: '#E4EEEA', color: 'var(--forest)', padding: '3px 9px', borderRadius: 2, display: 'inline-block', marginBottom: 14 }}>FREE up to 5</div>
             <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, marginBottom: 14, lineHeight: 1.2 }}>
               Know where you stand with every company.
             </h3>
@@ -295,7 +295,7 @@ export default function Landing() {
               Log company, role, date, contact, notes. 5-stage pipeline. See your response rate on the dashboard. Never miss a follow-up again.
             </p>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              {[['Applied','#D6EEE0','var(--forest)'],['Interview','var(--ochre-lite)','var(--ochre)'],['Offer','#D6EEE0','var(--forest)'],['Rejected','var(--red-lite)','var(--red)'],['Ghosted','var(--cream-dark)','var(--text2)']].map(([l,bg,tc]) => (
+              {[['Applied','#E4EEEA','var(--forest)'],['Interview','var(--ochre-lite)','var(--ochre)'],['Offer','#E4EEEA','var(--forest)'],['Rejected','var(--red-lite)','var(--red)'],['Ghosted','var(--cream-dark)','var(--text2)']].map(([l,bg,tc]) => (
                 <span key={l} style={{ background: bg, color: tc, fontSize: 10, fontWeight: 700, padding: '3px 8px', borderRadius: 2 }}>{l}</span>
               ))}
             </div>
@@ -351,7 +351,7 @@ export default function Landing() {
           </h2>
         </div>
         <div style={{ background: 'var(--cream-dark)', border: '1.5px solid var(--border)', padding: '16px 22px', marginBottom: 12, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, background: '#D6EEE0', color: 'var(--forest)', padding: '4px 10px', borderRadius: 2, letterSpacing: '0.06em', flexShrink: 0 }}>ALWAYS FREE</div>
+          <div style={{ fontSize: 11, fontWeight: 700, background: '#E4EEEA', color: 'var(--forest)', padding: '4px 10px', borderRadius: 2, letterSpacing: '0.06em', flexShrink: 0 }}>ALWAYS FREE</div>
           <div style={{ flex: 1, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
             {['Build & edit full CV (all 9 sections)','Live preview','Track 5 applications','Dashboard','Sample interview questions'].map(f => (
               <span key={f} style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5 }}>
