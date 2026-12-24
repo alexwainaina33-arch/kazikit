@@ -94,7 +94,7 @@ export default function CVBuilder() {
   useEffect(() => {
     let cancelled = false
     pb.collection('kk_subscriptions').getList(1, 100, {
-      filter: `user = \"${user.id}\"`, sort: '-created',
+      filter: `user = "${user.id}"`, sort: '-created',
     }).then(result => {
       if (!cancelled) {
         setPurchases(result.items)
