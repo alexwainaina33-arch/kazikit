@@ -159,23 +159,12 @@ export default function Upgrade() {
         })}
       </div>
 
-      {/* Price context */}
+      {/* Pricing clarity */}
       <div style={{ marginTop: 28, maxWidth: 860, background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 12, padding: '16px 18px' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>💡 How KaziKit compares to alternatives</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8, fontSize: 13 }}>
-          {[
-            { label: 'Careergo (AI CV)', cost: 'Ksh 30', note: 'No tracker, no prep, AI-generated' },
-            { label: 'KaziKit CV', cost: 'Ksh 70', note: '9 sections, EA-specific, you write it', green: true },
-            { label: 'Human CV writer', cost: 'Ksh 1,000+', note: '2-5 day wait' },
-            { label: 'Interview coaching', cost: 'Ksh 2,000+', note: '1 session only' },
-          ].map(c => (
-            <div key={c.label} style={{ background: c.green ? 'var(--green-light)' : 'var(--surface)', border: `1px solid ${c.green ? 'var(--green)' : 'var(--border)'}`, borderRadius: 8, padding: '10px 12px' }}>
-              <div style={{ fontWeight: 700, color: c.green ? 'var(--green)' : 'var(--text)', marginBottom: 2 }}>{c.cost}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: c.green ? '#1D4A2B' : 'var(--text2)' }}>{c.label}</div>
-              <div style={{ fontSize: 11, color: c.green ? '#2D7A3E' : 'var(--text3)' }}>{c.note}</div>
-            </div>
-          ))}
-        </div>
+        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>Simple, one-time pricing</div>
+        <p style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.7 }}>
+          Build and edit your CV for free. Choose a one-time purchase only when you need a downloadable document, a cover letter or expanded interview preparation. No recurring subscription is shown at checkout.
+        </p>
       </div>
     </div>
   )
