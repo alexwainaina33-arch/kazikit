@@ -21,6 +21,7 @@ export default function CoverLetter() {
   const [tone, setTone]             = useState('professional')
   const [letter, setLetter]         = useState('')
   const [letterToken, setLetterToken] = useState('')
+  const [fitReport, setFitReport] = useState(null)
   const [generating, setGenerating] = useState(false)
   const [paid, setPaid]             = useState(false)
   const [purchaseVerified, setPurchaseVerified] = useState(false)
@@ -40,6 +41,7 @@ export default function CoverLetter() {
     setPurchaseVerified(false)
     setLetter('')
     setLetterToken('')
+    setFitReport(null)
     pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
       .then(record => { if (!cancelled) setCvData(record) })
       .catch(() => { if (!cancelled) setCvData(null) })
@@ -63,7 +65,7 @@ export default function CoverLetter() {
     if (letter) setWordCount(letter.trim().split(/\s+/).length)
   }, [letter])
 
-  // Generate with Claude API
+  // Generate with KaziKit Career Intelligence
   const generate = async () => {
     if (!jobDesc.trim()) return toast.error('Paste the job description first')
     if (!cvData?.full_name) return toast.error('Fill in your CV first — we need your details to write the letter')
@@ -80,6 +82,7 @@ export default function CoverLetter() {
         tone,
       })
       setLetterToken(generated.token)
+      setFitReport(generated.intelligence || null)
       setLetter(generated.preview)
       if (hasPaidAccess) {
         try {
@@ -174,7 +177,7 @@ export default function CoverLetter() {
     <div>
       {/* Header */}
       <div style={{ marginBottom: 24 }}>
-        <div className="page-title">AI Cover Letter</div>
+        <div className="page-title">Career Intelligence Cover Letter</div>
         <p className="page-sub" style={{ marginBottom: 0 }}>
           Paste a job description. Get a professional cover letter in 30 seconds. Ksh 50 to download.
         </p>
@@ -290,7 +293,7 @@ export default function CoverLetter() {
           {generating && (
             <div style={{ background: 'var(--cream-dark)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '14px 16px' }}>
               <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.65 }}>
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>Claude is reading:</div>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>KaziKit is analysing:</div>
                 <div>📄 Your CV — {cvData?.full_name}</div>
                 <div>🎯 The job at {company || 'the company'}</div>
                 <div>📝 Connecting your experience to their requirements...</div>
@@ -306,7 +309,7 @@ export default function CoverLetter() {
               <div style={{ fontSize: 48, marginBottom: 16 }}>✉️</div>
               <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 22, marginBottom: 10 }}>Your cover letter will appear here</h3>
               <p style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.7, maxWidth: 320, margin: '0 auto 20px' }}>
-                Fill in the job details on the left, then click "Generate cover letter". Claude reads your CV and the job description and writes a targeted letter that connects your exact experience to their requirements.
+                Fill in the job details on the left, then click "Generate cover letter". KaziKit analyses your CV and the job description and writes a targeted letter that connects your exact experience to their requirements.
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 300, margin: '0 auto', fontSize: 13, color: 'var(--text3)' }}>
                 <div>✓ References your actual experience</div>
@@ -371,6 +374,30 @@ export default function CoverLetter() {
                 </div>
               </div>
 
+              {fitReport && (
+                <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+                    <strong style={{ fontSize: 13 }}>CV-to-job analysis</strong>
+                    <span style={{ fontSize: 12, color: 'var(--text2)' }}>
+                      {fitReport.fitScore === null ? 'Not enough recognised requirements to score' : `${fitReport.fitScore}% of detected requirements matched`}
+                    </span>
+                  </div>
+                  {fitReport.matchedRequirements?.length > 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--forest)', marginBottom: 5 }}>
+                      **Matched:** {fitReport.matchedRequirements.join(', ')}
+                    </div>
+                  )}
+                  {fitReport.gaps?.length > 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--text2)' }}>
+                      **Not found in your CV:** {fitReport.gaps.join(', ')}
+                    </div>
+                  )}
+                  <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 7 }}>
+                    This is a keyword-based indicator, not an employer assessment or a prediction of hiring success.
+                  </div>
+                </div>
+              )}
+
               {/* Letter body */}
               <div style={{ padding: '28px 32px', position: 'relative' }}>
                 {/* Blur overlay for unpaid */}
@@ -415,7 +442,7 @@ export default function CoverLetter() {
           {[
             { n: '1', title: 'Fill in your CV', desc: 'The AI uses your real experience, skills, and education.' },
             { n: '2', title: 'Paste the job description', desc: 'Copy the full job ad — more detail = better letter.' },
-            { n: '3', title: 'Generate free', desc: 'Claude reads both and writes a targeted letter in 30 seconds.' },
+            { n: '3', title: 'Generate free', desc: 'KaziKit compares your CV with the job requirements and builds a targeted letter from your documented experience.' },
             { n: '4', title: 'Pay Ksh 50 to unlock', desc: 'Copy to clipboard or download. Regenerate unlimited times.' },
           ].map(s => (
             <div key={s.n} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
