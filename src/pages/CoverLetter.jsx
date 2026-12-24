@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { pb, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
+import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
+import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
 import { generateCoverLetter, verifyPurchase } from '../api/server'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
@@ -21,23 +22,33 @@ export default function CoverLetter() {
   const [letter, setLetter]         = useState('')
   const [generating, setGenerating] = useState(false)
   const [paid, setPaid]             = useState(false)
+  const [purchases, setPurchases]   = useState([])
+  const [purchaseLoading, setPurchaseLoading] = useState(true)
+  const [purchaseError, setPurchaseError] = useState(false)
   const [paying, setPaying]         = useState(false)
   const [copied, setCopied]         = useState(false)
   const [wordCount, setWordCount]   = useState(0)
 
-  // Load CV data
+  // Load the candidate CV and their purchase history independently.
   useEffect(() => {
+    let cancelled = false
     pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
-      .then(r => setCvData(r))
-      .catch(() => {})
+      .then(record => { if (!cancelled) setCvData(record) })
+      .catch(() => { if (!cancelled) setCvData(null) })
 
-    // Check if user has already paid for cover letter or full kit
-    pb.collection('kk_subscriptions')
-      .getList(1, 50, { filter: `user="${user.id}"` })
-      .then(r => {
-        const hasPaid = r.items.some(p => ['cover_letter','bundle','full_kit'].includes(p.plan))
-        if (hasPaid) setPaid(true)
-      }).catch(() => {})
+    setPurchaseLoading(true)
+    setPurchaseError(false)
+    pb.collection('kk_subscriptions').getList(1, 100, {
+      filter: `user = "${user.id}"`, sort: '-created',
+    }).then(result => {
+      if (!cancelled) setPurchases(result.items)
+    }).catch(() => {
+      if (!cancelled) setPurchaseError(true)
+    }).finally(() => {
+      if (!cancelled) setPurchaseLoading(false)
+    })
+
+    return () => { cancelled = true }
   }, [user.id])
 
   useEffect(() => {
@@ -69,36 +80,55 @@ export default function CoverLetter() {
     }
   }
 
-  // Pay for download
+  const hasPaidAccess = paid || hasActiveEntitlement(purchases, 'cover_letter')
+
+  // Pay for download only after purchase history has been checked.
   const payAndDownload = () => {
+    if (hasPaidAccess) return
+    if (purchaseLoading) return toast('Checking your purchase access…')
+    if (purchaseError) return toast.error('Could not check your purchase history. Refresh the page before paying.')
+    if (!PAYSTACK_PUBLIC_KEY || !window.PaystackPop?.setup) {
+      return toast.error('The payment service is unavailable. Please try again later.')
+    }
+
     setPaying(true)
-    const handler = window.PaystackPop?.setup({
-      key: PAYSTACK_PUBLIC_KEY,
-      email: user.email,
-      amount: 5000, // Ksh 50
-      currency: 'KES',
-      ref: `kk_cover_${user.id}_${Date.now()}`,
-      callback: async res => {
-        try {
-          await verifyPurchase(res.reference, 'cover_letter')
-          setPaid(true)
-          toast.success('Payment verified. Your download is unlocked.')
-        } catch (error) {
-          toast.error(error.message || 'Payment verification is pending. Please contact support if you were charged.')
-        } finally {
-          setPaying(false)
-        }
-      },
-      onClose: () => { toast('Payment cancelled'); setPaying(false) },
-    })
-    handler?.openIframe()
+    try {
+      const handler = window.PaystackPop.setup({
+        key: PAYSTACK_PUBLIC_KEY,
+        email: user.email,
+        amount: PRODUCTS.cover_letter.amount,
+        currency: 'KES',
+        ref: `kk_cover_${user.id}_${Date.now()}`,
+        callback: async response => {
+          try {
+            await verifyPurchase(response.reference, 'cover_letter')
+            setPaid(true)
+            toast.success('Payment verified. Your download is unlocked.')
+          } catch (error) {
+            toast.error(error.message || 'Payment verification is pending. Contact support if you were charged.')
+          } finally {
+            setPaying(false)
+          }
+        },
+        onClose: () => { toast('Payment cancelled'); setPaying(false) },
+      })
+      if (!handler?.openIframe) throw new Error('The payment window could not be opened.')
+      handler.openIframe()
+    } catch (error) {
+      setPaying(false)
+      toast.error(error.message || 'The payment service could not be opened.')
+    }
   }
 
-  const copyLetter = () => {
-    navigator.clipboard.writeText(letter)
-    setCopied(true)
-    toast.success('Copied to clipboard!')
-    setTimeout(() => setCopied(false), 2000)
+  const copyLetter = async () => {
+    try {
+      await navigator.clipboard.writeText(letter)
+      setCopied(true)
+      toast.success('Copied to clipboard!')
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      toast.error('Clipboard access failed. Please select and copy the letter manually.')
+    }
   }
 
   const downloadLetter = () => {
@@ -136,7 +166,7 @@ export default function CoverLetter() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20, alignItems: 'start' }}>
 
         {/* ── LEFT: Input panel ──────────────────────────── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -144,7 +174,7 @@ export default function CoverLetter() {
           {/* Company + role */}
           <div style={{ background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 'var(--radius)', padding: 16 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>Job details</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
               <div>
                 <label>Company name</label>
                 <input className="input-field" value={company} onChange={e => setCompany(e.target.value)} placeholder="Safaricom PLC" />
@@ -283,7 +313,7 @@ export default function CoverLetter() {
                   <button onClick={generate} disabled={generating} style={{ fontSize: 12, background: 'var(--cream-dark)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--radius)', padding: '6px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
                     ↻ Regenerate
                   </button>
-                  {paid ? (
+                  {hasPaidAccess ? (
                     <>
                       <button onClick={copyLetter} style={{ fontSize: 12, background: 'var(--green-light)', border: '1px solid #D5DEDA', color: 'var(--forest)', borderRadius: 'var(--radius)', padding: '6px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
                         {copied ? '✓ Copied!' : '📋 Copy'}
@@ -293,8 +323,8 @@ export default function CoverLetter() {
                       </button>
                     </>
                   ) : (
-                    <button onClick={payAndDownload} disabled={paying} style={{ fontSize: 12, background: 'var(--ochre)', border: 'none', color: 'white', borderRadius: 'var(--radius)', padding: '6px 14px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
-                      {paying ? 'Opening...' : '⚡ Unlock — Ksh 50'}
+                    <button onClick={payAndDownload} disabled={paying || purchaseLoading || purchaseError} style={{ fontSize: 12, background: 'var(--ochre)', border: 'none', color: 'white', borderRadius: 'var(--radius)', padding: '6px 14px', cursor: paying ? 'wait' : 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
+                      {purchaseLoading ? 'Checking access…' : purchaseError ? 'Refresh to check access' : paying ? 'Opening…' : '⚡ Unlock — Ksh 50'}
                     </button>
                   )}
                 </div>
@@ -303,11 +333,11 @@ export default function CoverLetter() {
               {/* Letter body */}
               <div style={{ padding: '28px 32px', position: 'relative' }}>
                 {/* Blur overlay for unpaid */}
-                {!paid && (
+                {!hasPaidAccess && (
                   <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '45%', background: 'linear-gradient(transparent, rgba(245,240,230,0.97))', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 24 }}>
-                    <div style={{ background: 'var(--ochre)', color: 'white', padding: '10px 20px', borderRadius: 'var(--radius)', fontSize: 13, fontWeight: 700, marginBottom: 6, cursor: 'pointer' }} onClick={payAndDownload}>
-                      ⚡ Pay Ksh 50 to copy & download →
-                    </div>
+                    <button type="button" onClick={payAndDownload} disabled={paying || purchaseLoading || purchaseError} style={{ background: 'var(--ochre)', color: 'white', padding: '10px 20px', border: 'none', borderRadius: 'var(--radius)', fontSize: 13, fontWeight: 700, marginBottom: 6, cursor: paying ? 'wait' : 'pointer', fontFamily: 'inherit' }}>
+                      {purchaseLoading ? 'Checking access…' : purchaseError ? 'Refresh to check access' : paying ? 'Opening payment…' : '⚡ Pay Ksh 50 to copy & download →'}
+                    </button>
                     <div style={{ fontSize: 11, color: 'var(--text3)' }}>M-PESA & card via Paystack</div>
                   </div>
                 )}
