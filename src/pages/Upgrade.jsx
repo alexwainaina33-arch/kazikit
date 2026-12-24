@@ -4,57 +4,89 @@ import { useAuth } from '../context/AuthContext'
 import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
 import { verifyPurchase } from '../api/server'
 import toast from 'react-hot-toast'
+import { hasActiveEntitlement, hasActivePlan } from '../../lib/purchase-entitlements.js'
 
 export default function Upgrade() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(null)
   const [purchases, setPurchases] = useState([])
+  const [purchaseLoading, setPurchaseLoading] = useState(true)
+  const [purchaseError, setPurchaseError] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
+    setPurchaseLoading(true)
+    setPurchaseError(false)
     pb.collection('kk_subscriptions')
-      .getList(1, 50, { filter: `user = "${user.id}"`, sort: '-created' })
-      .then(r => setPurchases(r.items))
-      .catch(() => {})
+      .getList(1, 100, { filter: `user = "${user.id}"`, sort: '-created' })
+      .then(result => { if (!cancelled) setPurchases(result.items) })
+      .catch(() => { if (!cancelled) setPurchaseError(true) })
+      .finally(() => { if (!cancelled) setPurchaseLoading(false) })
+    return () => { cancelled = true }
   }, [user.id])
 
-  const hasPurchased = (key) => {
-    if (key === 'interview_prep') return purchases.some(p => ['interview_prep','full_kit'].includes(p.plan))
-    if (key === 'cv_download') return false   // can always buy again
-    if (key === 'cover_letter') return false
-    if (key === 'bundle') return false
-    if (key === 'full_kit') return purchases.some(p => p.plan === 'full_kit')
+  const hasPurchased = key => {
+    if (key === 'interview_prep') return hasActiveEntitlement(purchases, 'interview_prep')
+    if (key === 'full_kit') return hasActivePlan(purchases, ['full_kit'])
     return false
   }
 
   function pay(productKey) {
     const product = PRODUCTS[productKey]
-    setLoading(productKey)
-    const handler = window.PaystackPop?.setup({
-      key: PAYSTACK_PUBLIC_KEY,
-      email: user.email,
-      amount: product.amount,
-      currency: 'KES',
-      ref: `kk_${productKey}_${user.id}_${Date.now()}`,
-      callback: async res => {
-        try {
-          await verifyPurchase(res.reference, productKey)
-          toast.success(`Payment verified — ${product.name} unlocked!`)
-          setPurchases(prev => [...prev, { plan: productKey }])
+    if (!product) return toast.error('This product is unavailable.')
+    if (purchaseLoading) return toast('Checking your purchase history…')
+    if (purchaseError) return toast.error('Could not check your purchase history. Refresh before making another purchase.')
+    if (hasPurchased(productKey) && !['cv_download', 'cover_letter', 'bundle'].includes(productKey)) {
+      return toast('You already have an active purchase for this product.')
+    }
+    if (!PAYSTACK_PUBLIC_KEY || !window.PaystackPop?.setup) {
+      return toast.error('The payment service is unavailable. Please try again later.')
+    }
 
-          if (['cv_download', 'bundle', 'full_kit'].includes(productKey)) {
-            toast('Your CV download is unlocked. Opening the CV Builder…', { icon: '🖨️' })
-            setTimeout(() => navigate('/cv'), 700)
+    setLoading(productKey)
+    try {
+      const handler = window.PaystackPop.setup({
+        key: PAYSTACK_PUBLIC_KEY,
+        email: user.email,
+        amount: product.amount,
+        currency: 'KES',
+        ref: `kk_${productKey}_${user.id}_${Date.now()}`,
+        callback: async response => {
+          let verified = false
+          try {
+            await verifyPurchase(response.reference, productKey)
+            verified = true
+            toast.success(`Payment verified — ${product.name} unlocked!`)
+            const latest = await pb.collection('kk_subscriptions').getList(1, 100, {
+              filter: `user = "${user.id}"`, sort: '-created',
+            })
+            setPurchases(latest.items)
+            setPurchaseError(false)
+          } catch (error) {
+            if (verified) {
+              setPurchaseError(true)
+              toast.error('Payment is verified. Refresh the page to reload your purchase access.')
+            } else {
+              toast.error(error.message || 'Payment verification is pending. Contact support if you were charged.')
+            }
+          } finally {
+            setLoading(null)
           }
-        } catch (error) {
-          toast.error(error.message || 'Payment verification is pending. Contact support if you were charged.')
-        } finally {
-          setLoading(null)
-        }
-      },
-      onClose: () => { toast('Payment cancelled'); setLoading(null) },
-    })
-    handler?.openIframe()
+
+          if (verified && ['cv_download', 'bundle', 'full_kit'].includes(productKey)) {
+            toast('Your CV download is unlocked. Opening the CV Builder…', { icon: '🖨️' })
+            window.setTimeout(() => navigate('/cv'), 700)
+          }
+        },
+        onClose: () => { toast('Payment cancelled'); setLoading(null) },
+      })
+      if (!handler?.openIframe) throw new Error('The payment window could not be opened.')
+      handler.openIframe()
+    } catch (error) {
+      setLoading(null)
+      toast.error(error.message || 'The payment service could not be opened.')
+    }
   }
 
   const productList = [
@@ -86,7 +118,7 @@ export default function Upgrade() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {purchases.map((p, i) => (
               <span key={i} style={{ background: 'var(--green-light)', color: 'var(--green)', fontSize: 12, fontWeight: 600, padding: '4px 12px', borderRadius: 20 }}>
-                ✓ {PRODUCTS[p.plan]?.name || p.plan}
+                {hasActivePlan([p], [p.plan]) ? '✓' : '⌛'} {PRODUCTS[p.plan]?.name || p.plan} · {hasActivePlan([p], [p.plan]) ? 'Active' : 'Expired/inactive'}
               </span>
             ))}
           </div>
@@ -136,17 +168,17 @@ export default function Upgrade() {
 
               <button
                 onClick={() => pay(product.key)}
-                disabled={isLoading || (purchased && !product.canRepurchase)}
+                disabled={isLoading || purchaseLoading || purchaseError || (purchased && !product.canRepurchase)}
                 style={{
                   width: '100%', padding: 12, borderRadius: 8, border: 'none',
                   background: purchased && !product.canRepurchase ? 'rgba(255,255,255,0.2)' : isFeatured ? 'var(--amber)' : 'var(--green)',
                   color: 'white', fontSize: 14, fontWeight: 700,
-                  cursor: isLoading || (purchased && !product.canRepurchase) ? 'default' : 'pointer',
+                  cursor: isLoading || purchaseLoading || purchaseError || (purchased && !product.canRepurchase) ? 'default' : 'pointer',
                   fontFamily: 'inherit', opacity: isLoading ? 0.7 : 1,
                   transition: 'opacity 0.15s',
                 }}
               >
-                {isLoading ? 'Opening payment...'
+                {purchaseLoading ? 'Checking purchases…' : purchaseError ? 'Refresh to retry' : isLoading ? 'Opening payment...'
                   : purchased && !product.canRepurchase ? `✓ Already purchased`
                   : product.canRepurchase && purchases.some(p => p.plan === product.key) ? `Download again — Ksh ${product.price}`
                   : `Pay Ksh ${product.price} →`}
