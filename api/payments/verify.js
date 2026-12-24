@@ -1,5 +1,5 @@
 import PocketBase from 'pocketbase'
-import { requireUser, sendError, methodNotAllowed } from '../_lib/auth.js'
+import { requireUser, sendError, methodNotAllowed } from '../../lib/server-auth.js'
 
 const PRODUCTS = {
   cv_download: { amount: 7000, prefix: 'kk_cv_download_' },
