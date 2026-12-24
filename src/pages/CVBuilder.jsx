@@ -1,5 +1,7 @@
 ﻿import { useState, useEffect, useRef } from 'react'
-import { pb } from '../api/pocketbase'
+import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
+import { verifyPurchase } from '../api/server'
+import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -82,7 +84,29 @@ export default function CVBuilder() {
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState('summary')
   const [ski, setSki]       = useState('')
+  const [purchases, setPurchases] = useState([])
+  const [purchaseLoading, setPurchaseLoading] = useState(true)
+  const [purchaseError, setPurchaseError] = useState(false)
+  const [paying, setPaying] = useState(false)
   const fileRef             = useRef(null)
+
+  // Load verified purchase records before allowing a paid PDF export.
+  useEffect(() => {
+    let cancelled = false
+    pb.collection('kk_subscriptions').getList(1, 100, {
+      filter: `user = \"${user.id}\"`, sort: '-created',
+    }).then(result => {
+      if (!cancelled) {
+        setPurchases(result.items)
+        setPurchaseError(false)
+      }
+    }).catch(() => {
+      if (!cancelled) setPurchaseError(true)
+    }).finally(() => {
+      if (!cancelled) setPurchaseLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [user.id])
 
   // Load saved CV
   useEffect(() => {
@@ -146,6 +170,62 @@ export default function CVBuilder() {
   }
 
   const sectionOrder = cv.sectionOrder || DEFAULT_ORDER
+  const cvDownloadUnlocked = hasActiveEntitlement(purchases, 'cv_download')
+
+  const printCv = () => {
+    if (purchaseLoading) return toast('Checking your purchase access…')
+    if (purchaseError) return toast.error('Could not check your purchase history. Refresh the page and try again.')
+    if (!cv.full_name) return toast.error('Enter your full name before printing your CV.')
+    setPreview(true)
+    window.setTimeout(() => window.print(), 400)
+  }
+
+  const payAndPrint = () => {
+    if (purchaseLoading || purchaseError) {
+      return toast.error('Your purchase access could not be confirmed. Refresh the page before trying again.')
+    }
+    if (cvDownloadUnlocked) return printCv()
+    if (!PAYSTACK_PUBLIC_KEY || !window.PaystackPop?.setup) {
+      return toast.error('The payment service is unavailable. Please try again later.')
+    }
+
+    setPaying(true)
+    const handler = window.PaystackPop.setup({
+      key: PAYSTACK_PUBLIC_KEY,
+      email: user.email,
+      amount: PRODUCTS.cv_download.amount,
+      currency: 'KES',
+      ref: `kk_cv_download_${user.id}_${Date.now()}`,
+      callback: async response => {
+        try {
+          await verifyPurchase(response.reference, 'cv_download')
+          const now = Date.now()
+          setPurchases(previous => [...previous, {
+            plan: 'cv_download',
+            active: true,
+            expires_at: new Date(now + 365 * 24 * 60 * 60 * 1000).toISOString(),
+          }])
+          toast.success('Payment verified. Your CV PDF is unlocked.')
+          setPreview(true)
+          window.setTimeout(() => window.print(), 700)
+        } catch (error) {
+          toast.error(error.message || 'Payment verification is pending. If you were charged, contact support with your payment reference.')
+        } finally {
+          setPaying(false)
+        }
+      },
+      onClose: () => {
+        toast('Payment cancelled')
+        setPaying(false)
+      },
+    })
+    if (!handler) {
+      setPaying(false)
+      toast.error('Could not open the payment window. Please try again.')
+      return
+    }
+    handler.openIframe()
+  }
 
   return (
     <div>
@@ -174,8 +254,8 @@ export default function CVBuilder() {
           <button onClick={save} className="btn-primary" style={{fontSize:13,padding:'8px 14px'}} disabled={saving}>
             {saving ? 'Saving…' : '💾 Save CV'}
           </button>
-          <button onClick={()=>{setPreview(true);setTimeout(()=>window.print(),400)}} className="btn-amber" style={{fontSize:13,padding:'8px 14px'}}>
-            🖨️ Print / PDF  <span style={{fontSize:11,opacity:.7,marginLeft:4}}>Ksh 70</span>
+          <button onClick={payAndPrint} className="btn-amber" style={{fontSize:13,padding:'8px 14px'}} disabled={purchaseLoading || paying || purchaseError}>
+            {purchaseLoading ? 'Checking access…' : paying ? 'Verifying payment…' : cvDownloadUnlocked ? '🖨️ Print / PDF' : <>🖨️ Print / PDF <span style={{fontSize:11,opacity:.7,marginLeft:4}}>Ksh {PRODUCTS.cv_download.price}</span></>}
           </button>
         </div>
       </div>
