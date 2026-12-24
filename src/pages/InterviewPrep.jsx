@@ -58,9 +58,9 @@ export default function InterviewPrep() {
             </button>
             {open===i && (
               <div style={{ padding:'0 18px 18px', borderTop:'1px solid var(--border)' }}>
-                <div style={{ background:'var(--green-light)', border:'1px solid #A8D5B8', borderRadius:8, padding:'12px 14px', margin:'14px 0' }}>
+                <div style={{ background:'var(--green-light)', border:'1px solid #D5DEDA', borderRadius:8, padding:'12px 14px', margin:'14px 0' }}>
                   <div style={{ fontSize:11, fontWeight:600, color:'var(--green)', marginBottom:4 }}>💡 HOW TO ANSWER THIS</div>
-                  <p style={{ fontSize:14, color:'#1D4A2B', lineHeight:1.6 }}>{item.tip}</p>
+                  <p style={{ fontSize:14, color:'#0B3B32', lineHeight:1.6 }}>{item.tip}</p>
                 </div>
                 {practicing===i ? (
                   <div>
@@ -79,11 +79,11 @@ export default function InterviewPrep() {
         ))}
       </div>
 
-      <div className="card" style={{ marginTop:28, background:'var(--amber-light)', border:'1px solid #E8C080' }}>
+      <div className="card" style={{ marginTop:28, background:'var(--amber-light)', border:'1px solid #E3B462' }}>
         <h3 style={{ fontFamily:'Fraunces,serif', fontSize:18, color:'var(--amber)', marginBottom:14 }}>Kenya salary ranges 2025</h3>
         <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:0 }}>
           {[['Graduate trainee','Ksh 25,000–50,000'],['Sales / Marketing','Ksh 40,000–80,000'],['Software developer','Ksh 60,000–200,000'],['NGO program officer','Ksh 60,000–120,000'],['Bank relationship manager','Ksh 70,000–150,000'],['HR officer','Ksh 50,000–90,000'],['Accountant / Finance','Ksh 50,000–120,000'],['Customer service','Ksh 30,000–60,000']].map(([role,range]) => (
-            <div key={role} style={{ display:'flex', justifyContent:'space-between', padding:'7px 0', borderBottom:'1px solid #E8C080', fontSize:13 }}>
+            <div key={role} style={{ display:'flex', justifyContent:'space-between', padding:'7px 0', borderBottom:'1px solid #E3B462', fontSize:13 }}>
               <span>{role}</span><span style={{ fontWeight:600, color:'var(--amber)' }}>{range}</span>
             </div>
           ))}
