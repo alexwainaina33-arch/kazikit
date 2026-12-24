@@ -11,6 +11,7 @@ function Wrap({ children, title, sub }) {
           <Link to="/" style={{ fontFamily: 'Fraunces, serif', fontSize: 26, fontWeight: 700, color: 'var(--green)', textDecoration: 'none' }}>
             Kazi<span style={{ color: 'var(--amber)' }}>Kit</span>
           </Link>
+          <div style={{ fontSize: 10, color: 'var(--text2)', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: 5 }}>A DoubleX product</div>
           <h1 style={{ fontSize: 24, marginTop: 20, marginBottom: 6 }}>{title}</h1>
           <p style={{ fontSize: 14, color: 'var(--text2)' }}>{sub}</p>
         </div>
