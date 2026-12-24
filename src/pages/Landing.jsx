@@ -1,61 +1,10 @@
 ﻿import { Link } from 'react-router-dom'
-import { useState, useEffect, useRef } from 'react'
-
-// ── Animated counter ──────────────────────────────────────────
-function Counter({ end, suffix = '' }) {
-  const [n, setN] = useState(0)
-  const ref = useRef(null)
-  const done = useRef(false)
-  useEffect(() => {
-    const obs = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting || done.current) return
-      done.current = true
-      const t0 = performance.now()
-      const dur = 2000
-      const tick = now => {
-        const p = Math.min((now - t0) / dur, 1)
-        setN(Math.floor((1 - Math.pow(1 - p, 3)) * end))
-        if (p < 1) requestAnimationFrame(tick); else setN(end)
-      }
-      requestAnimationFrame(tick)
-    }, { threshold: 0.5 })
-    if (ref.current) obs.observe(ref.current)
-    return () => obs.disconnect()
-  }, [end])
-  return <span ref={ref}>{n.toLocaleString()}{suffix}</span>
-}
-
-// ── Live ticker ───────────────────────────────────────────────
-const TICKER_ITEMS = [
-  '📋 Brian Otieno logged application to Safaricom',
-  '📄 Jane Kamau downloaded her CV — Ksh 70',
-  '🎯 23 people practised interview prep today',
-  '✅ Amina Wanjiku got an offer from KCB Group',
-  '📋 David Mwenda tracked 12 applications this week',
-  '📄 Cynthia Achieng — USAID cover letter downloaded',
-  '🎯 "How would you improve M-PESA?" practised 47 times today',
-  '✅ 3 job offers recorded this week',
-]
-
-function Ticker() {
-  const items = [...TICKER_ITEMS, ...TICKER_ITEMS]
-  return (
-    <div className="ticker-wrap">
-      <div className="ticker-inner">
-        {items.map((item, i) => (
-          <span key={i} style={{ padding: '0 40px', fontSize: 13, color: 'var(--text2)', fontWeight: 500 }}>
-            {item}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
+import { useState } from 'react'
 
 const FAQS = [
   {
-    q: 'Why pay Ksh 70 when Careergo charges Ksh 30?',
-    a: 'Careergo writes your CV for you using AI. 70% of Kenyan HR managers say they can identify AI-generated CVs — and more than half reject them. KaziKit helps you write your own CV properly, with 9 real sections, your own photo, your own words. It looks like you, not like software. The extra Ksh 40 is the difference between a shortlist and a bin.'
+    q: 'What makes KaziKit useful during a job search?',
+    a: 'KaziKit brings CV creation, application tracking, interview practice and AI-assisted cover-letter drafting into one workspace. You control the information in your CV and can tailor each application to the role.'
   },
   {
     q: 'What is always free?',
@@ -94,7 +43,7 @@ export default function Landing() {
           <span style={{ fontSize: 10, fontFamily: 'var(--font-body)', fontWeight: 600, color: 'var(--text3)', letterSpacing: '0.1em', textTransform: 'uppercase', marginLeft: 6 }}>Nairobi</span>
         </div>
         <div style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-          {[['Features','#features'],['Pricing','#pricing'],['vs Careergo','#compare'],['FAQ','#faq']].map(([l,h]) => (
+          {[['Features','#features'],['Pricing','#pricing'],['How it works','#how-it-works'],['FAQ','#faq']].map(([l,h]) => (
             <a key={l} href={h} style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', padding: '8px 12px', letterSpacing: '0.02em', textDecoration: 'none', transition: 'color 0.15s' }}
               onMouseEnter={e => e.target.style.color = 'var(--forest)'}
               onMouseLeave={e => e.target.style.color = 'var(--text2)'}
@@ -121,9 +70,6 @@ export default function Landing() {
           <Link to="/signup" style={{ color: 'var(--ochre-lite)', fontWeight: 700, textDecoration: 'underline' }}>Try it free →</Link>
         </span>
       </div>
-
-      {/* ── TICKER ───────────────────────────────────────── */}
-      <Ticker />
 
       {/* ── HERO ─────────────────────────────────────────── */}
       <section style={{ maxWidth: 1100, margin: '0 auto', padding: 'clamp(48px,6vw,80px) clamp(20px,5vw,60px) 0' }}>
@@ -174,42 +120,26 @@ export default function Landing() {
             </div>
           </div>
 
-          <div className="anim-up delay-2">
-            <div style={{
-              background: 'var(--ink)', color: 'var(--cream)',
-              borderRadius: 'var(--radius)', padding: '36px 32px',
-              border: '2px solid var(--ink)', position: 'relative', overflow: 'hidden',
-            }}>
-              <div style={{ position: 'absolute', top: 0, right: 0, width: 200, height: 200, borderRadius: '50%', background: 'rgba(29,106,58,0.15)', transform: 'translate(60px,-60px)' }} />
-              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: 20 }}>
-                This week in Kenya
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
-                {[
-                  { n: 147, label: 'new signups' },
-                  { n: 89,  label: 'CVs downloaded' },
-                  { n: 312, label: 'apps tracked' },
-                  { n: 23,  label: 'interviews logged' },
-                ].map(s => (
-                  <div key={s.label}>
-                    <div style={{ fontFamily: 'var(--font-display)', fontSize: 44, fontWeight: 900, color: 'var(--cream)', lineHeight: 1, letterSpacing: '-2px' }}>
-                      <Counter end={s.n} />
-                    </div>
-                    <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginTop: 4, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{s.label}</div>
-                  </div>
-                ))}
-              </div>
-              <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#4ADE80', animation: 'pulse-dot 2s infinite' }} />
-                <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', fontWeight: 500 }}>Live data updated daily</span>
-              </div>
+          <div className="anim-up delay-2" style={{ background: 'var(--ink)', color: 'var(--cream)', borderRadius: 'var(--radius)', padding: '32px', border: '2px solid var(--ink)' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.55)', marginBottom: 20 }}>
+              One workspace. Four useful tools.
             </div>
-            <div style={{ marginTop: 12, padding: '20px 22px', background: 'var(--ochre-lite)', border: '1.5px solid var(--ochre)', borderRadius: 'var(--radius)' }}>
-              <div style={{ fontSize: 24, fontFamily: 'var(--font-display)', color: 'var(--ochre)', lineHeight: 1, marginBottom: 8 }}>"</div>
-              <p style={{ fontSize: 14, color: 'var(--ink)', lineHeight: 1.7, fontStyle: 'italic', marginBottom: 12 }}>
-                I spent Ksh 70 on my CV download. Three weeks later I had a KCB job offer.
-              </p>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ochre)' }}>Amina W. — HR Officer, KCB Group</div>
+            {[
+              ['01', 'Build a strong CV', 'Organise your experience, education, skills and credentials.'],
+              ['02', 'Track applications', 'Keep roles, employers, dates and application status together.'],
+              ['03', 'Prepare for interviews', 'Practise role-relevant questions before the conversation.'],
+              ['04', 'Draft cover letters', 'Use your CV and a job description to create a tailored first draft.'],
+            ].map(([number, title, description]) => (
+              <div key={number} style={{ display: 'grid', gridTemplateColumns: '36px 1fr', gap: 12, padding: '14px 0', borderTop: '1px solid rgba(255,255,255,0.14)' }}>
+                <span style={{ color: 'var(--ochre)', fontWeight: 800, fontSize: 13 }}>{number}</span>
+                <div>
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>{title}</div>
+                  <div style={{ color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 1.6 }}>{description}</div>
+                </div>
+              </div>
+            ))}
+            <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.14)', color: 'rgba(255,255,255,0.55)', fontSize: 12 }}>
+              Start free. Pay only when you choose a paid feature.
             </div>
           </div>
         </div>
@@ -221,16 +151,16 @@ export default function Landing() {
           <div style={{ flex: '0 0 auto' }}>
             <span className="section-kicker">The honest picture</span>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(28px,3vw,40px)', fontWeight: 900, maxWidth: 380, letterSpacing: '-0.5px' }}>
-              47 people applied for that Safaricom job. One got it.
+              A job search is easier to manage when every step has a place.
             </h2>
           </div>
           <div style={{ flex: 1, minWidth: 280 }}>
             <div style={{ width: 40, height: 3, background: 'var(--ochre)', marginBottom: 16 }} />
             <p style={{ fontSize: 15, color: 'var(--text2)', lineHeight: 1.85, marginBottom: 16 }}>
-              The graduate who got hired didn't have a better degree. They had a better CV, a tracked pipeline, and they walked in knowing exactly what the interviewer would ask.
+              Applications often spread across email, spreadsheets, notes and chat messages. KaziKit brings the main preparation and tracking workflows together.
             </p>
             <p style={{ fontSize: 15, color: 'var(--text2)', lineHeight: 1.85 }}>
-              The other 46 applied into the void — no tracking, no follow-up, no preparation. Most of them don't even know they were rejected.
+              Keep your CV organised, record where you have applied, and prepare before interviews instead of relying on memory.
             </p>
           </div>
         </div>
@@ -370,62 +300,30 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── VS CAREERGO ──────────────────────────────────── */}
-      <section id="compare" style={{ maxWidth: 1100, margin: '80px auto 0', padding: '0 clamp(20px,5vw,60px)' }}>
-        <div style={{ borderTop: '3px solid var(--ink)', paddingTop: 24, marginBottom: 40 }}>
-          <span className="section-kicker">Honest comparison</span>
+      {/* ── HOW IT WORKS ─────────────────────────────────── */}
+      <section id="how-it-works" style={{ maxWidth: 1100, margin: '80px auto 0', padding: '0 clamp(20px,5vw,60px)' }}>
+        <div style={{ borderTop: '3px solid var(--ink)', paddingTop: 24, marginBottom: 32 }}>
+          <span className="section-kicker">A practical workflow</span>
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(28px,3vw,40px)', fontWeight: 900, letterSpacing: '-0.5px' }}>
-            Ksh 40 more than Careergo.<br />A completely different product.
+            Everything you need to stay organised.
           </h2>
-        </div>
-        <div style={{ overflowX: 'auto' }}>
-          <table className="compare-table">
-            <thead>
-              <tr>
-                <th style={{ textAlign: 'left', width: '28%' }}>Feature</th>
-                <th>Careergo<br /><span style={{ fontWeight: 400, opacity: 0.6 }}>Ksh 30</span></th>
-                <th>CVshaper<br /><span style={{ fontWeight: 400, opacity: 0.6 }}>Free*</span></th>
-                <th>MyDreamCV<br /><span style={{ fontWeight: 400, opacity: 0.6 }}>Ksh 1,000+</span></th>
-                <th className="us-head">KaziKit<br /><span style={{ fontWeight: 400, opacity: 0.7 }}>from Ksh 70</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                ['CV builder',            '✓','✓','Human writes','✓'],
-                ['Photo upload',          '✗','✗','✓','✓'],
-                ['Referees section',      '✗','✗','✓','✓'],
-                ['Languages / Certs',     '✗','✗','varies','✓'],
-                ['Drag section reorder',  '✗','✗','✗','✓'],
-                ['Custom accent colour',  '✗','✗','✗','✓'],
-                ['PDF download',          'Ksh 30','Ksh 0 (watermark)','Included','Ksh 70'],
-                ['AI cover letter',       '✗','✗','Extra','Ksh 50'],
-                ['Application tracker',   '✗','✗','✗','✓'],
-                ['Interview prep (Kenya)','✗','✗','✗','✓'],
-                ['Salary guide',          '✗','✗','✗','✓'],
-                ['M-PESA payment',        '✓','N/A','✗','✓'],
-              ].map((row, ri) => (
-                <tr key={ri}>
-                  <td style={{ textAlign: 'left', fontWeight: 600, fontSize: 13 }}>{row[0]}</td>
-                  {[1,2,3,4].map(ci => {
-                    const v = row[ci]; const isUs = ci === 4
-                    return (
-                      <td key={ci} className={isUs ? 'us-col' : ''}>
-                        {v === '✓' ? <span style={{ color: isUs ? 'var(--forest)' : '#bbb', fontWeight: 800 }}>✓</span>
-                         : v === '✗' ? <span style={{ color: '#ddd', fontWeight: 800 }}>✗</span>
-                         : <span style={{ fontWeight: isUs ? 700 : 400, color: isUs ? 'var(--forest)' : 'var(--text2)' }}>{v}</span>}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div style={{ marginTop: 2, background: 'var(--cream-dark)', border: '1.5px solid var(--border)', borderLeft: '4px solid var(--ochre)', padding: '16px 20px', display: 'flex', gap: 12 }}>
-          <span style={{ fontSize: 20, flexShrink: 0 }}>⚠️</span>
-          <p style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.7 }}>
-            <strong>The AI CV problem:</strong> Corporate Staffing Kenya — the country's largest recruiter — reports that 70% of Kenyan HR managers can identify AI-generated CVs, and over 50% reject those candidates outright. Careergo's entire model is AI writing your CV for you. KaziKit gives you the tools to write your own, properly.
+          <p style={{ color: 'var(--text2)', lineHeight: 1.8, maxWidth: 680 }}>
+            Build your application materials, keep track of opportunities and prepare for the next step. Your information stays under your control.
           </p>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14 }}>
+          {[
+            ['CV builder', 'Create and edit a structured CV with reusable sections and a live preview.'],
+            ['Application tracker', 'Record employers, roles, dates, notes and progress in one place.'],
+            ['Interview preparation', 'Review interview questions and prepare thoughtful responses.'],
+            ['AI cover letters', 'Generate a tailored draft from your CV and the job description. Review it before sending.'],
+          ].map(([title, description], index) => (
+            <div key={title} style={{ background: 'var(--surface)', border: '1.5px solid var(--border)', padding: 20 }}>
+              <div style={{ color: 'var(--ochre)', fontWeight: 800, marginBottom: 12 }}>0{index + 1}</div>
+              <h3 style={{ fontSize: 17, marginBottom: 8 }}>{title}</h3>
+              <p style={{ color: 'var(--text2)', fontSize: 13, lineHeight: 1.7 }}>{description}</p>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -470,7 +368,7 @@ export default function Landing() {
         </div>
         <div style={{ marginTop: 12, background: 'var(--cream-dark)', border: '1.5px solid var(--border)', padding: '14px 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 16 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', gridColumn: '1/-1' }}>To put Ksh 70 in perspective:</div>
-          {[['Photocopy CV at cyber café','Ksh 50–150'],['Careergo AI CV (generic)','Ksh 30'],['KaziKit CV (yours, 9 sections)','Ksh 70'],['Human CV writing service','Ksh 1,000+']].map(([l,c],i) => (
+          {[['Build and edit your CV','Free'],['Download CV as PDF','Ksh 70'],['AI cover-letter download','Ksh 50'],['Interview preparation','Ksh 79']].map(([l,c],i) => (
             <div key={l} style={{ fontSize: 12 }}>
               <div style={{ color: 'var(--text3)', marginBottom: 2 }}>{l}</div>
               <div style={{ fontWeight: 800, color: i === 2 ? 'var(--forest)' : 'var(--ink)', fontSize: 14 }}>{c}</div>
@@ -531,9 +429,9 @@ export default function Landing() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[
-              { av: 'AW', name: 'Amina W.', role: 'KCB Group', quote: 'Spent Ksh 70. Got hired.', color: 'var(--forest)' },
-              { av: 'BO', name: 'Brian O.', role: 'Safaricom GT', quote: 'Interview prep had the exact question they asked me.', color: 'var(--ochre)' },
-              { av: 'CA', name: 'Cynthia A.', role: 'USAID Kenya', quote: 'Recruiter commented on my CV design.', color: 'var(--sky)' },
+              { av: 'CV', name: 'CV Builder', role: 'Create your profile', quote: 'Build and refine your CV with structured sections and a live preview.', color: 'var(--forest)' },
+              { av: 'AP', name: 'Application Tracker', role: 'Stay organised', quote: 'Keep your job opportunities, notes and application progress together.', color: 'var(--ochre)' },
+              { av: 'IP', name: 'Interview Prep', role: 'Prepare with purpose', quote: 'Use practice questions to organise your thinking before interviews.', color: 'var(--sky)' },
             ].map((t, i) => (
               <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '14px 16px', background: 'rgba(255,255,255,0.06)', borderRadius: 'var(--radius)', borderLeft: `3px solid ${t.color}` }}>
                 <div style={{ width: 36, height: 36, borderRadius: '50%', background: t.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800, color: 'white', flexShrink: 0 }}>{t.av}</div>
@@ -562,7 +460,7 @@ export default function Landing() {
           </div>
           <div>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 12 }}>Navigate</div>
-            {[['Sign up free','/signup'],['Log in','/login'],['Features','#features'],['Pricing','#pricing'],['vs Careergo','#compare'],['FAQ','#faq']].map(([l,p]) => (
+            {[['Sign up free','/signup'],['Log in','/login'],['Features','#features'],['Pricing','#pricing'],['How it works','#how-it-works'],['FAQ','#faq']].map(([l,p]) => (
               <div key={l} style={{ marginBottom: 8 }}><Link to={p} style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', fontWeight: 500 }}>{l}</Link></div>
             ))}
           </div>
