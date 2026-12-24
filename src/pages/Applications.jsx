@@ -18,12 +18,20 @@ export default function Applications() {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
 
-  const load = () => {
-    setLoading(true)
-    pb.collection('kk_applications').getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' })
-      .then(r => setApps(r.items)).catch(() => {}).finally(() => setLoading(false))
-  }
-  useEffect(() => { load() }, [user.id])
+  const load = () => pb.collection('kk_applications')
+    .getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' })
+    .then(r => setApps(r.items))
+    .catch(() => {})
+
+  useEffect(() => {
+    let active = true
+    pb.collection('kk_applications')
+      .getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' })
+      .then(r => { if (active) setApps(r.items) })
+      .catch(() => {})
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [user.id])
 
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
 
