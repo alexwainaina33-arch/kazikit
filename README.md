@@ -10,7 +10,7 @@ KaziKit is a Kenya-focused job-application toolkit built with React and PocketBa
 - **CV presentation:** live preview with multiple visual templates, configurable section order and visibility, and accent colours.
 - **Application tracking:** dashboard and workflow for recording, searching, filtering and updating job applications.
 - **Interview preparation:** interview-practice content and paid access options.
-- **AI cover-letter drafting:** combines a saved CV with a job description and selected writing tone through an authenticated server-side API.
+- **AI cover-letter drafting:** combines a saved CV with a job description and selected writing tone through an authenticated server-side Career Intelligence engine. The engine analyses job requirements against saved CV evidence and generates a factual fallback letter without requiring an external AI API.
 - **Account and purchase UI:** registration, login, pricing and purchase-history display.
 
 Feature availability and access can depend on the connected PocketBase data and payment configuration.
@@ -20,7 +20,8 @@ Feature availability and access can depend on the connected PocketBase data and 
 - React 19, Vite 8 and React Router 7
 - Node.js serverless API routes on Vercel
 - PocketBase JavaScript SDK for authentication and persistence
-- Anthropic Messages API for AI-assisted writing
+- Deterministic KaziKit Career Intelligence engine for CV-to-job analysis and cover-letter generation
+- Optional external AI providers are a future enhancement; no AI provider key is required for the current cover-letter engine
 - Paystack transaction verification
 - Node.js built-in test runner and ESLint 9
 
@@ -50,7 +51,7 @@ The server-side API functions also require these environment variables in Vercel
 | Variable | Purpose | Exposure |
 | --- | --- | --- |
 | `POCKETBASE_URL` | PocketBase server URL | Server only |
-| `ANTHROPIC_API_KEY` | Authenticates AI cover-letter requests | Server only |
+| `KAZIKIT_COVER_LETTER_SECRET` | Encrypts short-lived cover-letter unlock tokens; use a random secret of at least 32 characters | Server only |
 | `PAYSTACK_SECRET_KEY` | Verifies Paystack transactions | Server only |
 | `POCKETBASE_SUPERUSER_EMAIL` | Server-side PocketBase entitlement writer | Server only |
 | `POCKETBASE_SUPERUSER_PASSWORD` | Server-side PocketBase entitlement writer | Server only |
@@ -74,7 +75,8 @@ Never commit real values. The PocketBase superuser is highly privileged: use a d
 - `lib/server-auth.js` — validates PocketBase user sessions for server endpoints.
 - `lib/payment-validation.js` — pure payment request and Paystack transaction validation rules.
 - `lib/cover-letter-validation.js` — pure AI request validation and supported writing tones.
-- `api/cover-letter.js` — server-side Anthropic integration using the authenticated user's saved CV.
+- `lib/career-intelligence/cover-letter.js` — CV-to-job requirement matching, evidence selection and rule-based cover-letter generation.
+- `api/cover-letter.js` — authenticated Career Intelligence endpoint using the user's saved CV.
 - `api/payments/verify.js` — verifies Paystack transactions before writing entitlements to PocketBase.
 - `src/context/AuthContext.jsx` — authentication state and account actions.
 - `src/pages/` — landing, account, dashboard and product workflows.
@@ -82,7 +84,7 @@ Never commit real values. The PocketBase superuser is highly privileged: use a d
 
 ## Security and production-readiness notes
 
-1. **AI requests:** cover-letter generation goes through an authenticated Vercel API endpoint. The Anthropic key remains server-side, input lengths and tone are validated, and CV/job-ad text is treated as untrusted source material. Durable rate limiting, usage quotas and monitoring are still needed before public launch.
+1. **Career Intelligence:** cover-letter generation goes through an authenticated Vercel API endpoint. The current engine runs without a paid AI API key, matches a controlled set of job requirements against CV evidence, labels missing requirements and avoids inventing candidate facts. Its fit indicator is keyword-based, not a hiring prediction. Durable rate limiting and monitoring are still needed before public launch.
 2. **Payment confirmation:** the server checks the authenticated user, verifies the transaction with Paystack, validates currency and amount against a server-side product catalogue, and creates the entitlement through PocketBase server credentials. The endpoint checks for an existing Paystack reference and handles retries. Add this unique index in PocketBase to enforce one entitlement per payment under concurrent requests:
 
 ```sql
