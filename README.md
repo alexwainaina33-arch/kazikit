@@ -58,7 +58,7 @@ The server-side API functions also require these environment variables in Vercel
 | `POCKETBASE_SUPERUSER_EMAIL` | Server-side PocketBase entitlement writer | Server only |
 | `POCKETBASE_SUPERUSER_PASSWORD` | Server-side PocketBase entitlement writer | Server only |
 
-Never commit real values. The existing browser PocketBase URL is configured in `src/api/pocketbase.js` and should be aligned with `POCKETBASE_URL` when deploying to another environment.
+Never commit real values. The PocketBase superuser is highly privileged: use a dedicated account for this integration, keep it server-only, restrict who can change its Vercel variables, and rotate its password. The existing browser PocketBase URL is configured in `src/api/pocketbase.js` and should be aligned with `POCKETBASE_URL` when deploying to another environment.
 
 ## Available scripts
 
@@ -87,7 +87,7 @@ There is currently no dedicated automated test script defined in `package.json`.
 The current client code contains integration patterns that must be hardened before production use:
 
 1. **AI requests:** cover-letter generation now goes through an authenticated Vercel API endpoint. The Anthropic key remains server-side, input lengths and tone are validated, and the prompt treats CV/job-ad text as untrusted content. Add durable rate limiting, usage quotas and monitoring before public launch.
-2. **Payment confirmation:** browser callbacks now send the reference to a server endpoint. The server checks the authenticated user, verifies the transaction with Paystack, validates currency and amount against a server-side product catalogue, and creates the entitlement through PocketBase server credentials. The operation is idempotent by Paystack reference.
+2. **Payment confirmation:** browser callbacks now send the reference to a server endpoint. The server checks the authenticated user, verifies the transaction with Paystack, validates currency and amount against a server-side product catalogue, and creates the entitlement through PocketBase server credentials. The endpoint checks for an existing Paystack reference before creating an entitlement and safely handles retries. Add a unique index on `kk_subscriptions.paystack_reference` in PocketBase to enforce this under concurrent requests.
 3. **PocketBase access rules:** inspect the live collection API rules for kk_users, kk_cvs, kk_subscriptions and application data. Client users must not be able to create or modify paid entitlements. This repository does not contain the live PocketBase schema/rules, so this review remains outstanding.
 4. **Server credentials:** configure all server-only variables in Vercel. Keep AI, Paystack and PocketBase superuser credentials out of frontend variables and source control. Use production keys only after successful test-mode verification.
 5. **Marketing integrity:** the landing page no longer presents fabricated activity, invented testimonials or unsupported competitor statistics as evidence.
