@@ -95,7 +95,7 @@ export default function CoverLetter() {
       }
     } catch (err) {
       console.error(err)
-      toast.error('Generation failed — check your connection and try again')
+      toast.error(err.message || 'Cover-letter generation failed. Please try again.')
     } finally {
       setGenerating(false)
     }
