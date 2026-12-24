@@ -195,7 +195,7 @@ export default function CoverLetter() {
 
           {/* CV preview chip */}
           {cvData && (
-            <div style={{ background: 'var(--green-light)', border: '1px solid #A8D5B8', borderRadius: 'var(--radius)', padding: '12px 16px', display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div style={{ background: 'var(--green-light)', border: '1px solid #D5DEDA', borderRadius: 'var(--radius)', padding: '12px 16px', display: 'flex', gap: 10, alignItems: 'center' }}>
               <span style={{ fontSize: 18 }}>📄</span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--forest)' }}>Using CV: {cvData.full_name}</div>
@@ -285,7 +285,7 @@ export default function CoverLetter() {
                   </button>
                   {paid ? (
                     <>
-                      <button onClick={copyLetter} style={{ fontSize: 12, background: 'var(--green-light)', border: '1px solid #A8D5B8', color: 'var(--forest)', borderRadius: 'var(--radius)', padding: '6px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
+                      <button onClick={copyLetter} style={{ fontSize: 12, background: 'var(--green-light)', border: '1px solid #D5DEDA', color: 'var(--forest)', borderRadius: 'var(--radius)', padding: '6px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
                         {copied ? '✓ Copied!' : '📋 Copy'}
                       </button>
                       <button onClick={downloadLetter} style={{ fontSize: 12, background: 'var(--forest)', border: 'none', color: 'white', borderRadius: 'var(--radius)', padding: '6px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
@@ -313,7 +313,7 @@ export default function CoverLetter() {
                 )}
 
                 {/* Letter content */}
-                <div style={{ fontFamily: 'Georgia, serif', fontSize: 13, lineHeight: 1.9, color: '#2a2a2a', whiteSpace: 'pre-wrap', filter: !paid ? 'blur(0)' : 'none' }}>
+                <div style={{ fontFamily: 'Georgia, serif', fontSize: 13, lineHeight: 1.9, color: '#10201C', whiteSpace: 'pre-wrap', filter: !paid ? 'blur(0)' : 'none' }}>
                   <div style={{ marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border)' }}>
                     <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 16, color: 'var(--ink)', marginBottom: 2 }}>{cvData?.full_name}</div>
                     <div style={{ fontSize: 12, color: 'var(--text2)' }}>{cvData?.email} · {cvData?.phone}</div>
@@ -328,7 +328,7 @@ export default function CoverLetter() {
               </div>
 
               {paid && (
-                <div style={{ padding: '12px 16px', background: 'var(--green-light)', borderTop: '1px solid #A8D5B8', fontSize: 12, color: 'var(--forest)', fontWeight: 600, textAlign: 'center' }}>
+                <div style={{ padding: '12px 16px', background: 'var(--green-light)', borderTop: '1px solid #D5DEDA', fontSize: 12, color: 'var(--forest)', fontWeight: 600, textAlign: 'center' }}>
                   ✓ Unlocked — copy or download your letter above · Regenerate as many times as you like
                 </div>
               )}
