@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
 
   try {
-    await requireUser(req)
+    const user = await requireUser(req)
     const { jobDescription, company, role, tone } = req.body || {}
     const pocketBase = new PocketBase(process.env.POCKETBASE_URL || 'https://fieldtrack-kenya.fly.dev')
     pocketBase.authStore.save(user.token)
