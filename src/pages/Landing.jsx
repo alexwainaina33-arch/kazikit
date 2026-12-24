@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 
 const FAQS = [
@@ -26,12 +26,13 @@ const FAQS = [
 
 export default function Landing() {
   const [activeFaq, setActiveFaq] = useState(null)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   return (
     <div style={{ background: 'var(--cream)', minHeight: '100vh', overflowX: 'hidden' }}>
 
       {/* ── NAV — always solid, never disappears ─────────── */}
-      <nav style={{
+      <nav className="landing-nav" style={{
         position: 'sticky', top: 0, zIndex: 200,
         background: 'var(--cream)',
         borderBottom: '2px solid var(--ink)',
@@ -42,14 +43,27 @@ export default function Landing() {
           Kazi<span style={{ color: 'var(--ochre)' }}>Kit</span>
           <span style={{ fontSize: 10, fontFamily: 'var(--font-body)', fontWeight: 600, color: 'var(--text3)', letterSpacing: '0.1em', textTransform: 'uppercase', marginLeft: 6 }}>Nairobi</span>
         </div>
-        <div style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+        <button
+          className="mobile-menu-toggle"
+          type="button"
+          aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="landing-navigation"
+          onClick={() => setMobileMenuOpen(open => !open)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+        <div id="landing-navigation" className={`landing-nav-links${mobileMenuOpen ? ' is-open' : ''}`}>
           {[['Features','#features'],['Pricing','#pricing'],['How it works','#how-it-works'],['FAQ','#faq']].map(([l,h]) => (
             <a key={l} href={h} style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', padding: '8px 12px', letterSpacing: '0.02em', textDecoration: 'none', transition: 'color 0.15s' }}
               onMouseEnter={e => e.target.style.color = 'var(--forest)'}
               onMouseLeave={e => e.target.style.color = 'var(--text2)'}
+              onClick={() => setMobileMenuOpen(false)}
             >{l}</a>
           ))}
-          <Link to="/login" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', padding: '8px 12px' }}>Log in</Link>
+          <Link to="/login" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', padding: '8px 12px' }} onClick={() => setMobileMenuOpen(false)}>Log in</Link>
           <Link to="/signup" style={{
             background: 'var(--forest)', color: 'white', padding: '9px 20px',
             borderRadius: 'var(--radius)', fontSize: 13, fontWeight: 700, marginLeft: 6,
@@ -73,7 +87,7 @@ export default function Landing() {
 
       {/* ── HERO ─────────────────────────────────────────── */}
       <section style={{ maxWidth: 1100, margin: '0 auto', padding: 'clamp(48px,6vw,80px) clamp(20px,5vw,60px) 0' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, alignItems: 'end' }}>
+        <div className="landing-hero-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, alignItems: 'end' }}>
           <div className="anim-up">
             <span className="section-kicker">Kenya's job hunt toolkit</span>
             <div style={{ width: 56, height: 4, background: 'var(--forest)', marginBottom: 20 }} />
@@ -258,7 +272,7 @@ export default function Landing() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 2 }}>
+        <div className="landing-feature-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 2 }}>
           <div style={{ background: 'var(--ink)', color: 'var(--cream)', padding: '28px 24px' }}>
             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', marginBottom: 12 }}>02 — AI Cover Letter</div>
             <div style={{ fontSize: 11, fontWeight: 700, background: 'var(--ochre)', color: 'white', padding: '3px 9px', borderRadius: 2, display: 'inline-block', marginBottom: 14 }}>Ksh 50 · NEW</div>
@@ -346,7 +360,7 @@ export default function Landing() {
           </div>
           <Link to="/signup" style={{ background: 'var(--forest)', color: 'white', padding: '9px 20px', borderRadius: 'var(--radius)', fontSize: 13, fontWeight: 700 }}>Start free →</Link>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 2 }}>
+        <div className="landing-pricing-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 2 }}>
           {[
             { price: 70,  label: 'CV Download',      desc: 'PDF, A4, no watermark. 4 templates.', icon: '📄', note: null },
             { price: 50,  label: 'Cover Letter',      desc: 'AI-written, matched to the job.',     icon: '✉️', note: 'NEW' },
@@ -383,7 +397,7 @@ export default function Landing() {
           <span className="section-kicker">Questions</span>
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(28px,3vw,40px)', fontWeight: 900, letterSpacing: '-0.5px' }}>Straight answers.</h2>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(340px,1fr))', gap: 2 }}>
+        <div className="landing-faq-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(340px,1fr))', gap: 2 }}>
           {FAQS.map((faq, i) => (
             <div key={i} style={{ borderTop: '1.5px solid var(--border)', borderLeft: i % 2 === 1 ? '1.5px solid var(--border)' : 'none' }}>
               <button onClick={() => setActiveFaq(activeFaq === i ? null : i)} style={{ width: '100%', textAlign: 'left', padding: '20px 20px 16px', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontFamily: 'var(--font-body)', gap: 12 }}>
