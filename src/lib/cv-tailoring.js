@@ -7,7 +7,7 @@ export function analyseCvTailoring(cv = {}, jobDescription = '') {
   const description = clean(jobDescription).slice(0, 12000);
   const cvText = [clean(cv.job_title), clean(cv.summary), ...(Array.isArray(cv.skills) ? cv.skills : []), ...(Array.isArray(cv.experience) ? cv.experience.flatMap(item => [item?.role, item?.description]) : []), ...(Array.isArray(cv.education) ? cv.education.flatMap(item => [item?.degree, item?.school]) : []), ...(Array.isArray(cv.certifications) ? cv.certifications.map(item => item?.title) : [])].map(clean).join(' ');
   const cvTokens = new Set(tokens(cvText));
-  const sentences = description.split(/[.!?;\\n]+/).map(sentence => sentence.trim()).filter(sentence => sentence.length >= 12 && CUES.test(sentence));
+  const sentences = description.split(/[.!?;\n]+/).map(sentence => sentence.trim()).filter(sentence => sentence.length >= 12 && CUES.test(sentence));
   const seen = new Set();
   const requirements = sentences.slice(0, 40).map(sentence => {
     const terms = tokens(sentence);
@@ -16,7 +16,7 @@ export function analyseCvTailoring(cv = {}, jobDescription = '') {
     seen.add(key);
     const matchedTerms = terms.filter(term => cvTokens.has(term));
     const status = matchedTerms.length >= Math.max(2, Math.ceil(terms.length * 0.5)) ? 'matched' : 'missing';
-    const priority = /\\b(?:required|must have|essential|mandatory)\\b/i.test(sentence) ? 'Required' : /\\b(?:preferred|desirable|nice to have)\\b/i.test(sentence) ? 'Preferred' : 'Mentioned';
+    const priority = /\b(?:required|must have|essential|mandatory)\b/i.test(sentence) ? 'Required' : /\b(?:preferred|desirable|nice to have)\b/i.test(sentence) ? 'Preferred' : 'Mentioned';
     return { id: key.slice(0, 100), text: sentence.slice(0, 260), priority, status, matchedTerms, termCount: terms.length };
   }).filter(Boolean).slice(0, 12);
   return {
