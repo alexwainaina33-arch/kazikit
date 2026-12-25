@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   APPLICATION_CV_SNAPSHOT_LIMITS,
   createApplicationCvSnapshot,
+  compareApplicationCvSnapshot,
   prepareApplicationCvWorkingCopy,
   readApplicationIntelligence,
   writeApplicationIntelligence,
@@ -86,4 +87,28 @@ test('application CV working-copy preparation rejects malformed or oversized sna
     version: 1,
     content: { full_name: 'Candidate', summary: 'x'.repeat(APPLICATION_CV_SNAPSHOT_LIMITS.maxSnapshotChars) },
   }), RangeError);
+});
+
+test('CV snapshot comparison reports changed candidate-facing sections and ignores private record metadata', () => {
+  const snapshot = readApplicationIntelligence(createApplicationCvSnapshot('', cv(), '2026-12-25T09:00:00.000Z')).cv_versions[0];
+  const current = {
+    ...cv(),
+    skills: ['Excel', 'QuickBooks', 'Payroll'],
+    experience: [{ company: 'Example Ltd', role: 'Accounts Assistant', description: 'Updated reconciliations' }],
+    id: 'different-record-id',
+    user: 'different-user-id',
+    photo: 'data:image/png;base64,another-photo',
+  };
+  const result = compareApplicationCvSnapshot(snapshot, current);
+  assert.equal(result.version, 1);
+  assert.equal(result.changedCount, 2);
+  assert.deepEqual(result.changedFields.map(item => item.field), ['experience', 'skills']);
+  assert.deepEqual(result.changedFields.map(item => item.label), ['Work experience', 'Skills']);
+});
+
+test('CV snapshot comparison detects no changes and rejects invalid inputs', () => {
+  const snapshot = readApplicationIntelligence(createApplicationCvSnapshot('', cv(), '2026-12-25T09:00:00.000Z')).cv_versions[0];
+  assert.deepEqual(compareApplicationCvSnapshot(snapshot, cv()).changedFields, []);
+  assert.throws(() => compareApplicationCvSnapshot(null, cv()), TypeError);
+  assert.throws(() => compareApplicationCvSnapshot(snapshot, null), TypeError);
 });
