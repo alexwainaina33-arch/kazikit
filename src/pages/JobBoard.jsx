@@ -4,8 +4,8 @@ import { pb } from '../api/pocketbase';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import {
-  JOBICY_API, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
-  getJobTypes, normalizeRemoteJobs,
+  JOBICY_API, REMOTE_OK_API, combineJobFeeds, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
+  getJobTypes,
 } from '../lib/job-board';
 
 const CACHE_KEY = 'kazikit:job-board:jobicy:v1';
@@ -52,11 +52,17 @@ export default function JobBoard() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(JOBICY_API, { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error(`Job source returned HTTP ${response.status}`);
-      const payload = await response.json();
-      const normalized = normalizeRemoteJobs(payload);
-      if (!normalized.length) throw new Error('The job source returned no usable listings. Try again later.');
+      const results = await Promise.allSettled([JOBICY_API, REMOTE_OK_API].map(async url => {
+        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      }));
+      const jobicyPayload = results[0].status === 'fulfilled' ? results[0].value : null;
+      const remoteOkPayload = results[1].status === 'fulfilled' ? results[1].value : null;
+      const normalized = combineJobFeeds(jobicyPayload, remoteOkPayload);
+      const sourceFailures = results.filter(result => result.status === 'rejected').length;
+      if (!normalized.length) throw new Error('Both job sources are unavailable or returned no usable listings.');
+      if (sourceFailures) setError(`${sourceFailures} job source temporarily unavailable; showing listings from the source(s) that responded.`);
       const fetchedAt = new Date().toISOString();
       const cache = { jobs: normalized, fetchedAt, expiresAt: getJobCacheExpiry() };
       try { window.localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* Continue without persistent cache. */ }
@@ -96,7 +102,7 @@ export default function JobBoard() {
         toast('This job is already in your application tracker');
         return;
       }
-      await pb.collection('kk_applications').create({ company: job.company, role: job.title, applied_date: new Date().toISOString().slice(0, 10), status: 'applied', salary_offered: '', contact_name: '', contact_phone: '', next_action: 'Review the application and plan a follow-up', notes: `Job listing saved from Jobicy: ${job.url}`, user: user.id });
+      await pb.collection('kk_applications').create({ company: job.company, role: job.title, applied_date: new Date().toISOString().slice(0, 10), status: 'applied', salary_offered: '', contact_name: '', contact_phone: '', next_action: 'Review the application and plan a follow-up', notes: `Job listing saved from ${job.source}: ${job.url}`, user: user.id });
       setTrackedIds(current => [...current, job.id]);
       toast.success('Added to your application tracker');
     } catch {
@@ -126,7 +132,7 @@ export default function JobBoard() {
       <section style={{ ...panel, marginBottom: 15 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
           <div><strong style={{ fontSize: 14 }}>Job search</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>Search title, company, description and skills.</div></div>
-          <span className="badge badge-green">Live source · Jobicy</span>
+          <span className="badge badge-green">Live sources · Jobicy + Remote OK</span>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}><button type=\"button\" className={savedOnly ? 'btn-primary' : 'btn-outline'} aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)} style={{ padding: '7px 10px', fontSize: 11 }}>★ Saved jobs ({savedIds.length})</button><span style={{ fontSize: 11, color: 'var(--text3)' }}>Save interesting roles and keep them for later.</span></div>\n        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
           <input aria-label="Search jobs" style={control} placeholder="e.g. accountant, Excel, developer…" value={search} onChange={event => setSearch(event.target.value)} />
@@ -146,14 +152,14 @@ export default function JobBoard() {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span>{job.salary && <span className="badge badge-green">{job.salary}</span>}</div>
             <p style={{ color: 'var(--text2)', fontSize: 12, lineHeight: 1.55, margin: 0, flex: 1 }}>{job.description.slice(0, 230)}{job.description.length > 230 ? '…' : ''}</p>
             {job.tags.length > 0 && <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{job.tags.slice(0, 5).map(tag => <span key={tag} style={{ padding: '3px 7px', borderRadius: 5, background: 'var(--surface2)', color: 'var(--text3)', fontSize: 10 }}>{tag}</span>)}</div>}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 7, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 2 }}><span style={{ color: 'var(--text3)', fontSize: 10 }}>Source: Jobicy</span><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn-outline" aria-pressed={savedIds.includes(job.id)} onClick={() => toggleSaved(job.id)} style={{ padding: '7px 9px', fontSize: 10 }}>{savedIds.includes(job.id) ? '★ Saved' : '☆ Save'}</button><a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: 'none', padding: '8px 11px', fontSize: 11 }}>View & apply ↗</a></div></div><button type="button" disabled={trackedIds.includes(job.id) || trackingId === job.id} onClick={() => trackApplication(job)} className="btn-outline" style={{ width: '100%', justifyContent: 'center', padding: '7px 9px', fontSize: 11 }}>{trackedIds.includes(job.id) ? '✓ In your application tracker' : trackingId === job.id ? 'Adding…' : 'I applied — add to tracker'}</button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 7, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 2 }}><span style={{ color: 'var(--text3)', fontSize: 10 }}>Source: {job.source}</span><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn-outline" aria-pressed={savedIds.includes(job.id)} onClick={() => toggleSaved(job.id)} style={{ padding: '7px 9px', fontSize: 10 }}>{savedIds.includes(job.id) ? '★ Saved' : '☆ Save'}</button><a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: 'none', padding: '8px 11px', fontSize: 11 }}>View & apply ↗</a></div></div><button type="button" disabled={trackedIds.includes(job.id) || trackingId === job.id} onClick={() => trackApplication(job)} className="btn-outline" style={{ width: '100%', justifyContent: 'center', padding: '7px 9px', fontSize: 11 }}>{trackedIds.includes(job.id) ? '✓ In your application tracker' : trackingId === job.id ? 'Adding…' : 'I applied — add to tracker'}</button>
           </article>)}
         </div>
       )}
       <section style={{ ...panel, marginTop: 16 }}>
         <strong style={{ fontSize: 13 }}>About this job feed</strong>
-        <p style={{ color: 'var(--text2)', fontSize: 11, lineHeight: 1.6, margin: '6px 0' }}>Listings are supplied by Jobicy. The public feed covers recent remote vacancies and may be delayed; KaziKit refreshes no more than once per hour. KaziKit links to the original Jobicy listing; application requirements and location eligibility must be confirmed there before applying. A worldwide label is not a guarantee that every employer accepts applicants in Kenya.</p>
-        <a href="https://jobicy.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Jobicy directly ↗</a>
+        <p style={{ color: 'var(--text2)', fontSize: 11, lineHeight: 1.6, margin: '6px 0' }}>Listings are supplied by Jobicy. Both providers publish remote listings. KaziKit refreshes the feeds no more than once per hour and keeps the source attribution and original listing link on every card. KaziKit links to the original Jobicy listing; application requirements and location eligibility must be confirmed there before applying. A worldwide label is not a guarantee that every employer accepts applicants in Kenya.</p>
+        <a href="https://jobicy.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Jobicy ↗</a><span> · </span><a href="https://remoteok.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Remote OK ↗</a>
       </section>
     </div>
   );
