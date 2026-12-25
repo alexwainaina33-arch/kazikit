@@ -25,7 +25,10 @@ export function updateApplicationDocumentLink(documentRecord, application, owner
     throw new TypeError('This document does not belong to the signed-in account');
   }
   if (application === null) {
-    const { applicationId, applicationLabel, linkedAt, ...unlinked } = documentRecord;
+    const unlinked = { ...documentRecord };
+    delete unlinked.applicationId;
+    delete unlinked.applicationLabel;
+    delete unlinked.linkedAt;
     return unlinked;
   }
   return createApplicationDocumentLink(documentRecord, application, ownerId);
