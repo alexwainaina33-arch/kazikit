@@ -85,6 +85,7 @@ export default function InterviewPrep() {
       if (prefillJob?.applicationId) {
         try {
           const application = await pb.collection('kk_applications').getOne(prefillJob.applicationId)
+          if (application.user !== user.id) throw new Error('Application does not belong to the signed-in user')
           const notes = recordInterviewPractice(application.notes, {
             role: report.role, company: report.company,
             attempted: completed.filter(item => Object.values(item.answer || {}).some(value => String(value || '').trim())).length,
