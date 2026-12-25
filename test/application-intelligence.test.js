@@ -34,6 +34,7 @@ test('metadata round-trips and rejects malformed dates or invalid activity entri
     job_url: 'https://jobicy.com/jobs/123',
     job_description: 'Prepare monthly reports and reconciliations.',
     job_source: 'Jobicy',
+    cv_versions: [],
   });
   assert.equal(readApplicationIntelligence('[[KAZIKIT_INTELLIGENCE_V1]]\n{broken').notes, '[[KAZIKIT_INTELLIGENCE_V1]]\n{broken');
 });
