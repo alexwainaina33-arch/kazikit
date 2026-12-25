@@ -20,8 +20,8 @@ export default function Layout({ children }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   function handleLogout() {
-    navigate('/', { replace: true })
-    setTimeout(() => logout(), 50)
+    logout()
+    navigate('/login', { replace: true })
   }
 
   return (
