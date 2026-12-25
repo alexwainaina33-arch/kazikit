@@ -21,6 +21,7 @@ export function analyseCvExportStructure(cv = {}) {
   const summaryWords = text(cv.summary).split(/\s+/).filter(Boolean).length;
   const completeExperience = experience.filter(item => text(item?.company) && text(item?.role));
   const describedExperience = completeExperience.filter(item => text(item?.description).split(/\s+/).filter(Boolean).length >= 20);
+  const suppliedLinks = ['linkedin', 'website'].map(key => text(cv[key])).filter(Boolean);
   const malformedLinks = ['linkedin', 'website'].filter(key => {
     const value = text(cv[key]);
     return value && !/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}([/:?#].*)?$/i.test(value);
@@ -69,7 +70,7 @@ export function analyseCvExportStructure(cv = {}) {
     },
     {
       id: 'links', label: 'Professional links', points: 5,
-      passed: malformedLinks.length === 0,
+      passed: suppliedLinks.length > 0 && malformedLinks.length === 0,
       advice: 'Check LinkedIn and portfolio links. Use a valid domain or full https:// URL.',
     },
   ];
