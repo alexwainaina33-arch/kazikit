@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
-import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp } from '../lib/application-intelligence'
+import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp, createApplicationCvSnapshot } from '../lib/application-intelligence'
 import { getStaleApplications } from '../lib/application-attention'
 import { getApplicationNextBestActions } from '../lib/application-next-actions'
 import { createApplicationInterviewPrefill } from '../lib/application-interview'
@@ -116,6 +116,7 @@ export default function Applications() {
   const [outcomeType, setOutcomeType] = useState('interview_scheduled')
   const [outcomeDetail, setOutcomeDetail] = useState('')
   const [outcomeSaving, setOutcomeSaving] = useState(false)
+  const [snapshotSaving, setSnapshotSaving] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [importPreview, setImportPreview] = useState(null)
   const [importFileName, setImportFileName] = useState('')
@@ -326,6 +327,44 @@ export default function Applications() {
     } finally {
       setImporting(false)
     }
+  }
+
+
+  const saveCurrentCvSnapshot = async application => {
+    if (!application || snapshotSaving) return
+    setSnapshotSaving(true)
+    try {
+      const cv = await pb.collection('kk_cvs').getFirstListItem(\`user = "\${user.id}"\`)
+      const notes = createApplicationCvSnapshot(application.notes, cv)
+      await pb.collection('kk_applications').update(application.id, { notes })
+      setApps(current => current.map(item => item.id === application.id ? { ...item, notes } : item))
+      const version = readApplicationIntelligence(notes).cv_versions.at(-1)?.version
+      toast.success(\`Saved CV snapshot v\${version} for \${application.company}\`)
+    } catch (error) {
+      toast.error(error instanceof TypeError || error instanceof RangeError ? error.message : 'Could not save a CV snapshot. Save your CV first, then try again.')
+    } finally {
+      setSnapshotSaving(false)
+    }
+  }
+
+  const downloadCvSnapshot = (application, snapshot) => {
+    const payload = {
+      application: { company: application.company, role: application.role, applied_date: application.applied_date },
+      version: snapshot.version,
+      created_at: snapshot.created_at,
+      profile_photo_included: false,
+      cv: snapshot.content,
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = \`kazikit-\${String(application.company || 'application').toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-')}-cv-v\${snapshot.version}.json\`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+    toast.success(\`Downloaded CV snapshot v\${snapshot.version}\`)
   }
 
   const saveOutcome = async () => {
@@ -664,6 +703,29 @@ export default function Applications() {
                 const history = intelligence.activity
                 const journey = getApplicationJourney({ ...application, activity: history })
                 return <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                  <section aria-label="Application CV snapshot history" style={{ border: '1px solid var(--border)', borderRadius: 9, padding: 13, marginBottom: 14 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <div>
+                        <strong style={{ fontSize: 13 }}>CV versions for this application</strong>
+                        <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 3 }}>{intelligence.cv_versions.length} of 3 saved versions · profile photo is excluded</div>
+                      </div>
+                      <button type="button" className="btn-primary" disabled={snapshotSaving} onClick={() => saveCurrentCvSnapshot(application)} style={{ padding: '7px 10px', fontSize: 11 }}>{snapshotSaving ? 'Saving snapshot…' : '＋ Save current CV version'}</button>
+                    </div>
+                    <p style={{ color: 'var(--text3)', fontSize: 11, margin: '8px 0 10px' }}>Capture the CV currently saved in CV Builder so you can identify and export the exact version associated with this application. The newest 3 versions are retained.</p>
+                    {intelligence.cv_versions.length ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                        {[...intelligence.cv_versions].reverse().map(snapshot => (
+                          <div key={snapshot.version} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, border: '1px solid var(--border)', borderRadius: 7, padding: '8px 10px', background: 'var(--surface2)' }}>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: 12, fontWeight: 650 }}>CV snapshot v{snapshot.version} · {snapshot.content.full_name || 'Candidate'}</div>
+                              <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 3 }}>{isValid(new Date(snapshot.created_at)) ? format(new Date(snapshot.created_at), 'dd MMM yyyy, HH:mm') : snapshot.created_at}</div>
+                            </div>
+                            <button type="button" className="btn-outline" onClick={() => downloadCvSnapshot(application, snapshot)} style={{ flexShrink: 0, padding: '6px 9px', fontSize: 10 }}>↓ Export JSON</button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <div style={{ color: 'var(--text3)', fontSize: 11 }}>No CV version has been captured for this application yet.</div>}
+                  </section>
                   {intelligence.cover_letter && <section aria-label="Saved cover letter" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 9, padding: 13, marginBottom: 14 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
                       <strong style={{ fontSize: 13 }}>Saved cover letter</strong>
