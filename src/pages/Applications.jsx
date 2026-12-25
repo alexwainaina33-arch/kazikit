@@ -225,7 +225,7 @@ export default function Applications() {
         <Metric label="Applications" value={counts.total} detail="Records tracked" />
         <Metric label="Awaiting response" value={counts.active} detail="Still marked applied" />
         <Metric label="Interviews" value={counts.interviews} detail="Interview stage" />
-        <Metric label="Offers" value={counts.offers} detail={`${counts.progressionRate}% reached interview or offer`} />
+        <Metric label="Offers" value={counts.offers} detail={`${counts.interviewRate}% reached interview or offer`} />
       </div>
 
       <div className="card" style={{ padding: 16, marginBottom: 18 }}>
