@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   readApplicationIntelligence, writeApplicationIntelligence,
-  addApplicationActivity, getFollowUpState, getFollowUpQueue, completeApplicationFollowUp,
+  addApplicationActivity, getFollowUpState, getFollowUpQueue, completeApplicationFollowUp, recordInterviewPractice,
 } from '../src/lib/application-intelligence.js';
 
 test('legacy plain-text notes remain readable and are preserved when upgraded', () => {
@@ -140,4 +140,17 @@ test('linked job context survives follow-up updates and is bounded on read', () 
   assert.equal(details.job_source, 'Remote OK');
   const updated = addApplicationActivity(original, 'Recruiter replied', '2026-12-26T10:00:00.000Z');
   assert.equal(readApplicationIntelligence(updated).job_description.length, 30000);
+});
+
+
+test('interview practice summary is added to application history without exposing answers', () => {
+  const original = writeApplicationIntelligence({ notes: 'Keep recruiter notes.', job_url: 'https://example.com/job', job_source: 'Jobicy' });
+  const updated = recordInterviewPractice(original, { role: 'Accountant', company: 'Example Ltd', attempted: 3, total: 8, averageScore: 62.4 }, '2026-12-25T12:00:00.000Z');
+  const details = readApplicationIntelligence(updated);
+  assert.equal(details.notes, 'Keep recruiter notes.');
+  assert.equal(details.job_url, 'https://example.com/job');
+  assert.match(details.activity[0].message, /Accountant at Example Ltd/);
+  assert.match(details.activity[0].message, /3\/8 questions attempted/);
+  assert.match(details.activity[0].message, /62% average answer structure completeness/);
+  assert.doesNotMatch(details.activity[0].message, /secret answer text/);
 });
