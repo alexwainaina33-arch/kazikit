@@ -11,6 +11,7 @@ import { findCvSkillMatches } from '../lib/job-match';
 import { normalizeHimalayasJobs } from '../lib/himalayas';
 import { createJobAlert, getJobAlertStorageKey, getJobAlertSeenStorageKey, getNewJobAlertMatches } from '../lib/job-alerts';
 import { analyzeJobSafety } from '../lib/job-safety';
+import { createInterviewJobPrefill } from '../lib/interview-prefill';
 
 const CACHE_KEY = 'kazikit:job-board:multi-source:v2';
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 17 };
@@ -198,10 +199,7 @@ export default function JobBoard() {
 
   function prepareInterview(job) {
     try {
-      window.sessionStorage.setItem('kazikit:interview-job', JSON.stringify({
-        title: job.title, company: job.company, description: job.description,
-        url: job.url, source: job.source,
-      }));
+      window.sessionStorage.setItem('kazikit:interview-job', JSON.stringify(createInterviewJobPrefill(job)));
       navigate('/interview');
     } catch {
       toast.error('Could not pass this job description to Interview Prep');
