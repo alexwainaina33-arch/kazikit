@@ -12,6 +12,7 @@ import { findCvSkillMatches } from '../lib/job-match';
 import { normalizeHimalayasJobs } from '../lib/himalayas';
 import { createJobAlert, getJobAlertStorageKey, getJobAlertSeenStorageKey, getNewJobAlertMatches } from '../lib/job-alerts';
 import { analyzeJobSafety } from '../lib/job-safety';
+import { scoreJobListing } from '../lib/job-intelligence';
 import { createInterviewJobPrefill } from '../lib/interview-prefill';
 
 const CACHE_KEY = 'kazikit:job-board:multi-source:v2';
@@ -44,7 +45,7 @@ export default function JobBoard() {
   const [lastUpdated, setLastUpdated] = useState(() => readCache()?.fetchedAt || null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
-  const [location, setLocation] = useState('kenya');
+  const [location, setLocation] = useState('all');
   const [type, setType] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [cvSkills, setCvSkills] = useState([]);
@@ -130,7 +131,7 @@ export default function JobBoard() {
   const filtered = useMemo(() => {
     const matches = filterRemoteJobs(jobs, { search, category, location, type })
       .filter(job => !savedOnly || savedIds.includes(job.id))
-      .map(job => ({ ...job, matchedSkills: findCvSkillMatches(job, cvSkills) }));
+      .map(job => ({ ...job, matchedSkills: findCvSkillMatches(job, cvSkills), intelligence: scoreJobListing(job) }));
     if (sortBy === 'cv-match') matches.sort((a, b) => b.matchedSkills.length - a.matchedSkills.length || String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
     return matches;
   }, [jobs, search, category, location, type, savedOnly, savedIds, cvSkills, sortBy]);
@@ -243,7 +244,7 @@ export default function JobBoard() {
         </div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
           <input aria-label="Search jobs" style={control} placeholder="e.g. accountant, Excel, developer…" value={search} onChange={event => setSearch(event.target.value)} />
-          <select aria-label="Filter by location eligibility" style={control} value={location} onChange={event => setLocation(event.target.value)}><option value="kenya">Kenya / Africa / EMEA / worldwide — check restrictions</option><option value="worldwide">Worldwide / anywhere only</option><option value="all">All locations (check restrictions)</option></select>
+          <select aria-label="Filter by location eligibility" style={control} value={location} onChange={event => setLocation(event.target.value)}><option value="all">All countries and regions (check eligibility)</option><option value="kenya">Kenya / Africa / EMEA / worldwide — check restrictions</option><option value="worldwide">Worldwide / anywhere only</option></select>
           <select aria-label="Filter by job category" style={control} value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select>
           <select aria-label="Filter by employment type" style={control} value={type} onChange={event => setType(event.target.value)}><option value="all">All employment types</option>{types.map(item => <option key={item} value={item.toLocaleLowerCase()}>{item}</option>)}</select><select aria-label="Sort job listings" style={control} value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="cv-match" disabled={!cvSkills.length}>Most of your skills mentioned</option></select>
         </div>
@@ -256,7 +257,7 @@ export default function JobBoard() {
           {filtered.map(job => <article key={job.id} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 9, minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}><span className="badge badge-gray">{job.category}</span><span style={{ color: 'var(--text3)', fontSize: 10 }}>{formatDate(job.publishedAt)}</span></div>
             <div><h2 style={{ fontSize: 16, lineHeight: 1.35, margin: '0 0 4px', overflowWrap: 'anywhere' }}>{job.title}</h2><div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text2)' }}>{job.company}</div></div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span>{cvSkills.length > 0 && <span className="badge badge-blue">{job.matchedSkills.length} of your skills mentioned</span>}{job.verified && <span className="badge badge-green">Provider marked verified</span>}{job.salary && <span className="badge badge-green">{job.salary}</span>}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span><span className="badge badge-blue" title={job.intelligence.eligibility.detail}>{job.intelligence.eligibility.label}</span><span className="badge badge-gray" title={job.intelligence.explanation}>{job.intelligence.band} · {job.intelligence.score}/100</span><span className="badge badge-gray">{job.intelligence.freshness.label}</span>{cvSkills.length > 0 && <span className="badge badge-blue">{job.matchedSkills.length} of your skills mentioned</span>}{job.verified && <span className="badge badge-green">Provider marked verified</span>}{job.salary && <span className="badge badge-green">{job.salary}</span>}</div>
             <p style={{ color: 'var(--text2)', fontSize: 12, lineHeight: 1.55, margin: 0, flex: 1 }}>{job.description.slice(0, 230)}{job.description.length > 230 ? '…' : ''}</p>
             {analyzeJobSafety(job).map(warning => <div key={warning.code} role="note" aria-label={warning.title} style={{ border: '1px solid var(--ochre)', borderRadius: 7, padding: '9px 10px', background: 'var(--surface2)' }}>
               <strong style={{ display: 'block', fontSize: 11, color: 'var(--ochre)' }}>⚠ {warning.title}</strong>
@@ -269,7 +270,7 @@ export default function JobBoard() {
       )}
       <section style={{ ...panel, marginTop: 16 }}>
         <strong style={{ fontSize: 13 }}>About this job feed</strong>
-        <p style={{ color: 'var(--text2)', fontSize: 11, lineHeight: 1.6, margin: '6px 0' }}>Listings are supplied by Jobicy, Remote OK and Himalayas. Each card names its provider and links to that provider’s original listing. Himalayas roles are fetched through KaziKit’s server-side endpoint so provider credentials, if configured, never reach the browser. Jobicy’s public feed covers recent remote vacancies and can be delayed by a few hours; KaziKit refreshes no more than once per hour. Confirm the vacancy is still open and accepts applicants in Kenya before applying. A worldwide label is not a guarantee of eligibility. CV skill overlap only identifies words found in the listing; it does not prove that you meet the job requirements.</p>
+        <p style={{ color: 'var(--text2)', fontSize: 11, lineHeight: 1.6, margin: '6px 0' }}>Listings are supplied by Jobicy, Remote OK and Himalayas. Each card names its provider and links to that provider’s original listing. Himalayas roles are fetched through KaziKit’s server-side endpoint so provider credentials, if configured, never reach the browser. Jobicy’s public feed covers recent remote vacancies and can be delayed by a few hours; KaziKit refreshes no more than once per hour. Confirm the vacancy is still open and accepts applicants in your country before applying. The default search includes all countries and regions; use the location filters to narrow it. A worldwide label is not a guarantee of eligibility. KaziKit’s listing information score summarises visible detail and freshness; it is not an employer verification, vacancy guarantee or candidate suitability score. CV skill overlap only identifies words found in the listing; it does not prove that you meet the job requirements.</p>
         <a href="https://jobicy.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Jobicy ↗</a><span> · </span><a href="https://remoteok.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Remote OK ↗</a><span> · </span><a href="https://himalayas.app/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Himalayas ↗</a>
       </section>
     </div>
