@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  readApplicationIntelligence, writeApplicationIntelligence,
+  addApplicationActivity, getFollowUpState, getFollowUpQueue,
+} from '../src/lib/application-intelligence.js';
+
+test('legacy plain-text notes remain readable and are preserved when upgraded', () => {
+  const legacy = readApplicationIntelligence('Recruiter said to email next week.');
+  assert.equal(legacy.notes, 'Recruiter said to email next week.');
+  assert.deepEqual(legacy.activity, []);
+  const stored = writeApplicationIntelligence({ ...legacy, contact_email: 'hr@example.com' });
+  assert.deepEqual(readApplicationIntelligence(stored), { ...legacy, contact_email: 'hr@example.com' });
+});
+
+test('metadata round-trips and rejects malformed dates or invalid activity entries', () => {
+  const stored = writeApplicationIntelligence({
+    notes: 'Interview moved to Friday',
+    contact_email: ' hr@example.com ',
+    follow_up_date: '2026-12-29',
+    activity: [{ message: 'Interview scheduled', at: '2026-12-25T08:00:00.000Z' }, null],
+  });
+  assert.deepEqual(readApplicationIntelligence(stored), {
+    notes: 'Interview moved to Friday',
+    contact_email: 'hr@example.com',
+    follow_up_date: '2026-12-29',
+    activity: [{ message: 'Interview scheduled', at: '2026-12-25T08:00:00.000Z' }],
+  });
+  assert.equal(readApplicationIntelligence('[[KAZIKIT_INTELLIGENCE_V1]]\n{broken').notes, '[[KAZIKIT_INTELLIGENCE_V1]]\n{broken');
+});
+
+test('activity is timestamped, appended, and capped to the newest 100 entries', () => {
+  let stored = writeApplicationIntelligence({ notes: 'Keep these notes', activity: [] });
+  stored = addApplicationActivity(stored, 'Application created', '2026-12-25T08:00:00.000Z');
+  stored = addApplicationActivity(stored, 'Interview booked', '2026-12-26T08:00:00.000Z');
+  const parsed = readApplicationIntelligence(stored);
+  assert.equal(parsed.notes, 'Keep these notes');
+  assert.deepEqual(parsed.activity.map(item => item.message), ['Application created', 'Interview booked']);
+  for (let i = 0; i < 105; i += 1) stored = addApplicationActivity(stored, `Event ${i}`, `2026-12-27T08:00:${String(i % 60).padStart(2, '0')}.000Z`);
+  assert.equal(readApplicationIntelligence(stored).activity.length, 100);
+  assert.equal(readApplicationIntelligence(stored).activity.at(-1).message, 'Event 104');
+});
+
+test('follow-up states distinguish overdue, today, next seven days and later', () => {
+  assert.equal(getFollowUpState('', '2026-12-25'), 'unscheduled');
+  assert.equal(getFollowUpState('2026-12-24', '2026-12-25'), 'overdue');
+  assert.equal(getFollowUpState('2026-12-25', '2026-12-25'), 'today');
+  assert.equal(getFollowUpState('2026-12-31', '2026-12-25'), 'upcoming');
+  assert.equal(getFollowUpState('2027-01-05', '2026-12-25'), 'scheduled');
+  assert.equal(getFollowUpState('bad-date', '2026-12-25'), 'unscheduled');
+});
+
+test('follow-up queue orders due dates and excludes closed outcomes', () => {
+  const apps = [
+    { id: 'later', status: 'applied', notes: writeApplicationIntelligence({ follow_up_date: '2026-12-30' }) },
+    { id: 'closed', status: 'rejected', notes: writeApplicationIntelligence({ follow_up_date: '2026-12-24' }) },
+    { id: 'earlier', status: 'interview', notes: writeApplicationIntelligence({ follow_up_date: '2026-12-24' }) },
+    { id: 'none', status: 'applied', notes: 'Old note' },
+  ];
+  assert.deepEqual(getFollowUpQueue(apps, '2026-12-25').map(app => app.id), ['earlier', 'later']);
+});
