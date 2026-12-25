@@ -14,41 +14,40 @@ const TONE_OPTIONS = [
 
 export default function CoverLetter() {
   const { user } = useAuth()
-  const [cvData, setCvData]         = useState(null)
-  const [jobDesc, setJobDesc]       = useState('')
+  const [initialJob] = useState(() => {
+    try {
+      return JSON.parse(window.sessionStorage.getItem('kazikit:cover-letter-job') || 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [cvData, setCvData] = useState(null);
+  const [jobDesc, setJobDesc] = useState(() => typeof initialJob?.description === 'string' ? initialJob.description.slice(0, 12000) : '');
+  const [company, setCompany] = useState(() => typeof initialJob?.company === 'string' ? initialJob.company.slice(0, 160) : '');
+  const [role, setRole] = useState(() => typeof initialJob?.title === 'string' ? initialJob.title.slice(0, 160) : '');
+  const [tone, setTone] = useState('professional');
+  const [letter, setLetter] = useState('');
+  const [letterToken, setLetterToken] = useState('');
+  const [fitReport, setFitReport] = useState(null);
+  const [generating, setGenerating] = useState(false);
+  const [paid, setPaid] = useState(false);
+  const [purchaseVerified, setPurchaseVerified] = useState(false);
+  const [purchases, setPurchases] = useState([]);
+  const [purchaseLoading, setPurchaseLoading] = useState(true);
+  const [purchaseError, setPurchaseError] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = window.sessionStorage.getItem('kazikit:cover-letter-job');
-      if (!raw) return;
-      const job = JSON.parse(raw);
-      if (job && typeof job === 'object') {
-        if (typeof job.description === 'string') setJobDesc(job.description.slice(0, 12000));
-        if (typeof job.company === 'string') setCompany(job.company.slice(0, 160));
-        if (typeof job.title === 'string') setRole(job.title.slice(0, 160));
-        toast.success('Job details loaded into your cover letter');
-      }
-      window.sessionStorage.removeItem('kazikit:cover-letter-job');
-    } catch {
-      window.sessionStorage.removeItem('kazikit:cover-letter-job');
+    const raw = window.sessionStorage.getItem('kazikit:cover-letter-job');
+    if (!raw) return;
+    window.sessionStorage.removeItem('kazikit:cover-letter-job');
+    if (initialJob && typeof initialJob === 'object') {
+      toast.success('Job details loaded into your cover letter');
+    } else {
       toast.error('Could not load the selected job details');
     }
-  }, []);
-
-  const [company, setCompany]       = useState('')
-  const [role, setRole]             = useState('')
-  const [tone, setTone]             = useState('professional')
-  const [letter, setLetter]         = useState('')
-  const [letterToken, setLetterToken] = useState('')
-  const [fitReport, setFitReport] = useState(null)
-  const [generating, setGenerating] = useState(false)
-  const [paid, setPaid]             = useState(false)
-  const [purchaseVerified, setPurchaseVerified] = useState(false)
-  const [purchases, setPurchases]   = useState([])
-  const [purchaseLoading, setPurchaseLoading] = useState(true)
-  const [purchaseError, setPurchaseError] = useState(false)
-  const [paying, setPaying]         = useState(false)
-  const [copied, setCopied]         = useState(false)
+  }, [initialJob]);
 
   // Load the candidate CV and their purchase history independently.
   useEffect(() => {
