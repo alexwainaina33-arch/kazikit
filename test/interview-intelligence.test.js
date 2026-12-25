@@ -18,6 +18,17 @@ test('creates job-focused questions and labels evidence gaps honestly', () => {
   assert.equal(result.candidate, 'Sam Candidate')
 })
 
+test('normalizes multi-space role and organisation input', () => {
+  const result = analyseInterviewTarget({
+    cv,
+    role: 'Finance   Officer',
+    company: 'Example   Ltd',
+    jobDescription: 'Manage accounting, financial reporting and reconciliations.',
+  })
+  assert.equal(result.role, 'Finance Officer')
+  assert.equal(result.company, 'Example Ltd')
+})
+
 test('does not fabricate CV evidence when no experience is provided', () => {
   const result = analyseInterviewTarget({ cv: { full_name: 'New Candidate' }, jobDescription: 'Project management and customer service' })
   assert.equal(result.evidenceCount, 0)
