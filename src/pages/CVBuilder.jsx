@@ -4,6 +4,7 @@ import { verifyPurchase } from '../api/server'
 import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
 import { analyseCvReadiness } from '../lib/cv-readiness.js'
 import { analyseExperienceEvidence } from '../lib/cv-experience-intelligence.js'
+import { analyseCvExportStructure } from '../lib/cv-ats-intelligence.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -120,6 +121,7 @@ export default function CVBuilder() {
   }, []);
 
   const readiness = analyseCvReadiness(cv, targetJobDescription)
+  const exportStructure = analyseCvExportStructure(cv)
   const [purchases, setPurchases] = useState([])
   const [purchaseLoading, setPurchaseLoading] = useState(true)
   const [purchaseError, setPurchaseError] = useState(false)
@@ -426,6 +428,35 @@ export default function CVBuilder() {
                 )}
               </div>
               <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:9}}>This is a guidance checklist, not an ATS score or a guarantee of shortlisting. It does not invent qualifications or measure how an employer's software ranks CVs.</div>
+            </div>
+
+            {/* ATS-FRIENDLY DOCUMENT STRUCTURE REVIEW */}
+            <div style={{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:12,padding:14,marginTop:10}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:8}}>
+                <div>
+                  <div style={{fontSize:13,fontWeight:800}}>📋 ATS-friendly Structure Review</div>
+                  <div style={{fontSize:11,color:'var(--text3)',marginTop:3}}>Checks the CV content structure before export.</div>
+                </div>
+                <div style={{textAlign:'right',flexShrink:0}}>
+                  <div style={{fontSize:24,fontWeight:800,color:exportStructure.score>=85?'var(--green)':exportStructure.score>=65?'var(--amber)':'var(--text)'}}>{exportStructure.score}/100</div>
+                  <div style={{fontSize:10,color:'var(--text3)'}}>{exportStructure.grade}</div>
+                </div>
+              </div>
+              <div style={{height:7,background:'var(--surface2)',borderRadius:8,overflow:'hidden',marginBottom:10}}>
+                <div role="progressbar" aria-label="CV document structure checks" aria-valuemin={0} aria-valuemax={100} aria-valuenow={exportStructure.score} style={{height:'100%',width:`${exportStructure.score}%`,background:'var(--green)',borderRadius:8}} />
+              </div>
+              <div style={{display:'grid',gap:6}}>
+                {exportStructure.checks.map(check=>(
+                  <div key={check.id} style={{display:'flex',gap:7,alignItems:'flex-start',fontSize:11,lineHeight:1.45,color:'var(--text2)'}}>
+                    <span aria-label={check.passed?'Passed':'Needs attention'} style={{fontWeight:800,color:check.passed?'var(--green)':'var(--amber)'}}>{check.passed?'✓':'!'}</span>
+                    <span><strong>{check.label}:</strong> {check.passed?'Looks good':check.advice}</span>
+                  </div>
+                ))}
+              </div>
+              {exportStructure.warnings.length>0&&<div style={{borderTop:'1px solid var(--border)',marginTop:10,paddingTop:8}}>
+                {exportStructure.warnings.map((warning,index)=><div key={index} style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:4}}>• {warning}</div>)}
+              </div>}
+              <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:9}}>This reviews the structured CV data and section layout in KaziKit. It is not a test against a specific employer's ATS, does not inspect every exported PDF parser, and cannot guarantee ranking or shortlisting.</div>
             </div>
 
             {/* Section manager — DRAG TO REORDER */}
