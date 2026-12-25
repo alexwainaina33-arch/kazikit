@@ -86,6 +86,24 @@ export default function CVBuilder() {
   const [activeSection, setActiveSection] = useState('summary')
   const [ski, setSki]       = useState('')
   const [targetJobDescription, setTargetJobDescription] = useState('')
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem('kazikit:cv-target-job');
+      if (!raw) return;
+      const job = JSON.parse(raw);
+      const context = [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\n\n').slice(0, 12000);
+      if (context) {
+        setTargetJobDescription(context);
+        toast.success('Job details loaded into your CV comparison');
+      }
+      window.sessionStorage.removeItem('kazikit:cv-target-job');
+    } catch {
+      window.sessionStorage.removeItem('kazikit:cv-target-job');
+      toast.error('Could not load the selected job details');
+    }
+  }, []);
+
   const readiness = analyseCvReadiness(cv, targetJobDescription)
   const [purchases, setPurchases] = useState([])
   const [purchaseLoading, setPurchaseLoading] = useState(true)
