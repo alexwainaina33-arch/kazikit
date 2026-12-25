@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
@@ -6,6 +7,7 @@ import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
 import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp } from '../lib/application-intelligence'
 import { getStaleApplications } from '../lib/application-attention'
+import { createApplicationInterviewPrefill } from '../lib/application-interview'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -95,6 +97,7 @@ function Metric({ label, value, detail }) {
 
 export default function Applications() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [apps, setApps] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -235,6 +238,17 @@ export default function Applications() {
     } catch {
       setApps(current => current.map(app => app.id === id ? { ...app, status: previous, notes: existing.notes } : app))
       toast.error('Status could not be updated')
+    }
+  }
+
+  const prepareInterview = app => {
+    const prefill = createApplicationInterviewPrefill(app);
+    if (!prefill) return toast.error('Add a role title before preparing an interview.');
+    try {
+      window.sessionStorage.setItem('kazikit:interview-job', JSON.stringify(prefill));
+      navigate('/interview');
+    } catch {
+      toast.error('Could not pass this application to Interview Studio.');
     }
   }
 
@@ -443,6 +457,7 @@ export default function Applications() {
                         {STATUSES.map(option => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
                       </select>
                       <button className="btn-outline" onClick={() => openEdit(app)} style={{ width: '100%', justifyContent: 'center', padding: '6px 8px', fontSize: 11, marginTop: 6 }}>Open details</button>
+                      {status === 'interview' && <button className="btn-primary" onClick={() => prepareInterview(app)} style={{ width: '100%', justifyContent: 'center', padding: '7px 8px', fontSize: 11, marginTop: 6 }}>Prepare for interview →</button>}
                     </article>
                   ))}
                   {!columnApps.length && <div style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'center', padding: '18px 4px' }}>No applications</div>}
@@ -477,6 +492,7 @@ export default function Applications() {
                     <select aria-label={`Change status for ${app.company}`} value={STATUSES.includes(app.status) ? app.status : 'applied'} onChange={event => updateStatus(app.id, event.target.value)} style={{ ...inputStyle, width: 132, padding: '7px 8px', fontSize: 12 }}>
                       {STATUSES.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
                     </select>
+                    {app.status === 'interview' && <button className="btn-primary" onClick={() => prepareInterview(app)} style={{ padding: '7px 10px', fontSize: 12 }}>Prepare interview</button>}
                     <button className="btn-outline" onClick={() => openEdit(app)} style={{ padding: '7px 10px', fontSize: 12 }}>Edit</button>
                     <button className="btn-outline" onClick={() => remove(app.id)} aria-label={`Delete ${app.company}`} style={{ padding: '7px 10px', fontSize: 12 }}>Delete</button>
                   </div>
