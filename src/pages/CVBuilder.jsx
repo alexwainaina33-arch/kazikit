@@ -30,7 +30,7 @@ const DEFAULT_ORDER   = ['summary','experience','education','skills','certificat
 
 const EMPTY = {
   full_name: '', job_title: '', email: '', phone: '',
-  location: 'Nairobi, Kenya', linkedin: '', website: '',
+  location: '', linkedin: '', website: '',
   photo: null, // base64 string
   summary: '',
   experience:     [{ company:'', role:'', duration:'', description:'' }],
