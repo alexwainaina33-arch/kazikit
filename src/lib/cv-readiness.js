@@ -2,6 +2,9 @@ const WORDS = new Set(['the','and','for','with','from','that','this','you','your
 
 const textOf = value => typeof value === 'string' ? value.trim() : '';
 const listOf = value => Array.isArray(value) ? value : [];
+const SHORT_TERMS = new Set(['ai', 'bi', 'c#', 'c++', 'go', 'hr', 'it', 'ml', 'qa', 'ui', 'ux']);
+const extractTerms = value => (textOf(value).toLowerCase().match(/[a-z][a-z+#.-]{1,}/g) || [])
+  .filter(term => term.length >= 3 || SHORT_TERMS.has(term));
 
 function hasNumber(text) {
   return /(?:\b\d+\b|%|KES\s?\d|Ksh\s?\d|\$\s?\d)/i.test(text);
@@ -49,9 +52,9 @@ export function analyseCvReadiness(cv = {}, jobDescription = '') {
   ].map(textOf).join(' ').toLowerCase();
 
   const stopWords = WORDS;
-  const keywords = [...new Set((textOf(jobDescription).toLowerCase().match(/[a-z][a-z+#.-]{2,}/g) || [])
+  const keywords = [...new Set(extractTerms(jobDescription)
     .filter(word => !stopWords.has(word) && !/^\d+$/.test(word)))].slice(0, 80);
-  const cvWords = new Set(cvText.match(/[a-z][a-z+#.-]{2,}/g) || []);
+  const cvWords = new Set(extractTerms(cvText));
   const matchedKeywords = keywords.filter(word => cvWords.has(word));
   const keywordMatch = keywords.length ? Math.round(matchedKeywords.length / keywords.length * 100) : null;
 
