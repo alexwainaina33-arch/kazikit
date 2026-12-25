@@ -16,6 +16,25 @@ export default function CoverLetter() {
   const { user } = useAuth()
   const [cvData, setCvData]         = useState(null)
   const [jobDesc, setJobDesc]       = useState('')
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem('kazikit:cover-letter-job');
+      if (!raw) return;
+      const job = JSON.parse(raw);
+      if (job && typeof job === 'object') {
+        if (typeof job.description === 'string') setJobDesc(job.description.slice(0, 12000));
+        if (typeof job.company === 'string') setCompany(job.company.slice(0, 160));
+        if (typeof job.title === 'string') setRole(job.title.slice(0, 160));
+        toast.success('Job details loaded into your cover letter');
+      }
+      window.sessionStorage.removeItem('kazikit:cover-letter-job');
+    } catch {
+      window.sessionStorage.removeItem('kazikit:cover-letter-job');
+      toast.error('Could not load the selected job details');
+    }
+  }, []);
+
   const [company, setCompany]       = useState('')
   const [role, setRole]             = useState('')
   const [tone, setTone]             = useState('professional')
