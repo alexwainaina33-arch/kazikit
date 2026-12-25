@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { decryptVaultDocument, encryptVaultDocument } from '../lib/document-vault'
 import { pb } from '../api/pocketbase'
-import { createApplicationDocumentLink, filterApplicationDocuments } from '../lib/application-document-links'
+import { createApplicationDocumentLink, filterApplicationDocuments, updateApplicationDocumentLink } from '../lib/application-document-links'
 
 const DB_NAME = 'kazikit-private-document-vault'
 const STORE_NAME = 'documents'
@@ -120,6 +120,20 @@ export default function Documents() {
     }
   }
 
+
+  const changeDocumentLink = async (record, applicationId) => {
+    try {
+      const application = applicationId ? applications.find(item => item.id === applicationId) : null
+      if (applicationId && !application) throw new Error('Choose an application from your account')
+      const updated = updateApplicationDocumentLink(record, application, user.id)
+      await vaultRequest('readwrite', store => store.put(updated))
+      await refresh()
+      toast.success(application ? 'Document linked to ' + application.company : 'Application link removed')
+    } catch (cause) {
+      toast.error(cause.message || 'Could not update this document link')
+    }
+  }
+
   const downloadDocument = async record => {
     if (!passphrase) return toast.error('Enter your vault passphrase to unlock this document')
     try {
@@ -199,6 +213,11 @@ export default function Documents() {
                     <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 4 }}>{formatBytes(record.size)} · {new Date(record.createdAt).toLocaleDateString()}</div>
                     <div style={{ color: 'var(--green)', fontSize: 10, marginTop: 4 }}>Filename and contents encrypted with AES-256-GCM</div>
                     <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 4 }}>{record.applicationLabel ? 'Linked to ' + record.applicationLabel : 'Not linked to an application'}</div>
+                    <label htmlFor={'document-link-' + record.id} style={{ display: 'block', fontSize: 10, marginTop: 7 }}>Change application link</label>
+                    <select id={'document-link-' + record.id} aria-label={'Application link for document ' + record.id} value={record.applicationId || ''} onChange={event => changeDocumentLink(record, event.target.value)} style={{ maxWidth: '100%', padding: '6px 8px', marginTop: 3, border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text)', font: 'inherit', fontSize: 11 }}>
+                      <option value="">Not linked</option>
+                      {applications.map(application => <option key={application.id} value={application.id}>{application.role} · {application.company}</option>)}
+                    </select>
                   </div>
                   <div style={{ display: 'flex', gap: 7 }}>
                     <button type="button" className="btn-outline" onClick={() => downloadDocument(record)} style={{ padding: '7px 10px', fontSize: 11 }}>Unlock & download</button>
