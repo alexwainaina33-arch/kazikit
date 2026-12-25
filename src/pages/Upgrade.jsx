@@ -6,6 +6,10 @@ import { verifyPurchase } from '../api/server'
 import toast from 'react-hot-toast'
 import { hasActiveEntitlement, hasActivePlan } from '../../lib/purchase-entitlements.js'
 
+function createPaymentReference(productKey, userId) {
+  return `kk_${productKey}_${userId}_${Date.now()}`
+}
+
 export default function Upgrade() {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -16,8 +20,6 @@ export default function Upgrade() {
 
   useEffect(() => {
     let cancelled = false
-    setPurchaseLoading(true)
-    setPurchaseError(false)
     pb.collection('kk_subscriptions')
       .getList(1, 100, { filter: `user = "${user.id}"`, sort: '-created' })
       .then(result => { if (!cancelled) setPurchases(result.items) })
@@ -51,7 +53,7 @@ export default function Upgrade() {
         email: user.email,
         amount: product.amount,
         currency: 'KES',
-        ref: `kk_${productKey}_${user.id}_${Date.now()}`,
+        ref: createPaymentReference(productKey, user.id),
         callback: async response => {
           let verified = false
           try {
