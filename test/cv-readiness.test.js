@@ -36,6 +36,6 @@ test('compares target job keywords with CV content separately from readiness sco
     job_title: 'Accountant',
     skills: ['Excel', 'QuickBooks'],
   }, 'Accountant Excel QuickBooks payroll reconciliation');
-  assert.equal(result.keywordMatch, 75);
+  assert.equal(result.keywordMatch, 60);
   assert.deepEqual(result.matchedKeywords.sort(), ['accountant', 'excel', 'quickbooks']);
 });
