@@ -14,11 +14,11 @@ export function classifyJobEligibility(job = {}) {
   if (!combined || /not specified|location not specified|unknown/i.test(combined)) {
     return { status: 'unclear', label: 'Eligibility unclear', detail: 'The source does not provide enough location information. Check the original listing before applying.' };
   }
-  if (WORLDWIDE_TERMS.test(combined)) {
-    return { status: 'worldwide', label: 'Worldwide stated', detail: 'The listing uses worldwide or anywhere language. Confirm any country exclusions and time-zone requirements on the employer’s page.' };
-  }
   if (RESTRICTED_TERMS.test(combined) || restrictions.length) {
     return { status: 'restricted', label: 'Location restrictions', detail: `The source lists geographic limits: ${combined}. Check whether your country or work location is accepted.` };
+  }
+  if (WORLDWIDE_TERMS.test(combined)) {
+    return { status: 'worldwide', label: 'Worldwide stated', detail: 'The listing uses worldwide or anywhere language. Confirm any country exclusions and time-zone requirements on the employer’s page.' };
   }
   return { status: 'location-specific', label: 'Location specified', detail: `The listing names a location (${combined}) but does not clearly state whether applicants elsewhere are accepted.` };
 }
