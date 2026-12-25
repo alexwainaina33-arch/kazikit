@@ -111,7 +111,7 @@ export default function JobBoard() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user]);
 
   useEffect(() => { Promise.resolve().then(() => loadJobs()); }, [loadJobs]);
 
