@@ -9,6 +9,7 @@ import {
 } from '../lib/job-board';
 import { findCvSkillMatches } from '../lib/job-match';
 import { normalizeHimalayasJobs } from '../lib/himalayas';
+import { createJobAlert, getJobAlertStorageKey, getJobAlertSeenStorageKey, getNewJobAlertMatches } from '../lib/job-alerts';
 
 const CACHE_KEY = 'kazikit:job-board:multi-source:v2';
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 17 };
@@ -44,6 +45,11 @@ export default function JobBoard() {
   const [type, setType] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [cvSkills, setCvSkills] = useState([]);
+  const [jobAlert, setJobAlert] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem(getJobAlertStorageKey(user?.id)) || 'null'); }
+    catch { return null; }
+  });
+  const [newAlertMatches, setNewAlertMatches] = useState(0);
 
   const loadJobs = useCallback(async (force = false) => {
     const cached = readCache();
@@ -85,13 +91,26 @@ export default function JobBoard() {
       try { window.localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* Continue without persistent cache. */ }
       setJobs(deduplicated);
       setLastUpdated(fetchedAt);
+      try {
+        const alertKey = getJobAlertStorageKey(user?.id);
+        const seenKey = getJobAlertSeenStorageKey(user?.id);
+        const savedAlert = JSON.parse(window.localStorage.getItem(alertKey) || 'null');
+        if (savedAlert) {
+          const seenIds = JSON.parse(window.localStorage.getItem(seenKey) || '[]');
+          const newlyMatched = getNewJobAlertMatches(deduplicated, savedAlert, seenIds);
+          const allSeen = [...new Set([...(Array.isArray(seenIds) ? seenIds : []), ...deduplicated.map(job => job.id)])];
+          window.localStorage.setItem(seenKey, JSON.stringify(allSeen));
+          setNewAlertMatches(newlyMatched.length);
+          if (newlyMatched.length) toast.success(`${newlyMatched.length} new job match${newlyMatched.length === 1 ? '' : 'es'} for your saved alert`);
+        }
+      } catch { /* Feed results remain available if local alert storage is unavailable. */ }
     } catch (err) {
       setError(err.message || 'Could not load jobs right now.');
       // Keep any previously loaded listings visible when refresh fails.
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => { Promise.resolve().then(() => loadJobs()); }, [loadJobs]);
 
@@ -113,6 +132,30 @@ export default function JobBoard() {
     return matches;
   }, [jobs, search, category, location, type, savedOnly, savedIds, cvSkills, sortBy]);
   const canRefresh = !readCache();
+
+  function saveCurrentJobAlert() {
+    const alert = createJobAlert({ search, category, location, type });
+    try {
+      const matchingIds = filterRemoteJobs(jobs, alert.filters).map(job => job.id);
+      window.localStorage.setItem(getJobAlertStorageKey(user?.id), JSON.stringify(alert));
+      window.localStorage.setItem(getJobAlertSeenStorageKey(user?.id), JSON.stringify(matchingIds));
+      setJobAlert(alert);
+      setNewAlertMatches(0);
+      toast.success('Job alert saved on this device. New matches will appear when you refresh the feed.');
+    } catch {
+      toast.error('Could not save this job alert on this device');
+    }
+  }
+
+  function removeJobAlert() {
+    try {
+      window.localStorage.removeItem(getJobAlertStorageKey(user?.id));
+      window.localStorage.removeItem(getJobAlertSeenStorageKey(user?.id));
+    } catch { /* Keep the page usable if browser storage is unavailable. */ }
+    setJobAlert(null);
+    setNewAlertMatches(0);
+    toast('Saved job alert removed');
+  }
 
   function toggleSaved(jobId) {
     setSavedIds(current => {
@@ -177,6 +220,15 @@ export default function JobBoard() {
           <span className="badge badge-green">Live sources · Jobicy + Remote OK + Himalayas</span>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}><button type="button" className={savedOnly ? 'btn-primary' : 'btn-outline'} aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)} style={{ padding: '7px 10px', fontSize: 11 }}>★ Saved jobs ({savedIds.length})</button><span style={{ fontSize: 11, color: 'var(--text3)' }}>Save interesting roles and keep them for later.</span></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          <button type="button" className="btn-outline" onClick={saveCurrentJobAlert} style={{ padding: '7px 10px', fontSize: 11 }}>♧ {jobAlert ? 'Update job alert' : 'Create job alert from these filters'}</button>
+          {jobAlert && <><span className="badge badge-green">Alert active on this device</span><button type="button" className="btn-outline" onClick={removeJobAlert} style={{ padding: '6px 9px', fontSize: 10 }}>Remove alert</button></>}
+        </div>
+        {jobAlert && <div role="status" aria-live="polite" style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '9px 11px', marginBottom: 10, background: 'var(--surface2)', fontSize: 11, color: 'var(--text2)' }}>
+          <strong>Saved alert:</strong> {[jobAlert.filters.search || 'Any keyword', jobAlert.filters.category === 'all' ? 'All categories' : jobAlert.filters.category, jobAlert.filters.location === 'kenya' ? 'Kenya-eligible' : jobAlert.filters.location === 'worldwide' ? 'Worldwide' : 'All locations', jobAlert.filters.type === 'all' ? 'Any work type' : jobAlert.filters.type].join(' · ')}.
+          {newAlertMatches > 0 ? <strong> {newAlertMatches} new matching listing{newAlertMatches === 1 ? '' : 's'} found on the last feed check.</strong> : ' No new matching listings on the last feed check.'}
+          <span> Checks run when you open Find Jobs or refresh the feed; this is not an email or background push alert.</span>
+        </div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
           <input aria-label="Search jobs" style={control} placeholder="e.g. accountant, Excel, developer…" value={search} onChange={event => setSearch(event.target.value)} />
           <select aria-label="Filter by location eligibility" style={control} value={location} onChange={event => setLocation(event.target.value)}><option value="kenya">Kenya / Africa / EMEA / worldwide — check restrictions</option><option value="worldwide">Worldwide / anywhere only</option><option value="all">All locations (check restrictions)</option></select>
