@@ -8,6 +8,7 @@ import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } fr
 import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp } from '../lib/application-intelligence'
 import { getStaleApplications } from '../lib/application-attention'
 import { createApplicationInterviewPrefill } from '../lib/application-interview'
+import { getApplicationJourney } from '../lib/application-journey'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -527,8 +528,20 @@ export default function Applications() {
               {formField('Notes', 'notes', { full: true, multiline: true, placeholder: 'Interview details, job link, requirements or reminders…' })}
               {formField('Add to activity timeline', 'activity_note', { full: true, multiline: true, placeholder: 'e.g. HR confirmed the interview will be online. Keep this factual.' })}
               {editing && (() => {
-                const history = readApplicationIntelligence(apps.find(app => app.id === editing)?.notes).activity
+                const application = apps.find(app => app.id === editing)
+                const history = readApplicationIntelligence(application?.notes).activity
+                const journey = getApplicationJourney({ ...application, activity: history })
                 return <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                  {journey && <section aria-label="Application stage journey" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 9, padding: 13, marginBottom: 14 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <div><div style={{ fontWeight: 700, fontSize: 13 }}>Application journey</div><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>{journey.totalDays} days in your pipeline · {journey.transitions} recorded stage change{journey.transitions === 1 ? '' : 's'}</div></div>
+                      <span className="badge badge-amber">{journey.currentStageLabel} · {journey.currentStageDays}d</span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(95px, 1fr))', gap: 7, marginTop: 12 }}>
+                      {journey.durations.map((item, index) => <div key={item.stage + index} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 7, padding: 9 }}><div style={{ color: 'var(--text3)', fontSize: 10 }}>{item.label}</div><div style={{ fontSize: 19, fontWeight: 700, marginTop: 3 }}>{item.days}<span style={{ fontSize: 10, fontWeight: 500, marginLeft: 3 }}>days</span></div><div style={{ height: 4, background: 'var(--border)', borderRadius: 5, marginTop: 7, overflow: 'hidden' }}><div style={{ height: '100%', width: journey.totalDays ? Math.min(100, item.days / journey.totalDays * 100) + '%' : '0%', background: item.current ? 'var(--ochre)' : 'var(--green)' }} /></div></div>)}
+                    </div>
+                    {journey.hasInferredStage && <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 9 }}>Some older stage history was not recorded. The current stage is shown, but no missing transition date has been invented.</div>}
+                  </section>}
                   <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 9 }}>Application timeline ({history.length})</div>
                   {history.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                     {[...history].reverse().map((item, index) => <div key={item.at + item.message + index} style={{ borderLeft: '2px solid var(--border)', padding: '2px 0 2px 11px' }}>
