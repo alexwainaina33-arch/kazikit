@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeJobicyJob, normalizeRemoteOkJob, normalizeRemoteOkJobs,
   combineJobFeeds, filterRemoteJobs, getJobCategories, getJobTypes, getJobCacheExpiry,
-  classifyWorkplace, getJobSources,
+  classifyWorkplace, getJobSources, normalizeJobSearchText, scoreJobSearchRelevance,
 } from '../src/lib/job-board.js';
 
 const jobicy = (overrides = {}) => ({
@@ -93,6 +93,20 @@ test('filters by provider and explicit work arrangement without dropping unknown
   assert.deepEqual(filterRemoteJobs(jobs, { workplace: 'remote' }).map(job => job.id), ['a']);
   assert.deepEqual(filterRemoteJobs(jobs, { workplace: 'unspecified' }).map(job => job.id), ['c']);
   assert.deepEqual(getJobSources(jobs), ['Himalayas', 'Jobicy', 'Remote OK']);
+});
+
+test('normalizes Unicode and punctuation for international search terms', () => {
+  assert.equal(normalizeJobSearchText('  Développeur—C++ / FINANCE  '), 'developpeur c finance');
+});
+
+test('multi-term search requires every term and ranks stronger field matches higher', () => {
+  const titleMatch = { title: 'Finance Analyst', company: 'Acme', tags: [], category: 'Finance', description: 'Excel reporting' };
+  const descriptionMatch = { title: 'Analyst', company: 'Acme', tags: [], category: 'Other', description: 'Finance reporting with Excel' };
+  const missingTerm = { title: 'Finance Analyst', company: 'Acme', tags: [], category: 'Finance', description: 'Reporting' };
+  assert.ok(scoreJobSearchRelevance(titleMatch, 'finance excel') > scoreJobSearchRelevance(descriptionMatch, 'finance excel'));
+  assert.equal(scoreJobSearchRelevance(missingTerm, 'finance excel'), 0);
+  assert.equal(filterRemoteJobs([titleMatch, descriptionMatch, missingTerm], { search: 'finance excel' }).length, 2);
+  assert.equal(filterRemoteJobs([titleMatch], { search: '  FINANCE   excel ' }).length, 1);
 });
 
 test('category and job type lists are unique and sorted', () => {
