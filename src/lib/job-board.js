@@ -103,13 +103,34 @@ export function combineJobFeeds(jobicyPayload, remoteOkPayload) {
   return [...unique.values()].sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
 }
 
-export function filterRemoteJobs(jobs, { search = '', category = 'all', location = 'all', type = 'all' } = {}) {
+export function classifyWorkplace(job) {
+  const text = [job?.title, job?.location, job?.description, job?.jobType, ...(Array.isArray(job?.tags) ? job.tags : [])]
+    .filter(Boolean).join(' ').toLocaleLowerCase();
+  const remote = /\\b(remote(?:[- ](?:first|only|work|role|position))?|fully remote|work from anywhere|distributed team|telecommut(?:e|ing))\\b/i.test(text);
+  const hybrid = /\\bhybrid\\b/i.test(text);
+  const onsite = /\\b(on[- ]?site|in[- ]office|office[- ]based|in person|in-person)\\b/i.test(text);
+  const matches = [remote, hybrid, onsite].filter(Boolean).length;
+  if (matches > 1) return { status: 'mixed', label: 'Work mode unclear' };
+  if (hybrid) return { status: 'hybrid', label: 'Hybrid' };
+  if (onsite) return { status: 'on-site', label: 'On-site' };
+  if (remote) return { status: 'remote', label: 'Remote' };
+  return { status: 'unspecified', label: 'Work mode not specified' };
+}
+
+export function getJobSources(jobs) {
+  return [...new Set(jobs.map(job => String(job.source || '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+}
+
+export function filterRemoteJobs(jobs, { search = '', category = 'all', location = 'all', type = 'all', source = 'all', workplace = 'all' } = {}) {
   const term = String(search).trim().toLocaleLowerCase();
   return jobs.filter(job => {
     const searchable = [job.title, job.company, job.category, job.location, job.level, job.description, ...job.tags].join(' ').toLocaleLowerCase();
     if (term && !searchable.includes(term)) return false;
     if (category !== 'all' && !job.category.split(' · ').includes(category)) return false;
     if (type !== 'all' && !job.jobType.toLocaleLowerCase().split(' · ').includes(type)) return false;
+    if (source !== 'all' && String(job.source || '').toLocaleLowerCase() !== String(source).toLocaleLowerCase()) return false;
+    if (workplace !== 'all' && classifyWorkplace(job).status !== workplace) return false;
     const place = job.location.toLocaleLowerCase();
     if (location === 'kenya' && !/(kenya|africa|emea|anywhere|worldwide|global)/i.test(place)) return false;
     if (location === 'worldwide' && !/(anywhere|worldwide|global)/i.test(place)) return false;
