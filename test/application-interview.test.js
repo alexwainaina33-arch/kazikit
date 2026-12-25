@@ -44,3 +44,9 @@ test('interview handoff restores original job details stored by the job board', 
   assert.equal(result.url, 'https://jobicy.com/jobs/123');
   assert.equal(result.source, 'Jobicy');
 });
+
+
+test('application interview handoff includes the originating application reference', () => {
+  const result = createApplicationInterviewPrefill({ id: 'app_123', role: 'Accountant', company: 'Example Ltd' });
+  assert.equal(result.applicationId, 'app_123');
+});
