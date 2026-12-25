@@ -30,7 +30,6 @@ export default function JobBoard() {
   const [category, setCategory] = useState('all');
   const [location, setLocation] = useState('kenya');
   const [type, setType] = useState('all');
-  const [selected, setSelected] = useState(null);
 
   const loadJobs = useCallback(async (force = false) => {
     const cached = readCache();
