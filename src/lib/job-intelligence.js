@@ -23,6 +23,55 @@ export function classifyJobEligibility(job = {}) {
   return { status: 'location-specific', label: 'Location specified', detail: `The listing names a location (${combined}) but does not clearly state whether applicants elsewhere are accepted.` };
 }
 
+
+const COUNTRY_ALIASES = {
+  'united states': ['united states', 'usa', 'us', 'u s a', 'u s'],
+  'united kingdom': ['united kingdom', 'uk', 'u k', 'great britain', 'britain'],
+  'south korea': ['south korea', 'republic of korea'],
+  'uae': ['uae', 'united arab emirates'],
+  'czechia': ['czechia', 'czech republic'],
+  'russia': ['russia', 'russian federation'],
+};
+const REGION_TERMS = /\b(emea|apac|europe|asia|africa|north america|south america|eu|european union|latin america|middle east)\b/i;
+
+function normalizedCountry(value) {
+  return clean(value).toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function countryMatches(text, country) {
+  const target = normalizedCountry(country);
+  const aliases = COUNTRY_ALIASES[target] || [target];
+  const source = normalizedCountry(text);
+  return aliases.some(alias => {
+    const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\export function getJobFreshness').replace(/\s+/g, '\\s+');
+    return new RegExp('(^| )' + escaped + '( |$)', 'i').test(source);
+  });
+}
+
+export function checkJobCountryEligibility(job = {}, country = '') {
+  const requestedCountry = clean(country);
+  if (!requestedCountry) return { status: 'not-checked', label: 'Country not checked', detail: 'Enter your country to compare it with the location information supplied by the job source.' };
+  const restrictions = Array.isArray(job.locationRestrictions) ? job.locationRestrictions.map(clean).filter(Boolean) : [];
+  const location = clean(job.location || job.jobGeo);
+  const evidence = [...restrictions, location].filter(Boolean);
+  if (!evidence.length || /not specified|unknown/i.test(evidence.join(' '))) {
+    return { status: 'unclear', label: 'Check country eligibility', detail: 'The source does not provide enough location information to assess this country.' };
+  }
+  if (evidence.some(item => countryMatches(item, requestedCountry))) {
+    return { status: 'listed', label: 'Country named by source', detail: 'Your country appears in the source location information. Confirm the employer accepts your work arrangement and legal work status.' };
+  }
+  if (restrictions.length && restrictions.some(item => REGION_TERMS.test(item))) {
+    return { status: 'unclear', label: 'Regional restriction needs checking', detail: 'The source gives a broad region rather than a country-by-country list. Check the original listing for your country.' };
+  }
+  if (restrictions.length && restrictions.some(item => /\b(only|must be based|residents of|eligible in|located in)\b/i.test(item))) {
+    return { status: 'restricted', label: 'Country not in stated restriction', detail: `The source states a geographic restriction that does not name ${requestedCountry}. Treat this as potentially ineligible and confirm with the employer.` };
+  }
+  if (WORLDWIDE_TERMS.test(evidence.join(' '))) {
+    return { status: 'worldwide', label: 'Worldwide stated', detail: 'The source says worldwide or anywhere, but this is not a guarantee. Confirm exclusions, work authorisation and time-zone requirements.' };
+  }
+  return { status: 'unclear', label: 'Country eligibility unclear', detail: 'The source names a location but does not establish whether applicants in your country are accepted.' };
+}
+
 export function getJobFreshness(job = {}, now = Date.now()) {
   const published = Date.parse(job.publishedAt || '');
   if (!Number.isFinite(published)) {
