@@ -1,0 +1,112 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  REMOTIVE_API, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
+  getJobTypes, normalizeRemoteJobs,
+} from '../lib/job-board';
+
+const CACHE_KEY = 'kazikit:job-board:remotive:v1';
+const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 17 };
+const control = { width: '100%', minWidth: 0, padding: '10px 11px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)', font: 'inherit' };
+
+function readCache() {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(CACHE_KEY) || 'null');
+    if (value && Number(value.expiresAt) > Date.now() && Array.isArray(value.jobs)) return value;
+  } catch { /* Ignore an unavailable or malformed browser cache. */ }
+  return null;
+}
+
+function formatDate(value) {
+  if (!value) return 'Date not supplied';
+  return new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export default function JobBoard() {
+  const [jobs, setJobs] = useState(() => readCache()?.jobs || []);
+  const [loading, setLoading] = useState(() => !readCache());
+  const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(() => readCache()?.fetchedAt || null);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [location, setLocation] = useState('kenya');
+  const [type, setType] = useState('all');
+  const [selected, setSelected] = useState(null);
+
+  async function loadJobs(force = false) {
+    const cached = readCache();
+    if (!force && cached) {
+      setJobs(cached.jobs);
+      setLastUpdated(cached.fetchedAt);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const response = await fetch(REMOTIVE_API, { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(`Job source returned HTTP ${response.status}`);
+      const payload = await response.json();
+      const normalized = normalizeRemoteJobs(payload);
+      if (!normalized.length) throw new Error('The job source returned no usable listings. Try again later.');
+      const fetchedAt = new Date().toISOString();
+      const cache = { jobs: normalized, fetchedAt, expiresAt: getJobCacheExpiry() };
+      try { window.localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* Continue without persistent cache. */ }
+      setJobs(normalized);
+      setLastUpdated(fetchedAt);
+    } catch (err) {
+      setError(err.message || 'Could not load jobs right now.');
+      if (!jobs.length) setJobs([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { loadJobs(); }, []);
+
+  const categories = useMemo(() => getJobCategories(jobs), [jobs]);
+  const types = useMemo(() => getJobTypes(jobs), [jobs]);
+  const filtered = useMemo(() => filterRemoteJobs(jobs, { search, category, location, type }), [jobs, search, category, location, type]);
+  const canRefresh = !readCache();
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+        <div><div className="page-title">Find verified remote jobs</div><p className="page-sub">Explore live listings from a named job platform, check location eligibility and apply on the original listing.</p></div>
+        <button className="btn-outline" disabled={loading || !canRefresh} onClick={() => loadJobs(true)} title={canRefresh ? 'Fetch latest listings' : 'Listings refresh automatically every six hours'} style={{ padding: '9px 12px', fontSize: 12 }}>↻ {loading ? 'Loading…' : canRefresh ? 'Refresh jobs' : 'Refresh available in 6 hours'}</button>
+      </div>
+
+      <section style={{ ...panel, marginBottom: 15 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+          <div><strong style={{ fontSize: 14 }}>Job search</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>Search title, company, description and skills.</div></div>
+          <span className="badge badge-green">Live source · Remotive</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
+          <input aria-label="Search jobs" style={control} placeholder="e.g. accountant, Excel, developer…" value={search} onChange={event => setSearch(event.target.value)} />
+          <select aria-label="Filter by location eligibility" style={control} value={location} onChange={event => setLocation(event.target.value)}><option value="kenya">Eligible for Kenya / Africa / worldwide</option><option value="worldwide">Worldwide / anywhere only</option><option value="all">All locations (check restrictions)</option></select>
+          <select aria-label="Filter by job category" style={control} value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select>
+          <select aria-label="Filter by employment type" style={control} value={type} onChange={event => setType(event.target.value)}><option value="all">All employment types</option>{types.map(item => <option key={item} value={item.toLocaleLowerCase()}>{item}</option>)}</select>
+        </div>
+        <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', color: 'var(--text3)', fontSize: 11 }}><span>{filtered.length} matching listings from {jobs.length} retrieved</span><span>{lastUpdated ? `Updated ${new Date(lastUpdated).toLocaleString()}` : 'Waiting for source'}</span></div>
+      </section>
+
+      {error && <div role="alert" className="card" style={{ padding: 14, marginBottom: 12, borderColor: 'var(--ochre)' }}><strong>Job feed temporarily unavailable.</strong><p style={{ fontSize: 12, color: 'var(--text2)', margin: '5px 0 0' }}>{error} {jobs.length ? 'Showing previously saved listings where available.' : 'You can still visit the source platform directly.'}</p></div>}
+      {loading && !jobs.length ? <div className="card" style={{ padding: 28, textAlign: 'center' }}>Loading job listings…</div> : !filtered.length ? <div className="card" style={{ padding: 28, textAlign: 'center' }}><strong>No matching listings found.</strong><p style={{ color: 'var(--text2)', fontSize: 12, margin: '7px 0 12px' }}>Try a broader keyword or change the location filter. Availability depends on the source.</p><button className="btn-outline" onClick={() => { setSearch(''); setCategory('all'); setLocation('all'); setType('all'); }}>Clear filters</button></div> : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,310px),1fr))', gap: 12 }}>
+          {filtered.map(job => <article key={job.id} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 9, minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}><span className="badge badge-gray">{job.category}</span><span style={{ color: 'var(--text3)', fontSize: 10 }}>{formatDate(job.publishedAt)}</span></div>
+            <div><h2 style={{ fontSize: 16, lineHeight: 1.35, margin: '0 0 4px', overflowWrap: 'anywhere' }}>{job.title}</h2><div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text2)' }}>{job.company}</div></div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span>{job.salary && <span className="badge badge-green">{job.salary}</span>}</div>
+            <p style={{ color: 'var(--text2)', fontSize: 12, lineHeight: 1.55, margin: 0, flex: 1 }}>{job.description.slice(0, 230)}{job.description.length > 230 ? '…' : ''}</p>
+            {job.tags.length > 0 && <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{job.tags.slice(0, 5).map(tag => <span key={tag} style={{ padding: '3px 7px', borderRadius: 5, background: 'var(--surface2)', color: 'var(--text3)', fontSize: 10 }}>{tag}</span>)}</div>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 2 }}><span style={{ color: 'var(--text3)', fontSize: 10 }}>Source: Remotive</span><a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: 'none', padding: '8px 11px', fontSize: 11 }}>View & apply ↗</a></div>
+          </article>)}
+        </div>
+      )}
+      <section style={{ ...panel, marginTop: 16 }}>
+        <strong style={{ fontSize: 13 }}>About this job feed</strong>
+        <p style={{ color: 'var(--text2)', fontSize: 11, lineHeight: 1.6, margin: '6px 0' }}>Listings are supplied by Remotive and may be delayed by up to 24 hours. KaziKit links to the original Remotive listing; application requirements and location eligibility must be confirmed there before applying. A worldwide label is not a guarantee that every employer accepts applicants in Kenya.</p>
+        <a href="https://remotive.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Remotive directly ↗</a>
+      </section>
+    </div>
+  );
+}
