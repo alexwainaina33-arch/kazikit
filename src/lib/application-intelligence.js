@@ -174,6 +174,28 @@ export function createApplicationCvSnapshot(rawNotes, cv, at = new Date().toISOS
   return addApplicationActivity(updated, `CV snapshot v${version} saved to this application (profile photo excluded)`, at);
 }
 
+export function prepareApplicationCvWorkingCopy(snapshot) {
+  if (!snapshot || !snapshot.content || typeof snapshot.content !== 'object' || Array.isArray(snapshot.content)) {
+    throw new TypeError('This application CV version cannot be opened as an editable copy');
+  }
+  const content = {};
+  for (const field of CV_SNAPSHOT_FIELDS) {
+    if (snapshot.content[field] !== undefined) content[field] = snapshot.content[field];
+  }
+  if (!String(content.full_name ?? '').trim()) {
+    throw new TypeError('This CV version has no candidate name and cannot be restored');
+  }
+  const serialized = JSON.stringify(content);
+  if (serialized.length > MAX_CV_SNAPSHOT_CHARS) {
+    throw new RangeError('This CV version is too large to open in the editor');
+  }
+  return {
+    version: Number.isInteger(snapshot.version) && snapshot.version > 0 ? snapshot.version : null,
+    created_at: typeof snapshot.created_at === 'string' ? snapshot.created_at.slice(0, 40) : '',
+    content: JSON.parse(serialized),
+  };
+}
+
 export const APPLICATION_CV_SNAPSHOT_LIMITS = {
   maxVersions: MAX_CV_VERSIONS,
   maxSnapshotChars: MAX_CV_SNAPSHOT_CHARS,
