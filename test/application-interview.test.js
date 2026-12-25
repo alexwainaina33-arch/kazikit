@@ -27,3 +27,20 @@ test('interview handoff rejects missing roles and malformed application values',
   assert.equal(createApplicationInterviewPrefill(null), null);
   assert.equal(createApplicationInterviewPrefill({ company: 'Example Ltd' }), null);
 });
+
+
+test('interview handoff restores original job details stored by the job board', async () => {
+  const { writeApplicationIntelligence } = await import('../src/lib/application-intelligence.js');
+  const result = createApplicationInterviewPrefill({
+    role: 'Accountant', company: 'Example Ltd',
+    notes: writeApplicationIntelligence({
+      notes: 'Applied from the job board',
+      job_description: 'Prepare monthly accounts and reconciliations.',
+      job_url: 'https://jobicy.com/jobs/123',
+      job_source: 'Jobicy',
+    }),
+  });
+  assert.equal(result.description, 'Prepare monthly accounts and reconciliations.');
+  assert.equal(result.url, 'https://jobicy.com/jobs/123');
+  assert.equal(result.source, 'Jobicy');
+});
