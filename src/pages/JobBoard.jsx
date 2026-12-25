@@ -7,6 +7,7 @@ import {
   JOBICY_API, REMOTE_OK_API, combineJobFeeds, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
   getJobTypes,
 } from '../lib/job-board';
+import { findCvSkillMatches } from '../lib/job-match';
 
 const CACHE_KEY = 'kazikit:job-board:jobicy:v1';
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 17 };
@@ -40,6 +41,8 @@ export default function JobBoard() {
   const [category, setCategory] = useState('all');
   const [location, setLocation] = useState('kenya');
   const [type, setType] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
+  const [cvSkills, setCvSkills] = useState([]);
 
   const loadJobs = useCallback(async (force = false) => {
     const cached = readCache();
@@ -78,9 +81,23 @@ export default function JobBoard() {
 
   useEffect(() => { loadJobs(); }, [loadJobs]);
 
+  useEffect(() => {
+    let active = true;
+    pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`).then(record => {
+      if (active) setCvSkills(Array.isArray(record.skills) ? record.skills : []);
+    }).catch(() => { if (active) setCvSkills([]); });
+    return () => { active = false; };
+  }, [user.id]);
+
   const categories = useMemo(() => getJobCategories(jobs), [jobs]);
   const types = useMemo(() => getJobTypes(jobs), [jobs]);
-  const filtered = useMemo(() => filterRemoteJobs(jobs, { search, category, location, type }).filter(job => !savedOnly || savedIds.includes(job.id)), [jobs, search, category, location, type, savedOnly, savedIds]);
+  const filtered = useMemo(() => {
+    const matches = filterRemoteJobs(jobs, { search, category, location, type })
+      .filter(job => !savedOnly || savedIds.includes(job.id))
+      .map(job => ({ ...job, matchedSkills: findCvSkillMatches(job, cvSkills) }));
+    if (sortBy === 'cv-match') matches.sort((a, b) => b.matchedSkills.length - a.matchedSkills.length || String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
+    return matches;
+  }, [jobs, search, category, location, type, savedOnly, savedIds, cvSkills, sortBy]);
   const canRefresh = !readCache();
 
   function toggleSaved(jobId) {
