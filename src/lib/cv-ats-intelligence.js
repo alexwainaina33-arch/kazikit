@@ -18,12 +18,12 @@ export function analyseCvExportStructure(cv = {}) {
   const visible = order.filter(id => KNOWN_SECTIONS.includes(id) && !hidden.has(id));
   const experience = list(cv.experience).filter(item => text(item?.company) || text(item?.role) || text(item?.description));
   const skills = list(cv.skills).map(text).filter(Boolean);
-  const summaryWords = text(cv.summary).split(/\\s+/).filter(Boolean).length;
+  const summaryWords = text(cv.summary).split(/\s+/).filter(Boolean).length;
   const completeExperience = experience.filter(item => text(item?.company) && text(item?.role));
-  const describedExperience = completeExperience.filter(item => text(item?.description).split(/\\s+/).filter(Boolean).length >= 20);
+  const describedExperience = completeExperience.filter(item => text(item?.description).split(/\s+/).filter(Boolean).length >= 20);
   const malformedLinks = ['linkedin', 'website'].filter(key => {
     const value = text(cv[key]);
-    return value && !/^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}([/:?#].*)?$/i.test(value);
+    return value && !/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}([/:?#].*)?$/i.test(value);
   });
   const orderIsValid = order.length > 0 &&
     order.every(id => KNOWN_SECTIONS.includes(id)) &&
@@ -57,14 +57,14 @@ export function analyseCvExportStructure(cv = {}) {
     },
     {
       id: 'skills-structure', label: 'Individual skill entries', points: 10,
-      passed: skills.length >= 3 && skills.every(skill => skill.length <= 60 && !/[;\\n]/.test(skill)),
+      passed: skills.length >= 3 && skills.every(skill => skill.length <= 60 && !/[;\n]/.test(skill)),
       advice: 'Add at least three short, separate skill entries instead of long combined sentences.',
     },
     {
       id: 'contact', label: 'Readable contact details', points: 10,
       passed: Boolean(text(cv.full_name)) &&
-        /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(text(cv.email)) &&
-        text(cv.phone).replace(/\\D/g, '').length >= 9,
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(cv.email)) &&
+        text(cv.phone).replace(/\D/g, '').length >= 9,
       advice: 'Keep your name, a valid email and a reachable phone number in the dedicated contact fields.',
     },
     {
