@@ -17,7 +17,7 @@ export default function CareerAnalysis() {
   const [role, setRole] = useState('')
   const [company, setCompany] = useState('')
   const [report, setReport] = useState(null)
-  const [saved, setSaved] = useState([])
+  const [saved, setSaved] = useState(() => {\n    try {\n      const data = JSON.parse(window.localStorage.getItem(\`kazikit-career-analysis:\${user?.id || 'guest'}\`) || '[]')\n      return Array.isArray(data) ? data.slice(0, 20) : []\n    } catch { return [] }\n  })
   const [showSaved, setShowSaved] = useState(false)
 
   const key = useMemo(() => `kazikit-career-analysis:${user?.id || 'guest'}`, [user?.id])
