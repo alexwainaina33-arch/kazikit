@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
-import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp } from '../lib/application-intelligence'
+import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp } from '../lib/application-intelligence'
 import { getStaleApplications } from '../lib/application-attention'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
@@ -238,6 +238,17 @@ export default function Applications() {
     }
   }
 
+  const scheduleQuickFollowUp = async app => {
+    const scheduled = scheduleApplicationFollowUp(app.notes, 'Check application status', 7);
+    try {
+      await pb.collection('kk_applications').update(app.id, scheduled);
+      setApps(current => current.map(item => item.id === app.id ? { ...item, ...scheduled } : item));
+      toast.success(`Follow-up scheduled for ${app.company}`);
+    } catch {
+      toast.error('Could not schedule this follow-up');
+    }
+  }
+
   const markFollowUpComplete = async app => {
     const completion = completeApplicationFollowUp(app.notes, app.next_action);
     try {
@@ -372,7 +383,10 @@ export default function Applications() {
                 <div style={{ fontWeight: 650, fontSize: 13 }}>{app.company} · {app.role}</div>
                 <div style={{ color: 'var(--ochre)', fontSize: 11, marginTop: 4 }}>Waiting {app.daysWaiting} days</div>
                 <div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 5 }}>Consider checking the application status or recording the next step.</div>
-                <button type="button" className="btn-outline" onClick={() => openEdit(app)} style={{ marginTop: 9, padding: '6px 9px', fontSize: 11 }}>Review application</button>
+                <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginTop: 9 }}>
+                  <button type="button" className="btn-outline" onClick={() => openEdit(app)} style={{ padding: '6px 9px', fontSize: 11 }}>Review application</button>
+                  <button type="button" className="btn-primary" onClick={() => scheduleQuickFollowUp(app)} style={{ padding: '6px 9px', fontSize: 11 }}>Schedule follow-up in 7 days</button>
+                </div>
               </div>
             ))}
           </div>
