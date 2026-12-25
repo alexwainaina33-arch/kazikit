@@ -85,11 +85,12 @@ export default function CVBuilder() {
   const [workingCopy, setWorkingCopy] = useState(() => {
     try {
       const restore = JSON.parse(window.sessionStorage.getItem('kazikit:cv-working-copy') || 'null');
-      return workingCopy?.content && typeof restore.content === 'object' && restore.content.full_name ? restore : null;
+      return restore?.content && typeof restore.content === 'object' && restore.content.full_name ? restore : null;
     } catch {
       return null;
     }
   })
+  const workingCopyRef = useRef(workingCopy)
   const [preview, setPreview] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState('summary')
@@ -145,23 +146,27 @@ export default function CVBuilder() {
 
   // Load the saved profile, or open a selected application snapshot as a working copy.
   useEffect(() => {
-    window.sessionStorage.removeItem('kazikit:cv-working-copy');
+    const restore = workingCopyRef.current
+    window.sessionStorage.removeItem('kazikit:cv-working-copy')
     pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`).then(r => {
       setCvId(r.id)
+      const content = restore?.content || {}
       setCv({
-        ...EMPTY, ...r, ...(workingCopy ? workingCopy.content : {}),
-        experience: (workingCopy?.content?.experience || r.experience)?.length ? (restore?.content?.experience || r.experience) : EMPTY.experience,
-        education: (restore?.content?.education || r.education)?.length ? (restore?.content?.education || r.education) : EMPTY.education,
-        skills: restore?.content?.skills || r.skills || [],
-        certifications: (restore?.content?.certifications || r.certifications)?.length ? (restore?.content?.certifications || r.certifications) : EMPTY.certifications,
-        languages: (restore?.content?.languages || r.languages)?.length ? (restore?.content?.languages || r.languages) : EMPTY.languages,
-        achievements: (restore?.content?.achievements || r.achievements)?.length ? (restore?.content?.achievements || r.achievements) : EMPTY.achievements,
-        referees: (restore?.content?.referees || r.referees)?.length ? (restore?.content?.referees || r.referees) : EMPTY.referees,
-        sectionOrder: (restore?.content?.sectionOrder || r.sectionOrder)?.length ? (restore?.content?.sectionOrder || r.sectionOrder) : [...DEFAULT_ORDER],
-        hiddenSections: restore?.content?.hiddenSections || r.hiddenSections || [],
+        ...EMPTY,
+        ...r,
+        ...content,
+        experience: content.experience?.length ? content.experience : (r.experience?.length ? r.experience : EMPTY.experience),
+        education: content.education?.length ? content.education : (r.education?.length ? r.education : EMPTY.education),
+        skills: content.skills || r.skills || [],
+        certifications: content.certifications?.length ? content.certifications : (r.certifications?.length ? r.certifications : EMPTY.certifications),
+        languages: content.languages?.length ? content.languages : (r.languages?.length ? r.languages : EMPTY.languages),
+        achievements: content.achievements?.length ? content.achievements : (r.achievements?.length ? r.achievements : EMPTY.achievements),
+        referees: content.referees?.length ? content.referees : (r.referees?.length ? r.referees : EMPTY.referees),
+        sectionOrder: content.sectionOrder?.length ? content.sectionOrder : (r.sectionOrder?.length ? r.sectionOrder : [...DEFAULT_ORDER]),
+        hiddenSections: content.hiddenSections || r.hiddenSections || [],
       })
     }).catch(() => {
-      if (workingCopy) setCv({ ...EMPTY, ...workingCopy.content });
+      if (restore) setCv({ ...EMPTY, ...restore.content })
     })
   }, [user.id])
 
