@@ -14,7 +14,7 @@ const localToday = () => {
 export function readApplicationIntelligence(raw = '') {
   const value = String(raw ?? '');
   if (!value.startsWith(PREFIX)) {
-    return { notes: value, contact_email: '', follow_up_date: '', activity: [], job_url: '', job_description: '', job_source: '' };
+    return { notes: value, contact_email: '', follow_up_date: '', activity: [], job_url: '', job_description: '', job_source: '', cv_versions: [] };
   }
   try {
     const parsed = JSON.parse(value.slice(PREFIX.length));
@@ -34,7 +34,7 @@ export function readApplicationIntelligence(raw = '') {
         : [],
     };
   } catch {
-    return { notes: value, contact_email: '', follow_up_date: '', activity: [] };
+    return { notes: value, contact_email: '', follow_up_date: '', activity: [], cv_versions: [] };
   }
 }
 
