@@ -52,8 +52,8 @@ export function addApplicationActivity(raw, message, at = new Date().toISOString
   });
 }
 
-export function getFollowUpState(date, today = new Date().toISOString().slice(0, 10)) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return 'unscheduled';
+export function getFollowUpState(date, today = localToday()) {
+  if (!isISODate(date) || !isISODate(today)) return 'unscheduled';
   if (date < today) return 'overdue';
   if (date === today) return 'today';
   const nextWeek = new Date(`${today}T00:00:00Z`);
