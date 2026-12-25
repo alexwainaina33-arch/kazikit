@@ -128,7 +128,17 @@ export default function Applications() {
 
   const counts = useMemo(() => getApplicationInsights(apps), [apps])
   const monthly = useMemo(() => getMonthlyApplications(apps), [apps])
-  const actionQueue = useMemo(() => getNextActionQueue(apps), [apps])
+  const actionQueue = useMemo(() => {
+    const combined = new Map([...getNextActionQueue(apps), ...getFollowUpQueue(apps)].map(app => [app.id, app]))
+    return [...combined.values()].sort((a, b) => {
+      const aDate = readApplicationIntelligence(a.notes).follow_up_date
+      const bDate = readApplicationIntelligence(b.notes).follow_up_date
+      if (aDate && bDate) return aDate.localeCompare(bDate)
+      if (aDate) return -1
+      if (bDate) return 1
+      return String(b.updated || b.created || '').localeCompare(String(a.updated || a.created || ''))
+    })
+  }, [apps])
   const followUpQueue = useMemo(() => getFollowUpQueue(apps), [apps])
   const maxMonthly = Math.max(1, ...monthly.map(item => item.count))
 
@@ -313,7 +323,7 @@ export default function Applications() {
               {actionQueue.slice(0, 5).map(app => (
                 <button key={app.id} onClick={() => openEdit(app)} style={{ textAlign: 'left', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)' }}>
                   <div style={{ fontWeight: 650, fontSize: 12 }}>{app.company} · {app.role}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.next_action}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.next_action || 'Scheduled follow-up'}</div>
                   {readApplicationIntelligence(app.notes).follow_up_date && <div style={{ fontSize: 11, color: getFollowUpQueue([app])[0]?.followUpState === 'overdue' ? 'var(--ochre)' : 'var(--text3)', marginTop: 4 }}>Due {readApplicationIntelligence(app.notes).follow_up_date}</div>}
                 </button>
               ))}
