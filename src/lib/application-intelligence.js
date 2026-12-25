@@ -68,3 +68,14 @@ export function getFollowUpQueue(applications = [], today = localToday()) {
   }).filter(app => !TERMINAL.has(app.status) && app.intelligence.follow_up_date)
     .sort((a, b) => a.intelligence.follow_up_date.localeCompare(b.intelligence.follow_up_date));
 }
+
+export function completeApplicationFollowUp(rawNotes, nextAction, at = new Date().toISOString()) {
+  const current = readApplicationIntelligence(rawNotes);
+  const action = String(nextAction ?? '').trim() || 'Scheduled follow-up';
+  const notes = addApplicationActivity(
+    writeApplicationIntelligence({ ...current, follow_up_date: '' }),
+    `Completed follow-up: ${action}`,
+    at,
+  );
+  return { notes, next_action: '' };
+}
