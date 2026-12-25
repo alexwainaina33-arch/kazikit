@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
-import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp, createApplicationCvSnapshot, prepareApplicationCvWorkingCopy } from '../lib/application-intelligence'
+import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp, createApplicationCvSnapshot, prepareApplicationCvWorkingCopy, compareApplicationCvSnapshot } from '../lib/application-intelligence'
 import { getStaleApplications } from '../lib/application-attention'
 import { getApplicationNextBestActions } from '../lib/application-next-actions'
 import { createApplicationInterviewPrefill } from '../lib/application-interview'
@@ -117,6 +117,8 @@ export default function Applications() {
   const [outcomeDetail, setOutcomeDetail] = useState('')
   const [outcomeSaving, setOutcomeSaving] = useState(false)
   const [snapshotSaving, setSnapshotSaving] = useState(false)
+  const [snapshotComparison, setSnapshotComparison] = useState(null)
+  const [comparingSnapshot, setComparingSnapshot] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [importPreview, setImportPreview] = useState(null)
   const [importFileName, setImportFileName] = useState('')
@@ -357,6 +359,21 @@ export default function Applications() {
       navigate('/cv');
     } catch (error) {
       toast.error(error instanceof TypeError || error instanceof RangeError ? error.message : 'Could not open this CV version');
+    }
+  }
+
+  const compareCvSnapshot = async (application, snapshot) => {
+    if (comparingSnapshot) return
+    setComparingSnapshot(true)
+    setSnapshotComparison(null)
+    try {
+      const currentCv = await pb.collection('kk_cvs').getFirstListItem('user = "' + user.id + '"')
+      const comparison = compareApplicationCvSnapshot(snapshot, currentCv)
+      setSnapshotComparison({ applicationId: application.id, ...comparison })
+    } catch (error) {
+      toast.error(error instanceof TypeError ? error.message : 'Could not compare this snapshot with your current CV')
+    } finally {
+      setComparingSnapshot(false)
     }
   }
 
@@ -734,6 +751,7 @@ export default function Applications() {
                               <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 3 }}>{isValid(new Date(snapshot.created_at)) ? format(new Date(snapshot.created_at), 'dd MMM yyyy, HH:mm') : snapshot.created_at}</div>
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              <button type="button" className="btn-outline" disabled={comparingSnapshot} onClick={() => compareCvSnapshot(application, snapshot)} style={{ padding: '6px 9px', fontSize: 10 }}>{comparingSnapshot ? 'Comparing…' : '⇄ Compare'}</button>
                               <button type="button" className="btn-outline" onClick={() => openCvSnapshotForEditing(application, snapshot)} style={{ padding: '6px 9px', fontSize: 10 }}>✎ Edit a copy</button>
                               <button type="button" className="btn-outline" onClick={() => downloadCvSnapshot(application, snapshot)} style={{ padding: '6px 9px', fontSize: 10 }}>↓ Export JSON</button>
                             </div>
@@ -741,6 +759,21 @@ export default function Applications() {
                         ))}
                       </div>
                     ) : <div style={{ color: 'var(--text3)', fontSize: 11 }}>No CV version has been captured for this application yet.</div>}
+                    {snapshotComparison?.applicationId === application.id && (
+                      <div role="status" aria-label="CV snapshot comparison" style={{ marginTop: 10, padding: 11, borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                        <strong style={{ fontSize: 12 }}>Snapshot v{snapshotComparison.version || 'saved'} compared with your current CV</strong>
+                        {snapshotComparison.changedCount === 0 ? (
+                          <p style={{ fontSize: 11, color: 'var(--text2)', margin: '6px 0 0' }}>No differences found in the saved CV sections.</p>
+                        ) : (
+                          <>
+                            <p style={{ fontSize: 11, color: 'var(--text2)', margin: '6px 0' }}>{snapshotComparison.changedCount} section{snapshotComparison.changedCount === 1 ? '' : 's'} differ. The archived snapshot has not been changed.</p>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                              {snapshotComparison.changedFields.map(item => <span key={item.field} style={{ fontSize: 10, border: '1px solid var(--border)', borderRadius: 20, padding: '3px 8px', color: 'var(--text2)' }}>{item.label}</span>)}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </section>
                   {intelligence.cover_letter && <section aria-label="Saved cover letter" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 9, padding: 13, marginBottom: 14 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
