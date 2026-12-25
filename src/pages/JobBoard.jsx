@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { pb } from '../api/pocketbase';
+import toast from 'react-hot-toast';
 import {
   REMOTIVE_API, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
   getJobTypes, normalizeRemoteJobs,
@@ -22,7 +25,12 @@ function formatDate(value) {
 }
 
 export default function JobBoard() {
+  const { user } = useAuth();
   const [jobs, setJobs] = useState(() => readCache()?.jobs || []);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedIds, setSavedIds] = useState(() => { try { return JSON.parse(window.localStorage.getItem('kazikit:saved-jobs:' + (user?.id || 'guest')) || '[]'); } catch { return []; } });
+  const [trackedIds, setTrackedIds] = useState([]);
+  const [trackingId, setTrackingId] = useState(null);
   const [loading, setLoading] = useState(() => !readCache());
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(() => readCache()?.fetchedAt || null);
@@ -64,8 +72,35 @@ export default function JobBoard() {
 
   const categories = useMemo(() => getJobCategories(jobs), [jobs]);
   const types = useMemo(() => getJobTypes(jobs), [jobs]);
-  const filtered = useMemo(() => filterRemoteJobs(jobs, { search, category, location, type }), [jobs, search, category, location, type]);
+  const filtered = useMemo(() => filterRemoteJobs(jobs, { search, category, location, type }).filter(job => !savedOnly || savedIds.includes(job.id)), [jobs, search, category, location, type, savedOnly, savedIds]);
   const canRefresh = !readCache();
+
+  function toggleSaved(jobId) {
+    setSavedIds(current => {
+      const next = current.includes(jobId) ? current.filter(id => id !== jobId) : [...current, jobId];
+      try { window.localStorage.setItem('kazikit:saved-jobs:' + (user?.id || 'guest'), JSON.stringify(next)); } catch { toast.error('Could not save this job on this device'); }
+      return next;
+    });
+  }
+
+  async function trackApplication(job) {
+    if (!user?.id || trackingId) return;
+    setTrackingId(job.id);
+    try {
+      const escapeFilter = value => String(value).replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\"');
+      const existing = await pb.collection('kk_applications').getList(1, 1, { filter: `user = \"${escapeFilter(user.id)}\" && company = \"${escapeFilter(job.company)}\" && role = \"${escapeFilter(job.title)}\"` });
+      if (existing.items.length) {
+        setTrackedIds(current => current.includes(job.id) ? current : [...current, job.id]);
+        toast('This job is already in your application tracker');
+        return;
+      }
+      await pb.collection('kk_applications').create({ company: job.company, role: job.title, applied_date: new Date().toISOString().slice(0, 10), status: 'applied', salary_offered: '', contact_name: '', contact_phone: '', next_action: 'Review the application and plan a follow-up', notes: `Job listing saved from Remotive: ${job.url}`, user: user.id });
+      setTrackedIds(current => [...current, job.id]);
+      toast.success('Added to your application tracker');
+    } catch {
+      toast.error('Could not add this job. Open Applications and log it there instead.');
+    } finally { setTrackingId(null); }
+  }
 
   return (
     <div>
@@ -79,7 +114,7 @@ export default function JobBoard() {
           <div><strong style={{ fontSize: 14 }}>Job search</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>Search title, company, description and skills.</div></div>
           <span className="badge badge-green">Live source · Remotive</span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}><button type=\"button\" className={savedOnly ? 'btn-primary' : 'btn-outline'} aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)} style={{ padding: '7px 10px', fontSize: 11 }}>★ Saved jobs ({savedIds.length})</button><span style={{ fontSize: 11, color: 'var(--text3)' }}>Save interesting roles and keep them for later.</span></div>\n        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
           <input aria-label="Search jobs" style={control} placeholder="e.g. accountant, Excel, developer…" value={search} onChange={event => setSearch(event.target.value)} />
           <select aria-label="Filter by location eligibility" style={control} value={location} onChange={event => setLocation(event.target.value)}><option value="kenya">Eligible for Kenya / Africa / worldwide</option><option value="worldwide">Worldwide / anywhere only</option><option value="all">All locations (check restrictions)</option></select>
           <select aria-label="Filter by job category" style={control} value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select>
