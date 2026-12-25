@@ -11,7 +11,7 @@ export function createInterviewJobPrefill(job) {
     description: description.slice(0, 30000),
     url: text(job.url).slice(0, 2000),
     source: text(job.source).slice(0, 100),
-    applicationId: text(job.applicationId).slice(0, 200),
+    ...(text(job.applicationId) ? { applicationId: text(job.applicationId).slice(0, 200) } : {}),
   };
 }
 
