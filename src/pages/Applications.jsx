@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
-import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp, createApplicationCvSnapshot, prepareApplicationCvWorkingCopy, compareApplicationCvSnapshot } from '../lib/application-intelligence'
+import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp, createApplicationCvSnapshot, deleteApplicationCvSnapshot, prepareApplicationCvWorkingCopy, compareApplicationCvSnapshot } from '../lib/application-intelligence'
 import { getStaleApplications } from '../lib/application-attention'
 import { getApplicationNextBestActions } from '../lib/application-next-actions'
 import { createApplicationInterviewPrefill } from '../lib/application-interview'
@@ -346,6 +346,19 @@ export default function Applications() {
       toast.error(error instanceof TypeError || error instanceof RangeError ? error.message : 'Could not save a CV snapshot. Save your CV first, then try again.')
     } finally {
       setSnapshotSaving(false)
+    }
+  }
+
+  const deleteCvSnapshot = async (application, snapshot) => {
+    if (!application || !snapshot || !window.confirm('Delete CV snapshot v' + snapshot.version + ' for ' + application.company + '? This cannot be undone.')) return;
+    try {
+      const notes = deleteApplicationCvSnapshot(application.notes, snapshot.version);
+      await pb.collection('kk_applications').update(application.id, { notes });
+      setApps(current => current.map(item => item.id === application.id ? { ...item, notes } : item));
+      if (snapshotComparison?.applicationId === application.id && snapshotComparison.version === snapshot.version) setSnapshotComparison(null);
+      toast.success('Deleted CV snapshot v' + snapshot.version);
+    } catch (error) {
+      toast.error(error instanceof TypeError ? error.message : 'Could not delete this CV snapshot');
     }
   }
 
@@ -737,23 +750,24 @@ export default function Applications() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                       <div>
                         <strong style={{ fontSize: 13 }}>CV versions for this application</strong>
-                        <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 3 }}>{intelligence.cv_versions.length} of 3 saved versions · profile photo is excluded</div>
+                        <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 3 }}>{intelligence.cv_versions.length} of 10 saved versions · profile photo is excluded</div>
                       </div>
                       <button type="button" className="btn-primary" disabled={snapshotSaving} onClick={() => saveCurrentCvSnapshot(application)} style={{ padding: '7px 10px', fontSize: 11 }}>{snapshotSaving ? 'Saving snapshot…' : '＋ Save current CV version'}</button>
                     </div>
-                    <p style={{ color: 'var(--text3)', fontSize: 11, margin: '8px 0 10px' }}>Capture the CV currently saved in CV Builder so you can identify and export the exact version associated with this application. The newest 3 versions are retained.</p>
+                    <p style={{ color: 'var(--text3)', fontSize: 11, margin: '8px 0 10px' }}>Save the CV currently in your profile as a named, job-linked copy. Versions keep their own content and can be reopened or compared without overwriting the archived copy. The newest 10 are retained.</p>
                     {intelligence.cv_versions.length ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                         {[...intelligence.cv_versions].reverse().map(snapshot => (
                           <div key={snapshot.version} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, border: '1px solid var(--border)', borderRadius: 7, padding: '8px 10px', background: 'var(--surface2)' }}>
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 12, fontWeight: 650 }}>CV snapshot v{snapshot.version} · {snapshot.content.full_name || 'Candidate'}</div>
-                              <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 3 }}>{isValid(new Date(snapshot.created_at)) ? format(new Date(snapshot.created_at), 'dd MMM yyyy, HH:mm') : snapshot.created_at}</div>
+                              <div style={{ fontSize: 12, fontWeight: 650 }}>v{snapshot.version} · {snapshot.label || snapshot.content.full_name || 'CV version'}</div>
+                              <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 3 }}>{snapshot.content.full_name || 'Candidate'} · {isValid(new Date(snapshot.created_at)) ? format(new Date(snapshot.created_at), 'dd MMM yyyy, HH:mm') : snapshot.created_at}</div>
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                               <button type="button" className="btn-outline" disabled={comparingSnapshot} onClick={() => compareCvSnapshot(application, snapshot)} style={{ padding: '6px 9px', fontSize: 10 }}>{comparingSnapshot ? 'Comparing…' : '⇄ Compare'}</button>
                               <button type="button" className="btn-outline" onClick={() => openCvSnapshotForEditing(application, snapshot)} style={{ padding: '6px 9px', fontSize: 10 }}>✎ Edit a copy</button>
                               <button type="button" className="btn-outline" onClick={() => downloadCvSnapshot(application, snapshot)} style={{ padding: '6px 9px', fontSize: 10 }}>↓ Export JSON</button>
+                              <button type="button" className="btn-outline" onClick={() => deleteCvSnapshot(application, snapshot)} style={{ padding: '6px 9px', fontSize: 10, color: 'var(--red)' }}>Delete</button>
                             </div>
                           </div>
                         ))}
