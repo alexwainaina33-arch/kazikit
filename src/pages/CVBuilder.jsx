@@ -356,7 +356,7 @@ export default function CVBuilder() {
                 <div style={{display:'grid',gap:6,marginBottom:12}}>
                   {readiness.missing.slice(0,5).map(item=>(
                     <div key={item.id} style={{display:'flex',gap:7,alignItems:'flex-start',fontSize:11,color:'var(--text2)',lineHeight:1.45}}>
-                      <span style={{color:'var(--amber)',fontWeight:800}}>•</span><span><strong>{item.label}:</strong> {item.advice}</span>
+                      <span style={{color:'var(--amber)',fontWeight:800}}>•</span><span><strong>{item.label} (+{item.points} pts):</strong> {item.advice}</span>
                     </div>
                   ))}
                   {readiness.missing.length>5&&<div style={{fontSize:10,color:'var(--text3)'}}>Plus {readiness.missing.length-5} more improvement areas.</div>}
