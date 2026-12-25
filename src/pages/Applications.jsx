@@ -3,6 +3,7 @@ import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { format, isValid, parseISO } from 'date-fns'
+import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -90,6 +91,7 @@ export default function Applications() {
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY)
   const [filter, setFilter] = useState('all')
+  const [viewMode, setViewMode] = useState('board')
   const [search, setSearch] = useState('')
   const [loadError, setLoadError] = useState(false)
 
@@ -114,20 +116,10 @@ export default function Applications() {
     }
   }
 
-  const counts = useMemo(() => {
-    const total = apps.length
-    const count = status => apps.filter(app => app.status === status).length
-    const progressed = apps.filter(app => ['interview', 'offer'].includes(app.status)).length
-    const decided = apps.filter(app => ['interview', 'offer', 'rejected'].includes(app.status)).length
-    return {
-      total,
-      interviews: count('interview'),
-      offers: count('offer'),
-      active: count('applied'),
-      responseRate: total ? Math.round((decided / total) * 100) : 0,
-      progressionRate: total ? Math.round((progressed / total) * 100) : 0,
-    }
-  }, [apps])
+  const counts = useMemo(() => getApplicationInsights(apps), [apps])
+  const monthly = useMemo(() => getMonthlyApplications(apps), [apps])
+  const actionQueue = useMemo(() => getNextActionQueue(apps), [apps])
+  const maxMonthly = Math.max(1, ...monthly.map(item => item.count))
 
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase()
@@ -259,7 +251,61 @@ export default function Applications() {
         </div>
       </div>
 
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(260px, .8fr)', gap: 14, marginBottom: 18 }}>
+        <section className="card" aria-label="Job search performance" style={{ padding: 17 }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>Job search performance</div>
+          <p style={{ color: 'var(--text3)', fontSize: 12, marginBottom: 14 }}>Your application funnel and six-month activity.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 18 }}>
+            <div><div style={{ fontSize: 11, color: 'var(--text3)' }}>Response rate</div><strong style={{ fontSize: 21 }}>{counts.responseRate}%</strong></div>
+            <div><div style={{ fontSize: 11, color: 'var(--text3)' }}>Interview rate</div><strong style={{ fontSize: 21 }}>{counts.interviewRate}%</strong></div>
+            <div><div style={{ fontSize: 11, color: 'var(--text3)' }}>Offer / progressed</div><strong style={{ fontSize: 21 }}>{counts.offerRate}%</strong></div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'end', gap: 9, height: 104, borderBottom: '1px solid var(--border)', padding: '0 2px 1px' }}>
+            {monthly.map(item => (
+              <div key={item.key} title={`${item.label}: ${item.count} applications`} style={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'end', alignItems: 'center', gap: 5 }}>
+                <strong style={{ fontSize: 11, color: 'var(--text2)' }}>{item.count}</strong>
+                <div style={{ width: '100%', maxWidth: 42, height: `${Math.max(4, item.count / maxMonthly * 68)}px`, borderRadius: '5px 5px 0 0', background: 'var(--forest)', opacity: item.count ? 1 : .22 }} />
+                <span style={{ fontSize: 10, color: 'var(--text3)' }}>{item.label}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 8 }}>Monthly applications by date applied. Rates are calculated from all records currently loaded.</div>
+        </section>
+        <section className="card" aria-label="Follow-up action list" style={{ padding: 17 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+            <div style={{ fontWeight: 700 }}>Follow-up actions</div>
+            <span className="badge badge-amber">{actionQueue.length} open</span>
+          </div>
+          <p style={{ color: 'var(--text3)', fontSize: 12, marginBottom: 12 }}>Actions saved in each application record.</p>
+          {actionQueue.length ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+              {actionQueue.slice(0, 5).map(app => (
+                <button key={app.id} onClick={() => openEdit(app)} style={{ textAlign: 'left', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)' }}>
+                  <div style={{ fontWeight: 650, fontSize: 12 }}>{app.company} · {app.role}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.next_action}</div>
+                </button>
+              ))}
+              {actionQueue.length > 5 && <div style={{ fontSize: 11, color: 'var(--text3)' }}>And {actionQueue.length - 5} more actions in your tracker.</div>}
+            </div>
+          ) : <div style={{ fontSize: 13, color: 'var(--text2)', padding: '14px 0' }}>No open next actions yet. Add a next action to an application to build your follow-up list.</div>}
+          <div style={{ borderTop: '1px solid var(--border)', marginTop: 13, paddingTop: 10, fontSize: 12, color: counts.missingNextAction ? 'var(--ochre)' : 'var(--text2)' }}>
+            {counts.missingNextAction} active application{counts.missingNextAction === 1 ? '' : 's'} without a next action
+          </div>
+        </section>
+      </div>
+
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div role="group" aria-label="Application layout" style={{ display: 'flex', gap: 5 }}>
+          <button className={viewMode === 'board' ? 'btn-primary' : 'btn-outline'} aria-pressed={viewMode === 'board'} onClick={() => setViewMode('board')} style={{ padding: '8px 11px', fontSize: 12 }}>Pipeline board</button>
+          <button className={viewMode === 'list' ? 'btn-primary' : 'btn-outline'} aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')} style={{ padding: '8px 11px', fontSize: 12 }}>List view</button>
+        </div>
+        <input aria-label="Search applications" style={{ ...inputStyle, width: 240, flex: '1 1 200px' }} placeholder="Search company, role or contact…" value={search} onChange={event => setSearch(event.target.value)} />
+        <select aria-label="Filter by status" style={{ ...inputStyle, width: 170, flex: '0 1 170px' }} value={filter} onChange={event => setFilter(event.target.value)}>
+          <option value="all">All statuses</option>
+          {STATUSES.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
+        </select>
+        <div style={{ fontSize: 12, color: 'var(--text3)' }}>{filtered.length} shown</div>
+      </div>
         <input aria-label="Search applications" style={{ ...inputStyle, width: 240, flex: '1 1 200px' }} placeholder="Search company, role or contact…" value={search} onChange={event => setSearch(event.target.value)} />
         <select aria-label="Filter by status" style={{ ...inputStyle, width: 170, flex: '0 1 170px' }} value={filter} onChange={event => setFilter(event.target.value)}>
           <option value="all">All statuses</option>
@@ -281,6 +327,35 @@ export default function Applications() {
           <div style={{ fontSize: 34, marginBottom: 10 }}>📭</div>
           <div style={{ fontSize: 15, color: 'var(--text2)', marginBottom: 14 }}>{apps.length ? 'No applications match this search or filter.' : 'Your application tracker is ready.'}</div>
           {apps.length ? <button className="btn-outline" onClick={() => { setSearch(''); setFilter('all') }}>Clear filters</button> : <button className="btn-primary" onClick={openNew}>Log your first application</button>}
+        </div>
+      ) : viewMode === 'board' ? (
+        <div aria-label="Application pipeline board" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 9, alignItems: 'start' }}>
+          {STATUSES.map(status => {
+            const columnApps = filtered.filter(app => app.status === status)
+            return (
+              <section key={status} aria-label={`${STATUS_LABELS[status]} applications`} style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 9, padding: 9, minHeight: 170 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 5, marginBottom: 9 }}>
+                  <strong style={{ fontSize: 12 }}>{STATUS_LABELS[status]}</strong>
+                  <span className="badge badge-gray">{columnApps.length}</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {columnApps.map(app => (
+                    <article key={app.id} className="card" style={{ padding: 10, borderRadius: 7 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700 }}>{app.company}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.role}</div>
+                      {app.applied_date && <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 6 }}>Applied {app.applied_date}</div>}
+                      {app.next_action && <div style={{ fontSize: 11, background: 'var(--surface2)', borderRadius: 5, padding: 6, marginTop: 7 }}><strong>Next:</strong> {app.next_action}</div>}
+                      <select aria-label={`Move ${app.company} to another stage`} value={status} onChange={event => updateStatus(app.id, event.target.value)} style={{ ...inputStyle, fontSize: 11, padding: '6px 7px', marginTop: 8 }}>
+                        {STATUSES.map(option => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
+                      </select>
+                      <button className="btn-outline" onClick={() => openEdit(app)} style={{ width: '100%', justifyContent: 'center', padding: '6px 8px', fontSize: 11, marginTop: 6 }}>Open details</button>
+                    </article>
+                  ))}
+                  {!columnApps.length && <div style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'center', padding: '18px 4px' }}>No applications</div>}
+                </div>
+              </section>
+            )
+          })}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
