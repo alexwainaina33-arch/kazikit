@@ -9,6 +9,7 @@ import { readApplicationIntelligence, writeApplicationIntelligence, addApplicati
 import { getStaleApplications } from '../lib/application-attention'
 import { createApplicationInterviewPrefill } from '../lib/application-interview'
 import { getApplicationJourney } from '../lib/application-journey'
+import { APPLICATION_OUTCOMES, getApplicationOutcomeInsights, recordApplicationOutcome } from '../lib/application-outcomes'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -109,6 +110,9 @@ export default function Applications() {
   const [viewMode, setViewMode] = useState('board')
   const [search, setSearch] = useState('')
   const [loadError, setLoadError] = useState(false)
+  const [outcomeType, setOutcomeType] = useState('interview_scheduled')
+  const [outcomeDetail, setOutcomeDetail] = useState('')
+  const [outcomeSaving, setOutcomeSaving] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -132,6 +136,7 @@ export default function Applications() {
   }
 
   const counts = useMemo(() => getApplicationInsights(apps), [apps])
+  const outcomeInsights = useMemo(() => getApplicationOutcomeInsights(apps), [apps])
   const monthly = useMemo(() => getMonthlyApplications(apps), [apps])
   const actionQueue = useMemo(() => {
     const combined = new Map([...getNextActionQueue(apps), ...getFollowUpQueue(apps)].map(app => [app.id, app]))
@@ -276,6 +281,23 @@ export default function Applications() {
     }
   }
 
+  const saveOutcome = async () => {
+    const application = apps.find(app => app.id === editing)
+    if (!application || outcomeSaving) return
+    setOutcomeSaving(true)
+    try {
+      const notes = recordApplicationOutcome(application.notes, outcomeType, outcomeDetail)
+      await pb.collection('kk_applications').update(application.id, { notes })
+      setApps(current => current.map(app => app.id === application.id ? { ...app, notes } : app))
+      setOutcomeDetail('')
+      toast.success('Employer outcome added to the timeline')
+    } catch (error) {
+      toast.error(error instanceof RangeError ? error.message : 'Could not save this outcome')
+    } finally {
+      setOutcomeSaving(false)
+    }
+  }
+
   const formField = (label, key, options = {}) => (
     <div style={{ gridColumn: options.full ? '1 / -1' : undefined, minWidth: 0 }}>
       <label htmlFor={`application-${key}`}>{label}</label>
@@ -309,6 +331,19 @@ export default function Applications() {
         <Metric label="Offers" value={counts.offers} detail={`${counts.interviewRate}% reached interview or offer`} />
         <Metric label="Overdue follow-ups" value={followUpQueue.filter(app => app.followUpState === 'overdue').length} detail="Need your attention" />
       </div>
+
+      <section className="card" aria-label="Recorded employer outcomes" style={{ padding: '13px 16px', marginBottom: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div><strong style={{ fontSize: 13 }}>Employer outcomes recorded</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>{outcomeInsights.applicationsWithOutcomes} applications · {outcomeInsights.totalEvents} verified timeline entries</div></div>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12 }}>
+            <span>Interviews: <strong>{outcomeInsights.interview_scheduled + outcomeInsights.interview_completed}</strong></span>
+            <span>Offers received: <strong>{outcomeInsights.offer_received}</strong></span>
+            <span>Accepted: <strong>{outcomeInsights.offer_accepted}</strong></span>
+            <span>Declined: <strong>{outcomeInsights.offer_declined}</strong></span>
+          </div>
+        </div>
+        <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 6 }}>Counts include only milestones you explicitly record; KaziKit does not infer employer responses.</div>
+      </section>
 
       <div className="card" style={{ padding: 16, marginBottom: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
@@ -551,6 +586,15 @@ export default function Applications() {
                     </div>
                     {journey.hasInferredStage && <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 9 }}>Some older stage history was not recorded. The current stage is shown, but no missing transition date has been invented.</div>}
                   </section>}
+                  <section aria-label="Record employer outcome" style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 12, marginBottom: 14 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Record an employer outcome</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.4fr) auto', gap: 8, alignItems: 'end' }}>
+                      <label style={{ minWidth: 0, fontSize: 11 }}>Milestone<select aria-label="Employer outcome milestone" value={outcomeType} onChange={event => setOutcomeType(event.target.value)} style={{ ...inputStyle, marginTop: 4, fontSize: 12, padding: '8px 9px' }}>{APPLICATION_OUTCOMES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+                      <label style={{ minWidth: 0, fontSize: 11 }}>Optional factual note<input aria-label="Employer outcome note" value={outcomeDetail} maxLength={500} onChange={event => setOutcomeDetail(event.target.value)} placeholder="e.g. HR confirmed the interview date" style={{ ...inputStyle, marginTop: 4, fontSize: 12, padding: '8px 9px' }} /></label>
+                      <button type="button" className="btn-primary" disabled={outcomeSaving} onClick={saveOutcome} style={{ padding: '9px 12px', fontSize: 11 }}>{outcomeSaving ? 'Saving…' : 'Add outcome'}</button>
+                    </div>
+                    <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 6 }}>Records a dated event in this application only. It does not automatically change the pipeline status.</div>
+                  </section>
                   <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 9 }}>Application timeline ({history.length})</div>
                   {history.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                     {[...history].reverse().map((item, index) => <div key={item.at + item.message + index} style={{ borderLeft: '2px solid var(--border)', padding: '2px 0 2px 11px' }}>
