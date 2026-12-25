@@ -61,6 +61,7 @@ export function normalizeHimalayasJob(raw, now = Date.now()) {
     category: categories[0] || 'Remote roles',
     jobType: cleanText(raw.employmentType) || 'Not specified',
     location: restrictions.length ? restrictions.join(', ') : 'Worldwide',
+    locationRestrictions: restrictions,
     level: seniority.join(' · ') || 'Not specified',
     salary: formatSalary(raw),
     publishedAt: Number.isFinite(published) && published > 0 ? new Date(published * 1000).toISOString() : null,
