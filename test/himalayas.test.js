@@ -45,6 +45,11 @@ test('rejects missing identity, missing employer and non-Himalayas application l
   assert.equal(normalizeHimalayasJob(job({ applicationLink: 'javascript:alert(1)' }), now), null);
 });
 
+test('does not display missing salary values as zero', () => {
+  const result = normalizeHimalayasJob(job({ minSalary: null, maxSalary: null }), now);
+  assert.equal(result.salary, '');
+});
+
 test('drops expired jobs and safely handles invalid expiry values', () => {
   assert.equal(normalizeHimalayasJob(job({ expiryDate: Math.floor(now / 1000) - 1 }), now), null);
   assert.ok(normalizeHimalayasJob(job({ expiryDate: 'not-a-date' }), now));
