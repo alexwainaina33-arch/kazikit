@@ -85,21 +85,26 @@ export default function CVBuilder() {
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState('summary')
   const [ski, setSki]       = useState('')
-  const [targetJobDescription, setTargetJobDescription] = useState('')
+  const [targetJobDescription, setTargetJobDescription] = useState(() => {
+    try {
+      const job = JSON.parse(window.sessionStorage.getItem('kazikit:cv-target-job') || 'null');
+      return job
+        ? [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\\n\\n').slice(0, 12000)
+        : '';
+    } catch {
+      return '';
+    }
+  })
 
   useEffect(() => {
+    const raw = window.sessionStorage.getItem('kazikit:cv-target-job');
+    if (!raw) return;
+    window.sessionStorage.removeItem('kazikit:cv-target-job');
     try {
-      const raw = window.sessionStorage.getItem('kazikit:cv-target-job');
-      if (!raw) return;
       const job = JSON.parse(raw);
-      const context = [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\n\n').slice(0, 12000);
-      if (context) {
-        setTargetJobDescription(context);
-        toast.success('Job details loaded into your CV comparison');
-      }
-      window.sessionStorage.removeItem('kazikit:cv-target-job');
+      const context = [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\\n\\n');
+      if (context) toast.success('Job details loaded into your CV comparison');
     } catch {
-      window.sessionStorage.removeItem('kazikit:cv-target-job');
       toast.error('Could not load the selected job details');
     }
   }, []);
