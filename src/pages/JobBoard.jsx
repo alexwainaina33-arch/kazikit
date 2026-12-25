@@ -16,6 +16,7 @@ import { scoreJobListing, checkJobCountryEligibility } from '../lib/job-intellig
 import { createInterviewJobPrefill } from '../lib/interview-prefill';
 import { analyzeJobSalary } from '../lib/salary-intelligence';
 import { findCrossSourceDuplicateCandidates } from '../lib/job-deduplication';
+import { getVacancyEvidence } from '../lib/vacancy-evidence';
 
 const CACHE_KEY = 'kazikit:job-board:multi-source:v2';
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 17 };
@@ -96,9 +97,10 @@ export default function JobBoard() {
       if (!deduplicated.length) throw new Error('All job sources are unavailable or returned no usable listings.');
       if (sourceFailures + partialProviderFailures) setError(`${sourceFailures + partialProviderFailures} job source request(s) temporarily unavailable; showing listings from the source(s) that responded.`);
       const fetchedAt = new Date().toISOString();
-      const cache = { jobs: deduplicated, fetchedAt, expiresAt: getJobCacheExpiry() };
+      const checkedJobs = deduplicated.map(job => ({ ...job, sourceCheckedAt: fetchedAt }));
+      const cache = { jobs: checkedJobs, fetchedAt, expiresAt: getJobCacheExpiry() };
       try { window.localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* Continue without persistent cache. */ }
-      setJobs(deduplicated);
+      setJobs(checkedJobs);
       setLastUpdated(fetchedAt);
       try {
         const alertKey = getJobAlertStorageKey(user?.id);
@@ -106,8 +108,8 @@ export default function JobBoard() {
         const savedAlert = JSON.parse(window.localStorage.getItem(alertKey) || 'null');
         if (savedAlert) {
           const seenIds = JSON.parse(window.localStorage.getItem(seenKey) || '[]');
-          const newlyMatched = getNewJobAlertMatches(deduplicated, savedAlert, seenIds);
-          const allSeen = [...new Set([...(Array.isArray(seenIds) ? seenIds : []), ...deduplicated.map(job => job.id)])];
+          const newlyMatched = getNewJobAlertMatches(checkedJobs, savedAlert, seenIds);
+          const allSeen = [...new Set([...(Array.isArray(seenIds) ? seenIds : []), ...checkedJobs.map(job => job.id)])];
           window.localStorage.setItem(seenKey, JSON.stringify(allSeen));
           setNewAlertMatches(newlyMatched.length);
           if (newlyMatched.length) toast.success(`${newlyMatched.length} new job match${newlyMatched.length === 1 ? '' : 'es'} for your saved alert`);
@@ -138,7 +140,7 @@ export default function JobBoard() {
   const filtered = useMemo(() => {
     const matches = filterRemoteJobs(jobs, { search, category, location, type, source, workplace })
       .filter(job => !savedOnly || savedIds.includes(job.id))
-      .map(job => ({ ...job, duplicateInfo: duplicateCandidates.get(job.id) || null, workplaceInfo: classifyWorkplace(job), countryInfo: checkJobCountryEligibility(job, countryCheck), salaryInfo: analyzeJobSalary(job.salary), matchedSkills: findCvSkillMatches(job, cvSkills), intelligence: scoreJobListing(job) }));
+      .map(job => ({ ...job, vacancyInfo: getVacancyEvidence(job), duplicateInfo: duplicateCandidates.get(job.id) || null, workplaceInfo: classifyWorkplace(job), countryInfo: checkJobCountryEligibility(job, countryCheck), salaryInfo: analyzeJobSalary(job.salary), matchedSkills: findCvSkillMatches(job, cvSkills), intelligence: scoreJobListing(job) }));
     if (sortBy === 'relevance') matches.sort((a, b) => scoreJobSearchRelevance(b, search) - scoreJobSearchRelevance(a, search) || String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
     else if (sortBy === 'cv-match') matches.sort((a, b) => b.matchedSkills.length - a.matchedSkills.length || String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
     return matches;
@@ -266,7 +268,7 @@ export default function JobBoard() {
           {filtered.map(job => <article key={job.id} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 9, minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}><span className="badge badge-gray">{job.category}</span><span style={{ color: 'var(--text3)', fontSize: 10 }}>{formatDate(job.publishedAt)}</span></div>
             <div><h2 style={{ fontSize: 16, lineHeight: 1.35, margin: '0 0 4px', overflowWrap: 'anywhere' }}>{job.title}</h2><div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text2)' }}>{job.company}</div></div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span><span className="badge badge-blue" title={job.intelligence.eligibility.detail}>{job.intelligence.eligibility.label}</span>{countryCheck.trim() && <span className="badge badge-blue" title={job.countryInfo.detail}>{job.countryInfo.label}</span>}<span className="badge badge-gray" title="Inferred only from explicit wording in the listing; not independently confirmed">{job.workplaceInfo.label}</span><span className="badge badge-gray" title={job.intelligence.explanation}>{job.intelligence.band} · {job.intelligence.score}/100</span><span className="badge badge-gray">{job.intelligence.freshness.label}</span>{cvSkills.length > 0 && <span className="badge badge-blue">{job.matchedSkills.length} of your skills mentioned</span>}{job.verified && <span className="badge badge-green">Provider marked verified</span>}{job.duplicateInfo && <span className="badge badge-gray" title={job.duplicateInfo.explanation}>Possible listing on {job.duplicateInfo.sources.filter(item => item !== job.source).join(', ')}</span>}{job.salary && <span className="badge badge-green" title={job.salaryInfo.explanation}>Advertised: {job.salary}</span>}{job.salaryInfo.annualized && <span className="badge badge-green" title={job.salaryInfo.explanation}>{job.salaryInfo.annualized.label}</span>}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span><span className="badge badge-blue" title={job.intelligence.eligibility.detail}>{job.intelligence.eligibility.label}</span>{countryCheck.trim() && <span className="badge badge-blue" title={job.countryInfo.detail}>{job.countryInfo.label}</span>}<span className="badge badge-gray" title="Inferred only from explicit wording in the listing; not independently confirmed">{job.workplaceInfo.label}</span><span className="badge badge-gray" title={job.intelligence.explanation}>{job.intelligence.band} · {job.intelligence.score}/100</span><span className="badge badge-gray">{job.intelligence.freshness.label}</span>{cvSkills.length > 0 && <span className="badge badge-blue">{job.matchedSkills.length} of your skills mentioned</span>}{job.verified && <span className="badge badge-green">Provider marked verified</span>}{job.duplicateInfo && <span className="badge badge-gray" title={job.duplicateInfo.explanation}>Possible listing on {job.duplicateInfo.sources.filter(item => item !== job.source).join(', ')}</span>}<span className="badge badge-gray" title={job.vacancyInfo.explanation}>Source checked {job.vacancyInfo.sourceCheckedAt ? formatDate(job.vacancyInfo.sourceCheckedAt) : 'date unavailable'}</span>{job.vacancyInfo.expiryDate && <span className={job.vacancyInfo.expiryStatus === 'advertised-expiry-passed' ? 'badge badge-red' : 'badge badge-gray'} title={job.vacancyInfo.explanation}>{job.vacancyInfo.expiryStatus === 'advertised-expiry-passed' ? 'Advertised expiry passed' : job.vacancyInfo.expiryStatus === 'advertised-expiry-soon' ? 'Advertised expiry soon' : `Advertised expiry ${formatDate(job.vacancyInfo.expiryDate)}`}</span>}{job.salary && <span className="badge badge-green" title={job.salaryInfo.explanation}>Advertised: {job.salary}</span>}{job.salaryInfo.annualized && <span className="badge badge-green" title={job.salaryInfo.explanation}>{job.salaryInfo.annualized.label}</span>}</div>
             <p style={{ color: 'var(--text2)', fontSize: 12, lineHeight: 1.55, margin: 0, flex: 1 }}>{job.description.slice(0, 230)}{job.description.length > 230 ? '…' : ''}</p>
             {analyzeJobSafety(job).map(warning => <div key={warning.code} role="note" aria-label={warning.title} style={{ border: '1px solid var(--ochre)', borderRadius: 7, padding: '9px 10px', background: 'var(--surface2)' }}>
               <strong style={{ display: 'block', fontSize: 11, color: 'var(--ochre)' }}>⚠ {warning.title}</strong>
