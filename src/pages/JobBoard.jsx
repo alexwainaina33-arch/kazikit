@@ -127,6 +127,17 @@ export default function JobBoard() {
     } finally { setTrackingId(null); }
   }
 
+  function draftCoverLetter(job) {
+    try {
+      window.sessionStorage.setItem('kazikit:cover-letter-job', JSON.stringify({
+        title: job.title, company: job.company, description: job.description,
+      }));
+      navigate('/cover-letter');
+    } catch {
+      toast.error('Could not pass this job description to Cover Letter AI');
+    }
+  }
+
   function tailorCv(job) {
     try {
       window.sessionStorage.setItem('kazikit:cv-target-job', JSON.stringify({
