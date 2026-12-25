@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
 import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp } from '../lib/application-intelligence'
+import { getStaleApplications } from '../lib/application-attention'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -140,6 +141,7 @@ export default function Applications() {
     })
   }, [apps])
   const followUpQueue = useMemo(() => getFollowUpQueue(apps), [apps])
+  const staleApplications = useMemo(() => getStaleApplications(apps), [apps])
   const maxMonthly = Math.max(1, ...monthly.map(item => item.count))
 
   const filtered = useMemo(() => {
@@ -354,6 +356,29 @@ export default function Applications() {
           </div>
         </section>
       </div>
+
+      {staleApplications.length > 0 && (
+        <section className="card" aria-label="Applications needing attention" style={{ padding: 17, marginBottom: 18 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 5 }}>
+            <div style={{ fontWeight: 700 }}>Applications needing attention</div>
+            <span className="badge badge-amber">{staleApplications.length} waiting</span>
+          </div>
+          <p style={{ color: 'var(--text3)', fontSize: 12, marginBottom: 12 }}>
+            These applications have been marked Applied for at least 14 days, with no next action or follow-up date recorded.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 9 }}>
+            {staleApplications.slice(0, 5).map(app => (
+              <div key={app.id} style={{ border: '1px solid var(--border)', borderRadius: 7, padding: 11, background: 'var(--surface)' }}>
+                <div style={{ fontWeight: 650, fontSize: 13 }}>{app.company} · {app.role}</div>
+                <div style={{ color: 'var(--ochre)', fontSize: 11, marginTop: 4 }}>Waiting {app.daysWaiting} days</div>
+                <div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 5 }}>Consider checking the application status or recording the next step.</div>
+                <button type="button" className="btn-outline" onClick={() => openEdit(app)} style={{ marginTop: 9, padding: '6px 9px', fontSize: 11 }}>Review application</button>
+              </div>
+            ))}
+          </div>
+          {staleApplications.length > 5 && <div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 9 }}>Showing 5 of {staleApplications.length} applications. Search or filter the tracker to find the rest.</div>}
+        </section>
+      )}
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
         <div role="group" aria-label="Application layout" style={{ display: 'flex', gap: 5 }}>
