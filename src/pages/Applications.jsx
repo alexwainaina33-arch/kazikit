@@ -530,9 +530,17 @@ export default function Applications() {
               {formField('Add to activity timeline', 'activity_note', { full: true, multiline: true, placeholder: 'e.g. HR confirmed the interview will be online. Keep this factual.' })}
               {editing && (() => {
                 const application = apps.find(app => app.id === editing)
-                const history = readApplicationIntelligence(application?.notes).activity
+                const intelligence = readApplicationIntelligence(application?.notes)
+                const history = intelligence.activity
                 const journey = getApplicationJourney({ ...application, activity: history })
                 return <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                  {intelligence.cover_letter && <section aria-label="Saved cover letter" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 9, padding: 13, marginBottom: 14 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+                      <strong style={{ fontSize: 13 }}>Saved cover letter</strong>
+                      <span style={{ color: 'var(--text3)', fontSize: 11 }}>{intelligence.cover_letter_saved_at && isValid(new Date(intelligence.cover_letter_saved_at)) ? format(new Date(intelligence.cover_letter_saved_at), 'dd MMM yyyy, HH:mm') : 'Saved'}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text2)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 240, overflowY: 'auto' }}>{intelligence.cover_letter}</div>
+                  </section>}
                   {journey && <section aria-label="Application stage journey" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 9, padding: 13, marginBottom: 14 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                       <div><div style={{ fontWeight: 700, fontSize: 13 }}>Application journey</div><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>{journey.totalDays} days in your pipeline · {journey.transitions} recorded stage change{journey.transitions === 1 ? '' : 's'}</div></div>
