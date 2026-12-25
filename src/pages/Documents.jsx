@@ -71,7 +71,7 @@ export default function Documents() {
     let active = true
     pb.collection('kk_applications').getList(1, 200, { filter: 'user = "' + user.id + '"', sort: '-created' })
       .then(result => { if (active) setApplications(result.items) })
-      .catch(() => { if (active) setError('Applications could not be loaded. You can still save unlinked documents.') })
+      .catch(() => { if (active) setApplications([]) })
     vaultRequest('readonly', store => store.index('ownerId').getAll(user.id))
       .then(records => {
         if (active) setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
