@@ -62,7 +62,20 @@ export default function Documents() {
     }
   }, [user.id])
 
-  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    let active = true
+    vaultRequest('readonly', store => store.index('ownerId').getAll(user.id))
+      .then(records => {
+        if (active) setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
+      })
+      .catch(cause => {
+        if (active) setError(cause.message || 'Could not read your local vault')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [user.id])
 
   const saveDocument = async () => {
     if (!selectedFile || saving) return
