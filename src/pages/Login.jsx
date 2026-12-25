@@ -45,7 +45,7 @@ export default function Login() {
       toast.success('If an account exists for that address, password reset instructions will be sent.')
       setResetMode(false)
     } catch (error) {
-      toast.error(error.message || 'Could not send reset instructions. Try again later.')
+      toast.error(error.message === 'Enter a valid email address.' ? error.message : 'Could not send reset instructions. Try again later.')
     }
   }
 
