@@ -43,7 +43,7 @@ test('flags first-person wording, overly long descriptions and duplicate skills'
   const cv = goodCv();
   cv.summary = 'I am a finance professional and I enjoy my work.';
   cv.experience[0].description = 'I managed reporting and reconciliations, reducing unresolved balances by 25% through documented review controls.';
-  cv.experience[1].description = 'Prepared supplier reconciliations and processed 1,200 monthly transactions while maintaining accurate supporting records. '.repeat(4);
+  cv.experience[1].description = 'Prepared supplier reconciliations and processed 1,200 monthly transactions while maintaining accurate supporting records. '.repeat(10);
   cv.skills = ['Excel', 'excel', 'QuickBooks'];
   const result = analyseCvAtsContent(cv);
   assert.equal(result.checks.find(check => check.id === 'first-person').passed, false);
