@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { pb } from '../api/pocketbase';
+import { pb } from '../api/pocketbase'
+import { writeApplicationIntelligence } from '../lib/application-intelligence';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -178,7 +179,7 @@ export default function JobBoard() {
         toast('This job is already in your application tracker');
         return;
       }
-      await pb.collection('kk_applications').create({ company: job.company, role: job.title, applied_date: new Date().toISOString().slice(0, 10), status: 'applied', salary_offered: '', contact_name: '', contact_phone: '', next_action: 'Review the application and plan a follow-up', notes: `Job listing saved from ${job.source}: ${job.url}`, user: user.id });
+      await pb.collection('kk_applications').create({ company: job.company, role: job.title, applied_date: new Date().toISOString().slice(0, 10), status: 'applied', salary_offered: '', contact_name: '', contact_phone: '', next_action: 'Review the application and plan a follow-up', notes: writeApplicationIntelligence({ notes: `Job listing saved from ${job.source}: ${job.url}`, job_url: job.url, job_description: job.description, job_source: job.source }), user: user.id });
       setTrackedIds(current => [...current, job.id]);
       toast.success('Added to your application tracker');
     } catch {
