@@ -7,6 +7,7 @@ import Signup       from './pages/Signup'
 import Dashboard    from './pages/Dashboard'
 import CVBuilder    from './pages/CVBuilder'
 import Applications from './pages/Applications'
+import Documents from './pages/Documents'
 import InterviewPrep from './pages/InterviewPrep'
 import JobSearchPlanner from './pages/JobSearchPlanner'
 import JobBoard from './pages/JobBoard'
@@ -61,6 +62,7 @@ export default function App() {
           <Route path="/cv"           element={<Private><Layout><CVBuilder /></Layout></Private>} />
           <Route path="/cover-letter" element={<Private><Layout><CoverLetter /></Layout></Private>} />
           <Route path="/applications" element={<Private><Layout><Applications /></Layout></Private>} />
+          <Route path="/documents" element={<Private><Layout><Documents /></Layout></Private>} />
           <Route path="/job-search-plan" element={<Private><Layout><JobSearchPlanner /></Layout></Private>} />
           <Route path="/jobs" element={<Private><Layout><JobBoard /></Layout></Private>} />
           <Route path="/career-analysis" element={<Private><Layout><CareerAnalysis /></Layout></Private>} />
