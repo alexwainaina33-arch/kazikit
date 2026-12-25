@@ -9,6 +9,9 @@ test('legacy plain-text notes remain readable and are preserved when upgraded', 
   const legacy = readApplicationIntelligence('Recruiter said to email next week.');
   assert.equal(legacy.notes, 'Recruiter said to email next week.');
   assert.deepEqual(legacy.activity, []);
+  assert.equal(legacy.job_url, '');
+  assert.equal(legacy.job_description, '');
+  assert.equal(legacy.job_source, '');
   const stored = writeApplicationIntelligence({ ...legacy, contact_email: 'hr@example.com' });
   assert.deepEqual(readApplicationIntelligence(stored), { ...legacy, contact_email: 'hr@example.com' });
 });
@@ -19,12 +22,18 @@ test('metadata round-trips and rejects malformed dates or invalid activity entri
     contact_email: ' hr@example.com ',
     follow_up_date: '2026-12-29',
     activity: [{ message: 'Interview scheduled', at: '2026-12-25T08:00:00.000Z' }, null],
+    job_url: 'https://jobicy.com/jobs/123',
+    job_description: 'Prepare monthly reports and reconciliations.',
+    job_source: 'Jobicy',
   });
   assert.deepEqual(readApplicationIntelligence(stored), {
     notes: 'Interview moved to Friday',
     contact_email: 'hr@example.com',
     follow_up_date: '2026-12-29',
     activity: [{ message: 'Interview scheduled', at: '2026-12-25T08:00:00.000Z' }],
+    job_url: 'https://jobicy.com/jobs/123',
+    job_description: 'Prepare monthly reports and reconciliations.',
+    job_source: 'Jobicy',
   });
   assert.equal(readApplicationIntelligence('[[KAZIKIT_INTELLIGENCE_V1]]\n{broken').notes, '[[KAZIKIT_INTELLIGENCE_V1]]\n{broken');
 });
@@ -115,4 +124,20 @@ test('quick follow-up scheduling handles leap day and rejects unsafe intervals o
   assert.throws(() => scheduleApplicationFollowUp('', 'Check', 0, '2026-12-25'), RangeError);
   assert.throws(() => scheduleApplicationFollowUp('', 'Check', 91, '2026-12-25'), RangeError);
   assert.throws(() => scheduleApplicationFollowUp('', 'Check', 7, '2026-02-30'), RangeError);
+});
+
+
+test('linked job context survives follow-up updates and is bounded on read', () => {
+  const original = writeApplicationIntelligence({
+    notes: 'Recruiter requested a portfolio.',
+    job_url: 'https://remoteok.com/remote-jobs/123',
+    job_description: 'A'.repeat(31000),
+    job_source: 'Remote OK',
+  });
+  const details = readApplicationIntelligence(original);
+  assert.equal(details.job_url, 'https://remoteok.com/remote-jobs/123');
+  assert.equal(details.job_description.length, 30000);
+  assert.equal(details.job_source, 'Remote OK');
+  const updated = addApplicationActivity(original, 'Recruiter replied', '2026-12-26T10:00:00.000Z');
+  assert.equal(readApplicationIntelligence(updated).job_description.length, 30000);
 });
