@@ -19,3 +19,14 @@ export function filterApplicationDocuments(documents, applicationId = 'all') {
   if (applicationId === 'unlinked') return documents.filter(item => !item.applicationId);
   return documents.filter(item => item.applicationId === applicationId);
 }
+
+export function updateApplicationDocumentLink(documentRecord, application, ownerId) {
+  if (!documentRecord || documentRecord.ownerId !== String(ownerId || '')) {
+    throw new TypeError('This document does not belong to the signed-in account');
+  }
+  if (application === null) {
+    const { applicationId, applicationLabel, linkedAt, ...unlinked } = documentRecord;
+    return unlinked;
+  }
+  return createApplicationDocumentLink(documentRecord, application, ownerId);
+}
