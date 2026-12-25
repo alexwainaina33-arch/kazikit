@@ -19,7 +19,12 @@ export default function InterviewPrep() {
   const [report, setReport] = useState(null)
   const [active, setActive] = useState(0)
   const [answers, setAnswers] = useState({})
-  const [history, setHistory] = useState(() => {\n    try {\n      const saved = JSON.parse(window.localStorage.getItem(\`kazikit-interview-practice:\${user?.id || 'guest'}\`) || '[]')\n      return Array.isArray(saved) ? saved.slice(0, 20) : []\n    } catch { return [] }\n  })
+  const [history, setHistory] = useState(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(`kazikit-interview-practice:${user?.id || 'guest'}`) || '[]')
+      return Array.isArray(saved) ? saved.slice(0, 20) : []
+    } catch { return [] }
+  })
   const [showHistory, setShowHistory] = useState(false)
 
   const storageKey = useMemo(() => `kazikit-interview-practice:${user?.id || 'guest'}`, [user?.id])
@@ -32,13 +37,6 @@ export default function InterviewPrep() {
       .finally(() => { if (!cancelled) setCvLoading(false) })
     return () => { cancelled = true }
   }, [user.id])
-
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(storageKey) || '[]')
-      setHistory(Array.isArray(saved) ? saved.slice(0, 20) : [])
-    } catch { setHistory([]) }
-  }, [storageKey])
 
   const generate = () => {
     if (!cv?.full_name) return toast.error('Complete and save your CV first so practice can use your real experience.')
