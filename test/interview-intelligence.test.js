@@ -12,7 +12,9 @@ const cv = {
 
 test('creates job-focused questions and labels evidence gaps honestly', () => {
   const result = analyseInterviewTarget({ cv, role: 'Finance Officer', company: 'Example Ltd', jobDescription: 'Manage accounting, financial reporting, reconciliations and team communication.' })
-  assert.ok(result.questions.length >= 4)
+  assert.ok(result.questions.length >= 8)
+  assert.equal(new Set(result.questions.map(item => item.id)).size, result.questions.length)
+  assert.ok(result.questions.some(item => item.type === 'Scenario'))
   assert.ok(result.competencies.some(item => item.id === 'accuracy' && item.supported))
   assert.ok(result.questions.some(item => item.id === 'communication'))
   assert.equal(result.candidate, 'Sam Candidate')
