@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
+import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue } from '../lib/application-intelligence'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -16,6 +17,9 @@ const EMPTY = {
   salary_offered: '',
   contact_name: '',
   contact_phone: '',
+  contact_email: '',
+  follow_up_date: '',
+  activity_note: '',
   notes: '',
   next_action: '',
 }
@@ -53,12 +57,18 @@ function exportApplications(apps) {
     ['Salary offered (KES)', 'salary_offered'],
     ['Contact person', 'contact_name'],
     ['Contact phone', 'contact_phone'],
+    ['Contact email', 'contact_email'],
     ['Next action', 'next_action'],
+    ['Follow-up date', 'follow_up_date'],
     ['Notes', 'notes'],
   ]
   const rows = [
     columns.map(([label]) => csvCell(label)).join(','),
-    ...apps.map(app => columns.map(([, key]) => csvCell(app[key])).join(',')),
+    ...apps.map(app => columns.map(([, key]) => {
+      const intelligence = readApplicationIntelligence(app.notes)
+      const value = key === 'notes' ? intelligence.notes : key === 'contact_email' ? intelligence.contact_email : key === 'follow_up_date' ? intelligence.follow_up_date : app[key]
+      return csvCell(value)
+    }).join(',')),
   ]
   const blob = new Blob(['\uFEFF', rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
@@ -119,12 +129,13 @@ export default function Applications() {
   const counts = useMemo(() => getApplicationInsights(apps), [apps])
   const monthly = useMemo(() => getMonthlyApplications(apps), [apps])
   const actionQueue = useMemo(() => getNextActionQueue(apps), [apps])
+  const followUpQueue = useMemo(() => getFollowUpQueue(apps), [apps])
   const maxMonthly = Math.max(1, ...monthly.map(item => item.count))
 
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase()
     return apps.filter(app => filter === 'all' || app.status === filter)
-      .filter(app => !term || [app.company, app.role, app.contact_name].some(value => String(value || '').toLocaleLowerCase().includes(term)))
+      .filter(app => !term || [app.company, app.role, app.contact_name, readApplicationIntelligence(app.notes).contact_email].some(value => String(value || '').toLocaleLowerCase().includes(term)))
   }, [apps, filter, search])
 
   const setField = key => event => setForm(current => ({ ...current, [key]: event.target.value }))
@@ -136,7 +147,8 @@ export default function Applications() {
   }
 
   const openEdit = app => {
-    setForm({ ...EMPTY, ...app })
+    const intelligence = readApplicationIntelligence(app.notes)
+    setForm({ ...EMPTY, ...app, ...intelligence, activity_note: '' })
     setEditing(app.id)
     setShowForm(true)
   }
@@ -148,17 +160,28 @@ export default function Applications() {
     if (saving) return
     setSaving(true)
     try {
+      const previousIntelligence = editing
+        ? readApplicationIntelligence(apps.find(app => app.id === editing)?.notes)
+        : { activity: [] }
       const data = {
         ...form,
+        notes: writeApplicationIntelligence({
+          notes: form.notes,
+          contact_email: form.contact_email,
+          follow_up_date: form.follow_up_date,
+          activity: previousIntelligence.activity,
+        }),
         company,
         role,
         salary_offered: String(form.salary_offered || '').trim(),
         contact_name: String(form.contact_name || '').trim(),
         contact_phone: String(form.contact_phone || '').trim(),
-        notes: String(form.notes || '').trim(),
         next_action: String(form.next_action || '').trim(),
         user: user.id,
       }
+      const activityMessage = String(form.activity_note || '').trim()
+      data.notes = addApplicationActivity(data.notes, editing ? 'Application details updated' : 'Application created')
+      if (activityMessage) data.notes = addApplicationActivity(data.notes, activityMessage)
       if (editing) await pb.collection('kk_applications').update(editing, data)
       else await pb.collection('kk_applications').create(data)
       toast.success(editing ? 'Application updated' : 'Application logged')
@@ -184,13 +207,16 @@ export default function Applications() {
   }
 
   const updateStatus = async (id, status) => {
-    const previous = apps.find(app => app.id === id)?.status
-    setApps(current => current.map(app => app.id === id ? { ...app, status } : app))
+    const existing = apps.find(app => app.id === id)
+    const previous = existing?.status
+    if (!existing || previous === status) return
+    const notes = addApplicationActivity(existing.notes, `Status changed from ${STATUS_LABELS[previous] || previous} to ${STATUS_LABELS[status]}`)
+    setApps(current => current.map(app => app.id === id ? { ...app, status, notes } : app))
     try {
-      await pb.collection('kk_applications').update(id, { status })
+      await pb.collection('kk_applications').update(id, { status, notes })
       toast.success(`Status changed to ${STATUS_LABELS[status]}`)
     } catch {
-      setApps(current => current.map(app => app.id === id ? { ...app, status: previous } : app))
+      setApps(current => current.map(app => app.id === id ? { ...app, status: previous, notes: existing.notes } : app))
       toast.error('Status could not be updated')
     }
   }
@@ -221,11 +247,12 @@ export default function Applications() {
       </div>
       <p className="page-sub">Keep every application, follow-up detail and outcome in one place.</p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginBottom: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 10, marginBottom: 20 }}>
         <Metric label="Applications" value={counts.total} detail="Records tracked" />
         <Metric label="Awaiting response" value={counts.active} detail="Still marked applied" />
         <Metric label="Interviews" value={counts.interviews} detail="Interview stage" />
         <Metric label="Offers" value={counts.offers} detail={`${counts.interviewRate}% reached interview or offer`} />
+        <Metric label="Overdue follow-ups" value={followUpQueue.filter(app => app.followUpState === 'overdue').length} detail="Need your attention" />
       </div>
 
       <div className="card" style={{ padding: 16, marginBottom: 18 }}>
@@ -283,6 +310,7 @@ export default function Applications() {
                 <button key={app.id} onClick={() => openEdit(app)} style={{ textAlign: 'left', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)' }}>
                   <div style={{ fontWeight: 650, fontSize: 12 }}>{app.company} · {app.role}</div>
                   <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.next_action}</div>
+                  {readApplicationIntelligence(app.notes).follow_up_date && <div style={{ fontSize: 11, color: getFollowUpQueue([app])[0]?.followUpState === 'overdue' ? 'var(--ochre)' : 'var(--text3)', marginTop: 4 }}>Due {readApplicationIntelligence(app.notes).follow_up_date}</div>}
                 </button>
               ))}
               {actionQueue.length > 5 && <div style={{ fontSize: 11, color: 'var(--text3)' }}>And {actionQueue.length - 5} more actions in your tracker.</div>}
@@ -338,6 +366,7 @@ export default function Applications() {
                       <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.role}</div>
                       {app.applied_date && <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 6 }}>Applied {app.applied_date}</div>}
                       {app.next_action && <div style={{ fontSize: 11, background: 'var(--surface2)', borderRadius: 5, padding: 6, marginTop: 7 }}><strong>Next:</strong> {app.next_action}</div>}
+                      {readApplicationIntelligence(app.notes).follow_up_date && <div style={{ fontSize: 10, color: getFollowUpQueue([app])[0]?.followUpState === 'overdue' ? 'var(--ochre)' : 'var(--text3)', marginTop: 5 }}>Follow up: {readApplicationIntelligence(app.notes).follow_up_date}</div>}
                       <select aria-label={`Move ${app.company} to another stage`} value={status} onChange={event => updateStatus(app.id, event.target.value)} style={{ ...inputStyle, fontSize: 11, padding: '6px 7px', marginTop: 8 }}>
                         {STATUSES.map(option => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
                       </select>
@@ -367,6 +396,8 @@ export default function Applications() {
                       {applied && <span>Applied {format(applied, 'dd MMM yyyy')}</span>}
                       {app.salary_offered && <span>Salary: KES {app.salary_offered}</span>}
                       {app.contact_name && <span>Contact: {app.contact_name}</span>}
+                      {readApplicationIntelligence(app.notes).contact_email && <span>Email: {readApplicationIntelligence(app.notes).contact_email}</span>}
+                      {readApplicationIntelligence(app.notes).follow_up_date && <span>Follow up: {readApplicationIntelligence(app.notes).follow_up_date}</span>}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 'auto' }}>
@@ -379,7 +410,7 @@ export default function Applications() {
                   </div>
                 </div>
                 {app.next_action && <div style={{ marginTop: 11, padding: '9px 11px', borderRadius: 5, background: 'var(--surface2)', fontSize: 12, color: 'var(--text2)' }}><strong>Next action:</strong> {app.next_action}</div>}
-                {app.notes && <div style={{ marginTop: 7, fontSize: 12, color: 'var(--text3)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{app.notes}</div>}
+                {readApplicationIntelligence(app.notes).notes && <div style={{ marginTop: 7, fontSize: 12, color: 'var(--text3)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{readApplicationIntelligence(app.notes).notes}</div>}
               </article>
             )
           })}
@@ -402,8 +433,23 @@ export default function Applications() {
               {formField('Salary offered (KES)', 'salary_offered', { placeholder: 'e.g. 65000' })}
               {formField('Contact person', 'contact_name', { placeholder: 'Recruiter or HR contact' })}
               {formField('Contact phone', 'contact_phone', { placeholder: '+254…' })}
-              {formField('Next action', 'next_action', { full: true, placeholder: 'e.g. Email recruiter on Monday' })}
+              {formField('Contact email', 'contact_email', { placeholder: 'recruiter@company.com' })}
+              {formField('Next action', 'next_action', { full: true, placeholder: 'e.g. Email recruiter about interview feedback' })}
+              {formField('Follow-up / interview date', 'follow_up_date', { type: 'date' })}
               {formField('Notes', 'notes', { full: true, multiline: true, placeholder: 'Interview details, job link, requirements or reminders…' })}
+              {formField('Add to activity timeline', 'activity_note', { full: true, multiline: true, placeholder: 'e.g. HR confirmed the interview will be online. Keep this factual.' })}
+              {editing && (() => {
+                const history = readApplicationIntelligence(apps.find(app => app.id === editing)?.notes).activity
+                return <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 9 }}>Application timeline ({history.length})</div>
+                  {history.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                    {[...history].reverse().map((item, index) => <div key={item.at + item.message + index} style={{ borderLeft: '2px solid var(--border)', padding: '2px 0 2px 11px' }}>
+                      <div style={{ fontSize: 12, color: 'var(--text)', overflowWrap: 'anywhere' }}>{item.message}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 3 }}>{isValid(new Date(item.at)) ? format(new Date(item.at), 'dd MMM yyyy, HH:mm') : item.at}</div>
+                    </div>)}
+                  </div> : <div style={{ fontSize: 12, color: 'var(--text3)' }}>No activity recorded yet. Updates and status changes will appear here.</div>}
+                </div>
+              })()}
             </div>
             <div style={{ display: 'flex', gap: 9, marginTop: 18, flexWrap: 'wrap' }}>
               <button className="btn-primary" disabled={saving} onClick={save} style={{ flex: '1 1 180px', justifyContent: 'center' }}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Save application'}</button>
