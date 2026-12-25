@@ -106,9 +106,9 @@ export function combineJobFeeds(jobicyPayload, remoteOkPayload) {
 export function classifyWorkplace(job) {
   const text = [job?.title, job?.location, job?.description, job?.jobType, ...(Array.isArray(job?.tags) ? job.tags : [])]
     .filter(Boolean).join(' ').toLocaleLowerCase();
-  const remote = /\\b(remote(?:[- ](?:first|only|work|role|position))?|fully remote|work from anywhere|distributed team|telecommut(?:e|ing))\\b/i.test(text);
-  const hybrid = /\\bhybrid\\b/i.test(text);
-  const onsite = /\\b(on[- ]?site|in[- ]office|office[- ]based|in person|in-person)\\b/i.test(text);
+  const remote = /\b(remote(?:[- ](?:first|only|work|role|position))?|fully remote|work from anywhere|distributed team|telecommut(?:e|ing))\b/i.test(text);
+  const hybrid = /\bhybrid\b/i.test(text);
+  const onsite = /\b(on[- ]?site|in[- ]office|office[- ]based|in person|in-person)\b/i.test(text);
   const matches = [remote, hybrid, onsite].filter(Boolean).length;
   if (matches > 1) return { status: 'mixed', label: 'Work mode unclear' };
   if (hybrid) return { status: 'hybrid', label: 'Hybrid' };
