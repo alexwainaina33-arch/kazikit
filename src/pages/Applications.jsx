@@ -179,6 +179,10 @@ export default function Applications() {
         next_action: String(form.next_action || '').trim(),
         user: user.id,
       }
+      // Keep intelligence metadata inside the existing notes field; these are UI-only fields, not PocketBase columns.
+      delete data.contact_email
+      delete data.follow_up_date
+      delete data.activity_note
       const activityMessage = String(form.activity_note || '').trim()
       data.notes = addApplicationActivity(data.notes, editing ? 'Application details updated' : 'Application created')
       if (activityMessage) data.notes = addApplicationActivity(data.notes, activityMessage)
