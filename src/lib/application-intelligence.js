@@ -196,6 +196,54 @@ export function prepareApplicationCvWorkingCopy(snapshot) {
   };
 }
 
+const CV_FIELD_LABELS = {
+  full_name: 'Candidate name',
+  job_title: 'Professional headline',
+  email: 'Email address',
+  phone: 'Phone number',
+  location: 'Location',
+  linkedin: 'LinkedIn profile',
+  website: 'Website',
+  summary: 'Profile summary',
+  experience: 'Work experience',
+  education: 'Education',
+  skills: 'Skills',
+  certifications: 'Certifications',
+  languages: 'Languages',
+  achievements: 'Achievements',
+  referees: 'Referees',
+  refereesOnRequest: 'Reference visibility',
+  template: 'CV template',
+  sectionOrder: 'Section order',
+  hiddenSections: 'Hidden sections',
+  accentColor: 'Accent colour',
+};
+
+function stableCvValue(value) {
+  if (Array.isArray(value)) return value.map(stableCvValue);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableCvValue(value[key])]));
+  }
+  return value ?? null;
+}
+
+export function compareApplicationCvSnapshot(snapshot, currentCv) {
+  if (!snapshot?.content || typeof snapshot.content !== 'object' || Array.isArray(snapshot.content)) {
+    throw new TypeError('A valid application CV snapshot is required');
+  }
+  if (!currentCv || typeof currentCv !== 'object' || Array.isArray(currentCv)) {
+    throw new TypeError('A current CV profile is required for comparison');
+  }
+  const changedFields = CV_SNAPSHOT_FIELDS
+    .filter(field => JSON.stringify(stableCvValue(snapshot.content[field])) !== JSON.stringify(stableCvValue(currentCv[field])))
+    .map(field => ({ field, label: CV_FIELD_LABELS[field] || field }));
+  return {
+    version: Number.isInteger(snapshot.version) && snapshot.version > 0 ? snapshot.version : null,
+    changedFields,
+    changedCount: changedFields.length,
+  };
+}
+
 export const APPLICATION_CV_SNAPSHOT_LIMITS = {
   maxVersions: MAX_CV_VERSIONS,
   maxSnapshotChars: MAX_CV_SNAPSHOT_CHARS,
