@@ -48,6 +48,8 @@ test('follow-up states distinguish overdue, today, next seven days and later', (
   assert.equal(getFollowUpState('2026-12-31', '2026-12-25'), 'upcoming');
   assert.equal(getFollowUpState('2027-01-05', '2026-12-25'), 'scheduled');
   assert.equal(getFollowUpState('bad-date', '2026-12-25'), 'unscheduled');
+  assert.equal(getFollowUpState('2026-02-30', '2026-02-25'), 'unscheduled');
+  assert.equal(getFollowUpState('2027-01-01', '2026-12-25'), 'upcoming');
 });
 
 test('follow-up queue orders due dates and excludes closed outcomes', () => {
