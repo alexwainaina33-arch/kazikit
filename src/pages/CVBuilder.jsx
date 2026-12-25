@@ -2,7 +2,8 @@
 import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
 import { verifyPurchase } from '../api/server'
 import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
-import { analyseCvReadiness } from '../lib/cv-readiness.js'\nimport { analyseExperienceEvidence } from '../lib/cv-experience-intelligence.js'
+import { analyseCvReadiness } from '../lib/cv-readiness.js'
+import { analyseExperienceEvidence } from '../lib/cv-experience-intelligence.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -89,7 +90,7 @@ export default function CVBuilder() {
     try {
       const job = JSON.parse(window.sessionStorage.getItem('kazikit:cv-target-job') || 'null');
       return job
-        ? [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\\n\\n').slice(0, 12000)
+        ? [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\n\n').slice(0, 12000)
         : '';
     } catch {
       return '';
@@ -102,7 +103,7 @@ export default function CVBuilder() {
     window.sessionStorage.removeItem('kazikit:cv-target-job');
     try {
       const job = JSON.parse(raw);
-      const context = [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\\n\\n');
+      const context = [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\n\n');
       if (context) toast.success('Job details loaded into your CV comparison');
     } catch {
       toast.error('Could not load the selected job details');
