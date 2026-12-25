@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import toast from 'react-hot-toast'
+import { decryptVaultDocument, encryptVaultDocument } from '../lib/document-vault'
+
+const DB_NAME = 'kazikit-private-document-vault'
+const STORE_NAME = 'documents'
+
+function openVaultDatabase() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('This browser does not support local document storage'))
+    const request = window.indexedDB.open(DB_NAME, 1)
+    request.onupgradeneeded = () => {
+      const database = request.result
+      if (!database.objectStoreNames.contains(STORE_NAME)) {
+        const store = database.createObjectStore(STORE_NAME, { keyPath: 'id' })
+        store.createIndex('ownerId', 'ownerId', { unique: false })
+      }
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error || new Error('Could not open your local document vault'))
+  })
+}
+
+async function vaultRequest(mode, operation) {
+  const database = await openVaultDatabase()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(STORE_NAME, mode)
+    const request = operation(transaction.objectStore(STORE_NAME))
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error || new Error('Document vault operation failed'))
+    transaction.oncomplete = () => database.close()
+    transaction.onerror = () => { database.close(); reject(transaction.error || new Error('Document vault transaction failed')) }
+  })
+}
+
+function formatBytes(bytes) {
+  return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' KB' : (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+export default function Documents() {
+  const { user } = useAuth()
+  const [documents, setDocuments] = useState([])
+  const [passphrase, setPassphrase] = useState('')
+  const [selectedFile, setSelectedFile] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const records = await vaultRequest('readonly', store => store.index('ownerId').getAll(user.id))
+      setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
+    } catch (cause) {
+      setError(cause.message || 'Could not read your local vault')
+    } finally {
+      setLoading(false)
+    }
+  }, [user.id])
+
+  useEffect(() => { refresh() }, [refresh])
+
+  const saveDocument = async () => {
+    if (!selectedFile || saving) return
+    if (passphrase.length < 12) return toast.error('Enter a vault passphrase with at least 12 characters')
+    setSaving(true)
+    try {
+      const bytes = new Uint8Array(await selectedFile.arrayBuffer())
+      const envelope = await encryptVaultDocument({
+        name: selectedFile.name,
+        type: selectedFile.type,
+        size: selectedFile.size,
+        bytes,
+      }, passphrase, user.id)
+      const record = {
+        id: crypto.randomUUID(),
+        ownerId: user.id,
+        metadata: envelope.metadata,
+        envelope,
+      }
+      await vaultRequest('readwrite', store => store.add(record))
+      setSelectedFile(null)
+      const picker = document.getElementById('vault-file-input')
+      if (picker) picker.value = ''
+      await refresh()
+      toast.success('Encrypted document saved on this device')
+    } catch (cause) {
+      toast.error(cause.message || 'Could not save this document')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const downloadDocument = async record => {
+    if (!passphrase) return toast.error('Enter your vault passphrase to unlock this document')
+    try {
+      const opened = await decryptVaultDocument(record.envelope, passphrase, user.id)
+      const blob = new Blob([opened.bytes], { type: opened.metadata.type })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = opened.metadata.name
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+      toast.success('Document decrypted and downloaded')
+    } catch (cause) {
+      toast.error(cause.message || 'Could not unlock this document')
+    }
+  }
+
+  const deleteDocument = async record => {
+    if (!window.confirm('Permanently delete ' + record.metadata.name + ' from this browser vault?')) return
+    try {
+      await vaultRequest('readwrite', store => store.delete(record.id))
+      await refresh()
+      toast.success('Encrypted document deleted')
+    } catch (cause) {
+      toast.error(cause.message || 'Could not delete this document')
+    }
+  }
+
+  return (
+    <div>
+      <div style={{ marginBottom: 24 }}>
+        <div className="page-title">Private document vault</div>
+        <p className="page-sub">Keep supporting documents encrypted in this browser, ready to retrieve when preparing an application.</p>
+      </div>
+
+      <section className="card" style={{ padding: 20, marginBottom: 18 }}>
+        <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>Your vault passphrase</div>
+        <p style={{ color: 'var(--text3)', fontSize: 12, lineHeight: 1.6, margin: '0 0 12px' }}>Choose a unique passphrase of at least 12 characters. It is never saved by KaziKit. The same passphrase is needed to decrypt every document you save with it.</p>
+        <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }} htmlFor="vault-passphrase">Passphrase</label>
+        <input id="vault-passphrase" type="password" autoComplete="new-password" value={passphrase} onChange={event => setPassphrase(event.target.value)} placeholder="At least 12 characters" style={{ width: '100%', maxWidth: 480, padding: '11px 12px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)', font: 'inherit' }} />
+        <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 6 }}>Passphrase strength is your responsibility. KaziKit cannot recover a forgotten passphrase.</div>
+      </section>
+
+      <section className="card" style={{ padding: 20, marginBottom: 18 }}>
+        <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>Add a supporting document</div>
+        <p style={{ color: 'var(--text3)', fontSize: 12, margin: '0 0 12px' }}>PDF, DOC, DOCX, TXT, JPG or PNG · maximum 5 MB per file.</p>
+        <input id="vault-file-input" aria-label="Choose a document for your private vault" type="file" accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/jpeg,image/png" onChange={event => setSelectedFile(event.target.files?.[0] || null)} style={{ display: 'block', marginBottom: 12, maxWidth: '100%' }} />
+        {selectedFile && <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10 }}>{selectedFile.name} · {formatBytes(selectedFile.size)}</div>}
+        <button type="button" className="btn-primary" disabled={!selectedFile || saving || passphrase.length < 12} onClick={saveDocument} style={{ padding: '10px 16px' }}>{saving ? 'Encrypting and saving…' : 'Encrypt and save document'}</button>
+      </section>
+
+      <section className="card" style={{ padding: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Encrypted documents ({documents.length})</div>
+          <button type="button" className="btn-outline" onClick={refresh} disabled={loading} style={{ padding: '7px 10px', fontSize: 11 }}>Refresh</button>
+        </div>
+        {loading ? <div role="status" style={{ color: 'var(--text3)', fontSize: 13 }}>Reading this browser's vault…</div>
+          : error ? <div role="alert" style={{ color: 'var(--red)', fontSize: 13 }}>{error}</div>
+            : documents.length === 0 ? <div style={{ color: 'var(--text3)', fontSize: 13 }}>No documents saved yet. Your first encrypted document will appear here.</div>
+              : <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                {documents.map(record => <div key={record.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: 12, border: '1px solid var(--border)', borderRadius: 8 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 650, overflowWrap: 'anywhere' }}>{record.metadata.name}</div>
+                    <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 4 }}>{formatBytes(record.metadata.size)} · {record.metadata.type} · {new Date(record.metadata.createdAt).toLocaleDateString()}</div>
+                    <div style={{ color: 'var(--green)', fontSize: 10, marginTop: 4 }}>AES-256-GCM encrypted on this device</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 7 }}>
+                    <button type="button" className="btn-outline" onClick={() => downloadDocument(record)} style={{ padding: '7px 10px', fontSize: 11 }}>Unlock & download</button>
+                    <button type="button" className="btn-outline" onClick={() => deleteDocument(record)} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--red)' }}>Delete</button>
+                  </div>
+                </div>)}
+              </div>}
+      </section>
+
+      <section aria-label="Important storage limitations" style={{ marginTop: 16, padding: 14, borderRadius: 8, background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+        <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 5 }}>Privacy and storage limitations</div>
+        <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text3)', fontSize: 11, lineHeight: 1.7 }}>
+          <li>Files are encrypted in your browser before being written to this device's IndexedDB. KaziKit does not upload their contents to PocketBase.</li>
+          <li>This vault is local to this browser and device; it does not sync across devices or browsers.</li>
+          <li>Clearing browser site data, losing the device, or forgetting the passphrase can make documents unrecoverable. Keep separate secure backups.</li>
+          <li>Use a private device and keep your browser and operating system updated. This is client-side encryption, not an independently audited security product.</li>
+        </ul>
+      </section>
+    </div>
+  )
+}
