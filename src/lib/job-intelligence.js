@@ -1,8 +1,8 @@
-const WORLDWIDE_TERMS = /\\b(anywhere|worldwide|global|all countries|work from anywhere)\\b/i;
-const RESTRICTED_TERMS = /\\b(only|must be based|based in|residents of|located in|eligible in|within)\\b/i;
+const WORLDWIDE_TERMS = /\b(anywhere|worldwide|global|all countries|work from anywhere)\b/i;
+const RESTRICTED_TERMS = /\b(only|must be based|based in|residents of|located in|eligible in|within)\b/i;
 
 function clean(value) {
-  return String(value ?? '').replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim();
+  return String(value ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 export function classifyJobEligibility(job = {}) {
@@ -18,9 +18,9 @@ export function classifyJobEligibility(job = {}) {
     return { status: 'worldwide', label: 'Worldwide stated', detail: 'The listing uses worldwide or anywhere language. Confirm any country exclusions and time-zone requirements on the employer’s page.' };
   }
   if (RESTRICTED_TERMS.test(combined) || restrictions.length) {
-    return { status: 'restricted', label: 'Location restrictions', detail: `The source lists geographic limits: ${combined}. Check whether your country or work location is accepted.` };
+    return { status: 'restricted', label: 'Location restrictions', detail: \`The source lists geographic limits: \${combined}. Check whether your country or work location is accepted.\` };
   }
-  return { status: 'location-specific', label: 'Location specified', detail: `The listing names a location (${combined}) but does not clearly state whether applicants elsewhere are accepted.` };
+  return { status: 'location-specific', label: 'Location specified', detail: \`The listing names a location (\${combined}) but does not clearly state whether applicants elsewhere are accepted.\` };
 }
 
 export function getJobFreshness(job = {}, now = Date.now()) {
@@ -30,9 +30,9 @@ export function getJobFreshness(job = {}, now = Date.now()) {
   }
   const ageDays = Math.max(0, Math.floor((now - published) / 86400000));
   if (ageDays <= 3) return { status: 'fresh', label: 'Posted recently', ageDays };
-  if (ageDays <= 14) return { status: 'recent', label: `${ageDays} days old`, ageDays };
-  if (ageDays <= 30) return { status: 'aging', label: `${ageDays} days old`, ageDays };
-  return { status: 'stale', label: `${ageDays} days old`, ageDays };
+  if (ageDays <= 14) return { status: 'recent', label: \`\${ageDays} days old\`, ageDays };
+  if (ageDays <= 30) return { status: 'aging', label: \`\${ageDays} days old\`, ageDays };
+  return { status: 'stale', label: \`\${ageDays} days old\`, ageDays };
 }
 
 export function scoreJobListing(job = {}, now = Date.now()) {
@@ -48,7 +48,7 @@ export function scoreJobListing(job = {}, now = Date.now()) {
   if (company && !/employer not disclosed/i.test(company)) { score += 15; completeness.push('Employer named'); }
   if (description.length >= 250) { score += 20; completeness.push('Detailed description'); }
   else if (description.length >= 80) { score += 12; completeness.push('Some role detail'); }
-  if (/^https:\\/\\//i.test(url)) { score += 15; completeness.push('Secure application link'); }
+  if (/^https:\/\//i.test(url)) { score += 15; completeness.push('Secure application link'); }
   if (job.salary) { score += 10; completeness.push('Salary information supplied'); }
   if (freshness.status === 'fresh') score += 15;
   else if (freshness.status === 'recent') score += 10;
