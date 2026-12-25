@@ -66,12 +66,13 @@ function exportApplications(apps) {
     ['Next action', 'next_action'],
     ['Follow-up date', 'follow_up_date'],
     ['Notes', 'notes'],
+    ['Employer outcomes / milestones', 'outcomes'],
   ]
   const rows = [
     columns.map(([label]) => csvCell(label)).join(','),
     ...apps.map(app => columns.map(([, key]) => {
       const intelligence = readApplicationIntelligence(app.notes)
-      const value = key === 'notes' ? intelligence.notes : key === 'contact_email' ? intelligence.contact_email : key === 'follow_up_date' ? intelligence.follow_up_date : app[key]
+      const value = key === 'notes' ? intelligence.notes : key === 'contact_email' ? intelligence.contact_email : key === 'follow_up_date' ? intelligence.follow_up_date : key === 'outcomes' ? intelligence.activity.filter(item => item.message.startsWith('Outcome recorded: ')).map(item => `${item.at} ${item.message}`).join(' | ') : app[key]
       return csvCell(value)
     }).join(',')),
   ]
