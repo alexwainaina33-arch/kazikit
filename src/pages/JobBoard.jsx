@@ -93,7 +93,7 @@ export default function JobBoard() {
     }
   }, []);
 
-  useEffect(() => { loadJobs(); }, [loadJobs]);
+  useEffect(() => { Promise.resolve().then(() => loadJobs()); }, [loadJobs]);
 
   useEffect(() => {
     let active = true;
