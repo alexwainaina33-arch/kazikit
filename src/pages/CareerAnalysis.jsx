@@ -17,7 +17,12 @@ export default function CareerAnalysis() {
   const [role, setRole] = useState('')
   const [company, setCompany] = useState('')
   const [report, setReport] = useState(null)
-  const [saved, setSaved] = useState(() => {\n    try {\n      const data = JSON.parse(window.localStorage.getItem(\`kazikit-career-analysis:\${user?.id || 'guest'}\`) || '[]')\n      return Array.isArray(data) ? data.slice(0, 20) : []\n    } catch { return [] }\n  })
+  const [saved, setSaved] = useState(() => {
+    try {
+      const data = JSON.parse(window.localStorage.getItem(`kazikit-career-analysis:${user?.id || 'guest'}`) || '[]')
+      return Array.isArray(data) ? data.slice(0, 20) : []
+    } catch { return [] }
+  })
   const [showSaved, setShowSaved] = useState(false)
 
   const key = useMemo(() => `kazikit-career-analysis:${user?.id || 'guest'}`, [user?.id])
@@ -30,13 +35,6 @@ export default function CareerAnalysis() {
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [user.id])
-
-  useEffect(() => {
-    try {
-      const data = JSON.parse(window.localStorage.getItem(key) || '[]')
-      setSaved(Array.isArray(data) ? data.slice(0, 20) : [])
-    } catch { setSaved([]) }
-  }, [key])
 
   const analyse = () => {
     if (!cv?.full_name) return toast.error('Complete and save your CV first.')
