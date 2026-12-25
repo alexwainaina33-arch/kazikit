@@ -6,6 +6,7 @@ import { analyseCvReadiness } from '../lib/cv-readiness.js'
 import { analyseExperienceEvidence } from '../lib/cv-experience-intelligence.js'
 import { analyseCvExportStructure } from '../lib/cv-ats-intelligence.js'
 import { analyseCvAtsContent } from '../lib/cv-ats-content.js'
+import { analyseCvTailoring } from '../lib/cv-tailoring.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -124,6 +125,7 @@ export default function CVBuilder() {
   const readiness = analyseCvReadiness(cv, targetJobDescription)
   const exportStructure = analyseCvExportStructure(cv)
   const atsContent = analyseCvAtsContent(cv)
+  const cvTailoring = analyseCvTailoring(cv, targetJobDescription)
   const [purchases, setPurchases] = useState([])
   const [purchaseLoading, setPurchaseLoading] = useState(true)
   const [purchaseError, setPurchaseError] = useState(false)
@@ -426,6 +428,21 @@ export default function CVBuilder() {
                     <div style={{fontSize:12,fontWeight:700,marginBottom:4}}>Keyword coverage: {readiness.keywordMatch}%</div>
                     <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5}}>Found {readiness.matchedKeywords.length} of {readiness.keywordCount} distinct terms in your CV text. Add only terms that truthfully describe your experience.</div>
                     {readiness.missingKeywords.length>0&&<div style={{fontSize:10,color:'var(--text2)',marginTop:5}}><strong>Not found:</strong> {readiness.missingKeywords.slice(0,12).join(', ')}</div>}
+                    {cvTailoring.requirements.length>0&&(
+                      <div style={{borderTop:'1px solid var(--border)',marginTop:9,paddingTop:8}}>
+                        <div style={{fontSize:11,fontWeight:700,marginBottom:5}}>Job-specific tailoring priorities</div>
+                        <div style={{fontSize:10,color:'var(--text3)',marginBottom:6}}>Extracted from requirement-style sentences. Check each item against your real experience before editing.</div>
+                        {cvTailoring.requirements.slice(0,6).map(item=>(
+                          <div key={item.id} style={{fontSize:10,lineHeight:1.5,marginBottom:5,color:'var(--text2)'}}>
+                            <strong style={{color:item.status==='matched'?'var(--green)':'var(--amber)'}}>{item.status==='matched'?'Evidence found':'Evidence not found'} · {item.priority}</strong>
+                            <div>{item.text}</div>
+                            {item.status==='matched'&&<div style={{color:'var(--text3)'}}>Matching CV terms: {item.matchedTerms.join(', ')}</div>}
+                            {item.status!=='matched'&&<div style={{color:'var(--text3)'}}>Do not add this unless you can support it with genuine experience or training.</div>}
+                          </div>
+                        ))}
+                        {cvTailoring.requirements.length>6&&<div style={{fontSize:10,color:'var(--text3)'}}>Showing 6 of {cvTailoring.requirements.length} extracted requirements.</div>}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
