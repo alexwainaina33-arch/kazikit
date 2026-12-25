@@ -19,14 +19,13 @@ export default function InterviewPrep() {
   const [report, setReport] = useState(null)
   const [active, setActive] = useState(0)
   const [answers, setAnswers] = useState({})
-  const [history, setHistory] = useState([])
+  const [history, setHistory] = useState(() => {\n    try {\n      const saved = JSON.parse(window.localStorage.getItem(\`kazikit-interview-practice:\${user?.id || 'guest'}\`) || '[]')\n      return Array.isArray(saved) ? saved.slice(0, 20) : []\n    } catch { return [] }\n  })
   const [showHistory, setShowHistory] = useState(false)
 
   const storageKey = useMemo(() => `kazikit-interview-practice:${user?.id || 'guest'}`, [user?.id])
 
   useEffect(() => {
     let cancelled = false
-    setCvLoading(true)
     pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
       .then(record => { if (!cancelled) setCv(record) })
       .catch(() => { if (!cancelled) setCv(null) })
