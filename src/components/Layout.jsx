@@ -8,6 +8,7 @@ const NAV = [
   { to: '/career-analysis', icon: '⌕', label: 'Career Fit Analysis' },
   { to: '/cover-letter', icon: '✉', label: 'Cover Letter AI',  badge: 'NEW' },
   { to: '/applications', icon: '▣', label: 'Applications'     },
+  { to: '/documents', icon: '▤', label: 'Document Vault' },
   { to: '/job-search-plan', icon: '✓', label: 'Weekly Job Plan' },
   { to: '/jobs', icon: '⌕', label: 'Find Jobs', badge: 'NEW' },
   { to: '/interview',    icon: '◎', label: 'Interview Prep'   },
