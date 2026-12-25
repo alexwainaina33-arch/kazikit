@@ -3,6 +3,7 @@ import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
 import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
 import { generateCoverLetter, unlockCoverLetter, verifyPurchase } from '../api/server'
 import { useAuth } from '../context/AuthContext'
+import { saveApplicationCoverLetter } from '../lib/application-intelligence'
 import toast from 'react-hot-toast'
 
 const TONE_OPTIONS = [
@@ -22,6 +23,9 @@ export default function CoverLetter() {
     }
   });
   const [cvData, setCvData] = useState(null);
+  const [applications, setApplications] = useState([]);
+  const [selectedApplicationId, setSelectedApplicationId] = useState('');
+  const [savingToApplication, setSavingToApplication] = useState(false);
   const [jobDesc, setJobDesc] = useState(() => typeof initialJob?.description === 'string' ? initialJob.description.slice(0, 12000) : '');
   const [company, setCompany] = useState(() => typeof initialJob?.company === 'string' ? initialJob.company.slice(0, 160) : '');
   const [role, setRole] = useState(() => typeof initialJob?.title === 'string' ? initialJob.title.slice(0, 160) : '');
@@ -55,6 +59,16 @@ export default function CoverLetter() {
     pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
       .then(record => { if (!cancelled) setCvData(record) })
       .catch(() => { if (!cancelled) setCvData(null) })
+
+    pb.collection('kk_applications').getList(1, 200, { filter: 'user = "' + user.id + '"', sort: '-updated' })
+      .then(result => {
+        if (!cancelled) {
+          setApplications(result.items);
+          const match = result.items.find(item => item.company?.trim().toLowerCase() === String(initialJob?.company || '').trim().toLowerCase() && item.role?.trim().toLowerCase() === String(initialJob?.title || '').trim().toLowerCase());
+          if (initialJob?.applicationId && result.items.some(item => item.id === initialJob.applicationId)) setSelectedApplicationId(initialJob.applicationId);
+          else if (match) setSelectedApplicationId(match.id);
+        }
+      }).catch(() => { if (!cancelled) setApplications([]) });
 
     pb.collection('kk_subscriptions').getList(1, 100, {
       filter: `user = "${user.id}"`, sort: '-created',
@@ -110,6 +124,24 @@ export default function CoverLetter() {
 
   const wordCount = letter.trim() ? letter.trim().split(/\s+/).length : 0
   const hasPaidAccess = paid || purchaseVerified || hasActiveEntitlement(purchases, 'cover_letter')
+
+  const saveToApplication = async () => {
+    if (!hasPaidAccess || !letter.trim()) return toast.error('Unlock the full letter before saving it to an application.');
+    if (!selectedApplicationId) return toast.error('Select the application this letter belongs to.');
+    const application = applications.find(item => item.id === selectedApplicationId);
+    if (!application || application.user !== user.id) return toast.error('That application is not available in your account.');
+    setSavingToApplication(true);
+    try {
+      const notes = saveApplicationCoverLetter(application.notes, letter);
+      await pb.collection('kk_applications').update(application.id, { notes });
+      setApplications(current => current.map(item => item.id === application.id ? { ...item, notes } : item));
+      toast.success('Cover letter saved to your application timeline.');
+    } catch (error) {
+      toast.error(error.message || 'Could not save the cover letter.');
+    } finally {
+      setSavingToApplication(false);
+    }
+  };
 
   // Pay for download only after purchase history has been checked.
   const payAndDownload = () => {
@@ -378,6 +410,20 @@ export default function CoverLetter() {
                   )}
                 </div>
               </div>
+
+              {applications.length > 0 && (
+                <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                  <label htmlFor="cover-letter-application" style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Save this letter to an application</label>
+                  <select id="cover-letter-application" value={selectedApplicationId} onChange={event => setSelectedApplicationId(event.target.value)} style={{ width: '100%', padding: 9, border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text)' }}>
+                    <option value="">Choose an application…</option>
+                    {applications.map(item => <option key={item.id} value={item.id}>{item.company} — {item.role}</option>)}
+                  </select>
+                  <button type="button" onClick={saveToApplication} disabled={!hasPaidAccess || savingToApplication || !selectedApplicationId} style={{ marginTop: 8, padding: '9px 12px', borderRadius: 6, border: 0, background: 'var(--forest)', color: 'white', fontWeight: 700, cursor: savingToApplication ? 'wait' : 'pointer' }}>
+                    {savingToApplication ? 'Saving…' : 'Save full letter to application'}
+                  </button>
+                  {!hasPaidAccess && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 5 }}>Unlock the full letter before saving it to your application record.</div>}
+                </div>
+              )}
 
               {fitReport && (
                 <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
