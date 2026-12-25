@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { decryptVaultDocument, encryptVaultDocument } from '../lib/document-vault'
+import { pb } from '../api/pocketbase'
+import { createApplicationDocumentLink, filterApplicationDocuments } from '../lib/application-document-links'
 
 const DB_NAME = 'kazikit-private-document-vault'
 const STORE_NAME = 'documents'
@@ -43,6 +45,9 @@ function formatBytes(bytes) {
 export default function Documents() {
   const { user } = useAuth()
   const [documents, setDocuments] = useState([])
+  const [applications, setApplications] = useState([])
+  const [selectedApplicationId, setSelectedApplicationId] = useState('')
+  const [filterApplicationId, setFilterApplicationId] = useState('all')
   const [passphrase, setPassphrase] = useState('')
   const [selectedFile, setSelectedFile] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -64,6 +69,9 @@ export default function Documents() {
 
   useEffect(() => {
     let active = true
+    pb.collection('kk_applications').getList(1, 200, { filter: 'user = "' + user.id + '"', sort: '-created' })
+      .then(result => { if (active) setApplications(result.items) })
+      .catch(() => { if (active) setError('Applications could not be loaded. You can still save unlinked documents.') })
     vaultRequest('readonly', store => store.index('ownerId').getAll(user.id))
       .then(records => {
         if (active) setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
@@ -96,8 +104,11 @@ export default function Documents() {
         size: envelope.size,
         envelope,
       }
-      await vaultRequest('readwrite', store => store.add(record))
+      const application = applications.find(item => item.id === selectedApplicationId)
+      const savedRecord = application ? createApplicationDocumentLink(record, application, user.id) : record
+      await vaultRequest('readwrite', store => store.add(savedRecord))
       setSelectedFile(null)
+      setSelectedApplicationId('')
       const picker = document.getElementById('vault-file-input')
       if (picker) picker.value = ''
       await refresh()
@@ -159,23 +170,35 @@ export default function Documents() {
         <p style={{ color: 'var(--text3)', fontSize: 12, margin: '0 0 12px' }}>PDF, DOC, DOCX, TXT, JPG or PNG · maximum 5 MB per file.</p>
         <input id="vault-file-input" aria-label="Choose a document for your private vault" type="file" accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/jpeg,image/png" onChange={event => setSelectedFile(event.target.files?.[0] || null)} style={{ display: 'block', marginBottom: 12, maxWidth: '100%' }} />
         {selectedFile && <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10 }}>{selectedFile.name} · {formatBytes(selectedFile.size)}</div>}
+        <label htmlFor="vault-application" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Link to an application (optional)</label>
+        <select id="vault-application" value={selectedApplicationId} onChange={event => setSelectedApplicationId(event.target.value)} style={{ width: '100%', maxWidth: 480, padding: '10px 12px', marginBottom: 12, border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)', font: 'inherit' }}>
+          <option value="">Save without linking</option>
+          {applications.map(application => <option key={application.id} value={application.id}>{application.role} · {application.company}</option>)}
+        </select>
         <button type="button" className="btn-primary" disabled={!selectedFile || saving || passphrase.length < 12} onClick={saveDocument} style={{ padding: '10px 16px' }}>{saving ? 'Encrypting and saving…' : 'Encrypt and save document'}</button>
       </section>
 
       <section className="card" style={{ padding: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>Encrypted documents ({documents.length})</div>
-          <button type="button" className="btn-outline" onClick={refresh} disabled={loading} style={{ padding: '7px 10px', fontSize: 11 }}>Refresh</button>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Encrypted documents ({filterApplicationDocuments(documents, filterApplicationId).length})</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <select aria-label="Filter documents by application" value={filterApplicationId} onChange={event => setFilterApplicationId(event.target.value)} style={{ padding: '7px 9px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)', font: 'inherit', fontSize: 11 }}>
+              <option value="all">All documents</option><option value="unlinked">Not linked</option>
+              {applications.map(application => <option key={application.id} value={application.id}>{application.role} · {application.company}</option>)}
+            </select>
+            <button type="button" className="btn-outline" onClick={refresh} disabled={loading} style={{ padding: '7px 10px', fontSize: 11 }}>Refresh</button>
+          </div>
         </div>
         {loading ? <div role="status" style={{ color: 'var(--text3)', fontSize: 13 }}>Reading this browser's vault…</div>
           : error ? <div role="alert" style={{ color: 'var(--red)', fontSize: 13 }}>{error}</div>
-            : documents.length === 0 ? <div style={{ color: 'var(--text3)', fontSize: 13 }}>No documents saved yet. Your first encrypted document will appear here.</div>
+            : filterApplicationDocuments(documents, filterApplicationId).length === 0 ? <div style={{ color: 'var(--text3)', fontSize: 13 }}>{documents.length ? 'No documents match this application filter.' : 'No documents saved yet. Your first encrypted document will appear here.'}</div>
               : <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                {documents.map(record => <div key={record.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: 12, border: '1px solid var(--border)', borderRadius: 8 }}>
+                {filterApplicationDocuments(documents, filterApplicationId).map(record => <div key={record.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: 12, border: '1px solid var(--border)', borderRadius: 8 }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 650, overflowWrap: 'anywhere' }}>Encrypted document</div>
                     <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 4 }}>{formatBytes(record.size)} · {new Date(record.createdAt).toLocaleDateString()}</div>
                     <div style={{ color: 'var(--green)', fontSize: 10, marginTop: 4 }}>Filename and contents encrypted with AES-256-GCM</div>
+                    <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 4 }}>{record.applicationLabel ? 'Linked to ' + record.applicationLabel : 'Not linked to an application'}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 7 }}>
                     <button type="button" className="btn-outline" onClick={() => downloadDocument(record)} style={{ padding: '7px 10px', fontSize: 11 }}>Unlock & download</button>
