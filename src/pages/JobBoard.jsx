@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   REMOTIVE_API, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
   getJobTypes, normalizeRemoteJobs,
@@ -32,7 +32,7 @@ export default function JobBoard() {
   const [type, setType] = useState('all');
   const [selected, setSelected] = useState(null);
 
-  async function loadJobs(force = false) {
+  const loadJobs = useCallback(async (force = false) => {
     const cached = readCache();
     if (!force && cached) {
       setJobs(cached.jobs);
@@ -55,7 +55,7 @@ export default function JobBoard() {
       setLastUpdated(fetchedAt);
     } catch (err) {
       setError(err.message || 'Could not load jobs right now.');
-      if (!jobs.length) setJobs([]);
+      // Keep any previously loaded listings visible when refresh fails.
     } finally {
       setLoading(false);
     }
