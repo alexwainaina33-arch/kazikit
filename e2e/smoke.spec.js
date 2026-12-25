@@ -13,6 +13,17 @@ test.describe('KaziKit browser smoke tests', () => {
     await expect(page.getByRole('link', { name: 'Sign up free' })).toHaveAttribute('href', '/signup')
   })
 
+  test('forgot-password control opens and closes the reset form', async ({ page }) => {
+    await page.goto('/login')
+
+    await page.getByRole('button', { name: 'Forgot password?' }).click()
+    await expect(page.getByText('Reset your password')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Send reset instructions' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Back to log in' }).click()
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()
+  })
+
   test('signup page renders all accessible registration fields', async ({ page }) => {
     await page.goto('/signup')
 
