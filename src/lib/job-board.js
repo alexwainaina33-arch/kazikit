@@ -1,5 +1,5 @@
 export const JOBICY_API = 'https://jobicy.com/api/jobs?count=100&geo=apac,emea,anywhere';
-export const JOBICY_SOURCE = 'Jobicy';
+export const REMOTE_OK_API = 'https://remoteok.com/api';
 
 function cleanText(value) {
   return String(value ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/\s+/g, ' ').trim();
@@ -18,19 +18,20 @@ function salaryText(raw) {
   return [currency, range, period].filter(Boolean).join(' ');
 }
 
-export function normalizeRemoteJob(raw) {
+export function normalizeJobicyJob(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const id = raw.id == null ? '' : String(raw.id);
+  const sourceId = raw.id == null ? '' : String(raw.id);
   const url = String(raw.url ?? '');
   const title = cleanText(raw.jobTitle);
   const company = cleanText(raw.companyName) || 'Employer not disclosed';
-  if (!id || !title || !/^https:\/\/jobicy\.com\//i.test(url)) return null;
+  if (!sourceId || !title || !/^https:\/\/jobicy\.com\//i.test(url)) return null;
   const date = raw.pubDate ? new Date(raw.pubDate) : null;
   const categories = Array.isArray(raw.jobIndustry) ? raw.jobIndustry.map(cleanText).filter(Boolean) : [];
   const types = Array.isArray(raw.jobType) ? raw.jobType.map(cleanText).filter(Boolean) : [];
   return {
-    id,
-    source: JOBICY_SOURCE,
+    id: `jobicy-${sourceId}`,
+    sourceId,
+    source: 'Jobicy',
     title,
     company,
     url,
@@ -43,6 +44,36 @@ export function normalizeRemoteJob(raw) {
     description: cleanText(raw.jobExcerpt || raw.jobDescription),
     tags: [...new Set([...categories, ...(Array.isArray(raw.jobLevelSlugs) ? raw.jobLevelSlugs : [])].map(cleanText).filter(Boolean))],
     expiryDate: raw.expiryDate || null,
+    verified: null,
+  };
+}
+
+export function normalizeRemoteOkJob(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const sourceId = raw.id == null ? '' : String(raw.id);
+  const url = String(raw.url || raw.apply_url || '');
+  const title = cleanText(raw.position);
+  const company = cleanText(raw.company);
+  if (!sourceId || !title || !company || !/^https:\/\/(www\.)?remoteok\.com\//i.test(url)) return null;
+  const date = raw.date ? new Date(raw.date) : null;
+  const tags = Array.isArray(raw.tags) ? raw.tags.map(cleanText).filter(Boolean) : [];
+  return {
+    id: `remoteok-${sourceId}`,
+    sourceId,
+    source: 'Remote OK',
+    title,
+    company,
+    url,
+    category: 'Remote roles',
+    jobType: 'Not specified',
+    location: cleanText(raw.location) || 'Location not specified',
+    level: 'Not specified',
+    salary: '',
+    publishedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
+    description: cleanText(raw.description),
+    tags,
+    expiryDate: null,
+    verified: raw.verified === true,
   };
 }
 
@@ -50,9 +81,25 @@ export function normalizeRemoteJobs(payload) {
   const jobs = Array.isArray(payload?.jobs) ? payload.jobs : [];
   const unique = new Map();
   for (const raw of jobs) {
-    const job = normalizeRemoteJob(raw);
+    const job = normalizeJobicyJob(raw);
     if (job) unique.set(job.id, job);
   }
+  return [...unique.values()];
+}
+
+export function normalizeRemoteOkJobs(payload) {
+  if (!Array.isArray(payload)) return [];
+  const unique = new Map();
+  for (const raw of payload) {
+    const job = normalizeRemoteOkJob(raw);
+    if (job) unique.set(job.id, job);
+  }
+  return [...unique.values()];
+}
+
+export function combineJobFeeds(jobicyPayload, remoteOkPayload) {
+  const combined = [...normalizeRemoteJobs(jobicyPayload), ...normalizeRemoteOkJobs(remoteOkPayload)];
+  const unique = new Map(combined.map(job => [job.id, job]));
   return [...unique.values()].sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
 }
 
@@ -64,7 +111,7 @@ export function filterRemoteJobs(jobs, { search = '', category = 'all', location
     if (category !== 'all' && !job.category.split(' · ').includes(category)) return false;
     if (type !== 'all' && !job.jobType.toLocaleLowerCase().split(' · ').includes(type)) return false;
     const place = job.location.toLocaleLowerCase();
-    if (location === 'kenya' && !/(kenya|africa|emea|apac|anywhere|worldwide|global)/i.test(place)) return false;
+    if (location === 'kenya' && !/(kenya|africa|emea|anywhere|worldwide|global)/i.test(place)) return false;
     if (location === 'worldwide' && !/(anywhere|worldwide|global)/i.test(place)) return false;
     return true;
   });
