@@ -122,16 +122,48 @@ export function getJobSources(jobs) {
     .sort((a, b) => a.localeCompare(b));
 }
 
+export function normalizeJobSearchText(value) {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .toLocaleLowerCase()
+    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+    .trim();
+}
+
+export function scoreJobSearchRelevance(job = {}, search = '') {
+  const terms = normalizeJobSearchText(search).split(/\\s+/).filter(Boolean);
+  if (!terms.length) return 0;
+  const fields = [
+    { value: job.title, weight: 6 },
+    { value: job.company, weight: 4 },
+    { value: job.tags, weight: 4 },
+    { value: job.category, weight: 3 },
+    { value: job.level, weight: 2 },
+    { value: job.location, weight: 2 },
+    { value: job.jobType, weight: 2 },
+    { value: job.description, weight: 1 },
+  ];
+  const normalized = fields.map(field => ({
+    weight: field.weight,
+    text: normalizeJobSearchText(Array.isArray(field.value) ? field.value.join(' ') : field.value),
+  }));
+  if (!terms.every(term => normalized.some(field => field.text.includes(term)))) return 0;
+  return terms.reduce((total, term) => {
+    const best = Math.max(...normalized.map(field => field.text.includes(term) ? field.weight : 0));
+    return total + best;
+  }, 0);
+}
+
 export function filterRemoteJobs(jobs, { search = '', category = 'all', location = 'all', type = 'all', source = 'all', workplace = 'all' } = {}) {
-  const term = String(search).trim().toLocaleLowerCase();
+  const terms = normalizeJobSearchText(search).split(/\\s+/).filter(Boolean);
   return jobs.filter(job => {
-    const searchable = [job.title, job.company, job.category, job.location, job.level, job.description, ...job.tags].join(' ').toLocaleLowerCase();
-    if (term && !searchable.includes(term)) return false;
-    if (category !== 'all' && !job.category.split(' · ').includes(category)) return false;
-    if (type !== 'all' && !job.jobType.toLocaleLowerCase().split(' · ').includes(type)) return false;
+    if (terms.length && scoreJobSearchRelevance(job, search) === 0) return false;
+    if (category !== 'all' && !String(job.category || '').split(' · ').includes(category)) return false;
+    if (type !== 'all' && !String(job.jobType || '').toLocaleLowerCase().split(' · ').includes(type)) return false;
     if (source !== 'all' && String(job.source || '').toLocaleLowerCase() !== String(source).toLocaleLowerCase()) return false;
     if (workplace !== 'all' && classifyWorkplace(job).status !== workplace) return false;
-    const place = job.location.toLocaleLowerCase();
+    const place = String(job.location || '').toLocaleLowerCase();
     if (location === 'kenya' && !/(kenya|africa|emea|anywhere|worldwide|global)/i.test(place)) return false;
     if (location === 'worldwide' && !/(anywhere|worldwide|global)/i.test(place)) return false;
     return true;
