@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   readApplicationIntelligence, writeApplicationIntelligence,
-  addApplicationActivity, getFollowUpState, getFollowUpQueue,
+  addApplicationActivity, getFollowUpState, getFollowUpQueue, completeApplicationFollowUp,
 } from '../src/lib/application-intelligence.js';
 
 test('legacy plain-text notes remain readable and are preserved when upgraded', () => {
@@ -60,4 +60,29 @@ test('follow-up queue orders due dates and excludes closed outcomes', () => {
     { id: 'none', status: 'applied', notes: 'Old note' },
   ];
   assert.deepEqual(getFollowUpQueue(apps, '2026-12-25').map(app => app.id), ['earlier', 'later']);
+});
+
+test('completing a follow-up clears its due date and next action while preserving notes and logging activity', () => {
+  const original = writeApplicationIntelligence({
+    notes: 'Recruiter asked for a portfolio link.',
+    contact_email: 'hr@example.com',
+    follow_up_date: '2026-12-25',
+    activity: [{ message: 'Application created', at: '2026-12-20T09:00:00.000Z' }],
+  });
+  const result = completeApplicationFollowUp(original, 'Email recruiter with portfolio', '2026-12-25T10:00:00.000Z');
+  const details = readApplicationIntelligence(result.notes);
+  assert.equal(result.next_action, '');
+  assert.equal(details.notes, 'Recruiter asked for a portfolio link.');
+  assert.equal(details.contact_email, 'hr@example.com');
+  assert.equal(details.follow_up_date, '');
+  assert.deepEqual(details.activity.map(item => item.message), [
+    'Application created',
+    'Completed follow-up: Email recruiter with portfolio',
+  ]);
+});
+
+test('completion handles a missing action with a safe default', () => {
+  const result = completeApplicationFollowUp('Plain text note', '');
+  assert.equal(result.next_action, '');
+  assert.equal(readApplicationIntelligence(result.notes).activity.at(-1).message, 'Completed follow-up: Scheduled follow-up');
 });
