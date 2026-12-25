@@ -30,24 +30,14 @@ export default function CoverLetter() {
   const [purchaseError, setPurchaseError] = useState(false)
   const [paying, setPaying]         = useState(false)
   const [copied, setCopied]         = useState(false)
-  const [wordCount, setWordCount]   = useState(0)
 
   // Load the candidate CV and their purchase history independently.
   useEffect(() => {
     let cancelled = false
-    setCvData(null)
-    setPurchases([])
-    setPaid(false)
-    setPurchaseVerified(false)
-    setLetter('')
-    setLetterToken('')
-    setFitReport(null)
     pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
       .then(record => { if (!cancelled) setCvData(record) })
       .catch(() => { if (!cancelled) setCvData(null) })
 
-    setPurchaseLoading(true)
-    setPurchaseError(false)
     pb.collection('kk_subscriptions').getList(1, 100, {
       filter: `user = "${user.id}"`, sort: '-created',
     }).then(result => {
@@ -60,10 +50,6 @@ export default function CoverLetter() {
 
     return () => { cancelled = true }
   }, [user.id])
-
-  useEffect(() => {
-    if (letter) setWordCount(letter.trim().split(/\s+/).length)
-  }, [letter])
 
   // Generate with KaziKit Career Intelligence
   const generate = async () => {
@@ -104,6 +90,7 @@ export default function CoverLetter() {
     }
   }
 
+  const wordCount = letter.trim() ? letter.trim().split(/\s+/).length : 0
   const hasPaidAccess = paid || purchaseVerified || hasActiveEntitlement(purchases, 'cover_letter')
 
   // Pay for download only after purchase history has been checked.
