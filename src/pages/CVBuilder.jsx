@@ -82,6 +82,7 @@ export default function CVBuilder() {
   const { user } = useAuth()
   const [cv, setCv]         = useState(EMPTY)
   const [cvId, setCvId]     = useState(null)
+  const [workingCopy, setWorkingCopy] = useState(null)
   const [preview, setPreview] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState('summary')
@@ -135,23 +136,39 @@ export default function CVBuilder() {
     return () => { cancelled = true }
   }, [user.id])
 
-  // Load saved CV
+  // Load the saved profile, or open a selected application snapshot as a working copy.
   useEffect(() => {
+    let restore = null;
+    try {
+      const raw = window.sessionStorage.getItem('kazikit:cv-working-copy');
+      if (raw) {
+        restore = JSON.parse(raw);
+        window.sessionStorage.removeItem('kazikit:cv-working-copy');
+        if (!restore?.content || typeof restore.content !== 'object' || !restore.content.full_name) restore = null;
+      }
+    } catch {
+      window.sessionStorage.removeItem('kazikit:cv-working-copy');
+      restore = null;
+    }
+    if (restore) setWorkingCopy(restore);
+
     pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`).then(r => {
       setCvId(r.id)
       setCv({
-        ...EMPTY, ...r,
-        experience:     r.experience?.length     ? r.experience     : EMPTY.experience,
-        education:      r.education?.length      ? r.education      : EMPTY.education,
-        skills:         r.skills?.length         ? r.skills         : [],
-        certifications: r.certifications?.length ? r.certifications : EMPTY.certifications,
-        languages:      r.languages?.length      ? r.languages      : EMPTY.languages,
-        achievements:   r.achievements?.length   ? r.achievements   : EMPTY.achievements,
-        referees:       r.referees?.length       ? r.referees       : EMPTY.referees,
-        sectionOrder:   r.sectionOrder?.length   ? r.sectionOrder   : [...DEFAULT_ORDER],
-        hiddenSections: r.hiddenSections         ? r.hiddenSections : [],
+        ...EMPTY, ...r, ...(restore ? restore.content : {}),
+        experience: (restore?.content?.experience || r.experience)?.length ? (restore?.content?.experience || r.experience) : EMPTY.experience,
+        education: (restore?.content?.education || r.education)?.length ? (restore?.content?.education || r.education) : EMPTY.education,
+        skills: restore?.content?.skills || r.skills || [],
+        certifications: (restore?.content?.certifications || r.certifications)?.length ? (restore?.content?.certifications || r.certifications) : EMPTY.certifications,
+        languages: (restore?.content?.languages || r.languages)?.length ? (restore?.content?.languages || r.languages) : EMPTY.languages,
+        achievements: (restore?.content?.achievements || r.achievements)?.length ? (restore?.content?.achievements || r.achievements) : EMPTY.achievements,
+        referees: (restore?.content?.referees || r.referees)?.length ? (restore?.content?.referees || r.referees) : EMPTY.referees,
+        sectionOrder: (restore?.content?.sectionOrder || r.sectionOrder)?.length ? (restore?.content?.sectionOrder || r.sectionOrder) : [...DEFAULT_ORDER],
+        hiddenSections: restore?.content?.hiddenSections || r.hiddenSections || [],
       })
-    }).catch(() => {})
+    }).catch(() => {
+      if (restore) setCv({ ...EMPTY, ...restore.content });
+    })
   }, [user.id])
 
   // Helpers
@@ -192,7 +209,8 @@ export default function CVBuilder() {
       const d = {...cv, user: user.id}
       if (cvId) await pb.collection('kk_cvs').update(cvId, d)
       else { const r = await pb.collection('kk_cvs').create(d); setCvId(r.id) }
-      toast.success('CV saved!')
+      toast.success(workingCopy ? 'Working copy saved to your main CV profile. The application snapshot remains unchanged.' : 'CV saved!')
+      if (workingCopy) setWorkingCopy(null)
     } catch { toast.error('Could not save') } finally { setSaving(false) }
   }
 
@@ -286,6 +304,15 @@ export default function CVBuilder() {
           </button>
         </div>
       </div>
+
+      {workingCopy && (
+        <section role="status" aria-label="Application CV working copy" style={{ border: '1px solid var(--ochre)', background: 'var(--surface2)', borderRadius: 9, padding: 12, marginBottom: 14 }}>
+          <strong style={{ fontSize: 13 }}>Editing a copy of application CV v{workingCopy.version || 'saved'}</strong>
+          <p style={{ fontSize: 12, color: 'var(--text2)', margin: '5px 0 0' }}>
+            {workingCopy.application?.role || 'This role'}{workingCopy.application?.company ? ` at ${workingCopy.application.company}` : ''}. Saving here updates your main CV profile; the original application snapshot stays unchanged. Return to Applications and save a new snapshot to preserve this edited version.
+          </p>
+        </section>
+      )}
 
       <div style={{display:'grid', gridTemplateColumns: preview ? '1fr' : '1fr 1.2fr', gap:16, alignItems:'start'}}>
 
