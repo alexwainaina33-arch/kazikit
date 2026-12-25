@@ -2,6 +2,7 @@
 import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
 import { verifyPurchase } from '../api/server'
 import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
+import { analyseCvReadiness } from '../lib/cv-readiness.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -84,6 +85,8 @@ export default function CVBuilder() {
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState('summary')
   const [ski, setSki]       = useState('')
+  const [targetJobDescription, setTargetJobDescription] = useState('')
+  const readiness = analyseCvReadiness(cv, targetJobDescription)
   const [purchases, setPurchases] = useState([])
   const [purchaseLoading, setPurchaseLoading] = useState(true)
   const [purchaseError, setPurchaseError] = useState(false)
@@ -331,6 +334,48 @@ export default function CVBuilder() {
                 <Fld label="Location"><input style={inp} value={cv.location} onChange={e=>s('location',e.target.value)} placeholder="Nairobi, Kenya" /></Fld>
                 <Fld label="LinkedIn"><input style={inp} value={cv.linkedin} onChange={e=>s('linkedin',e.target.value)} placeholder="linkedin.com/in/jane" /></Fld>
               </div>
+            </div>
+
+            {/* CV READINESS COACH */}
+            <div style={{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:12,padding:14}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:8}}>
+                <div>
+                  <div style={{fontSize:13,fontWeight:800}}>🎯 CV Readiness Coach</div>
+                  <div style={{fontSize:11,color:'var(--text3)',marginTop:3}}>Practical checks based on the information you provide.</div>
+                </div>
+                <div style={{textAlign:'right',flexShrink:0}}>
+                  <div style={{fontSize:24,fontWeight:800,color:readiness.score>=85?'var(--green)':readiness.score>=65?'var(--amber)':'var(--text)'}}>{readiness.score}/100</div>
+                  <div style={{fontSize:10,color:'var(--text3)'}}>{readiness.grade}</div>
+                </div>
+              </div>
+              <div style={{height:8,background:'var(--surface2)',borderRadius:8,overflow:'hidden',marginBottom:10}}>
+                <div role="progressbar" aria-label="CV readiness score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={readiness.score} style={{height:'100%',width:`${readiness.score}%`,background:'var(--green)',borderRadius:8,transition:'width .2s'}} />
+              </div>
+              <div style={{fontSize:11,fontWeight:700,marginBottom:6}}>Priority improvements ({readiness.missing.length})</div>
+              {readiness.missing.length ? (
+                <div style={{display:'grid',gap:6,marginBottom:12}}>
+                  {readiness.missing.slice(0,5).map(item=>(
+                    <div key={item.id} style={{display:'flex',gap:7,alignItems:'flex-start',fontSize:11,color:'var(--text2)',lineHeight:1.45}}>
+                      <span style={{color:'var(--amber)',fontWeight:800}}>•</span><span><strong>{item.label}:</strong> {item.advice}</span>
+                    </div>
+                  ))}
+                  {readiness.missing.length>5&&<div style={{fontSize:10,color:'var(--text3)'}}>Plus {readiness.missing.length-5} more improvement areas.</div>}
+                </div>
+              ) : <div style={{fontSize:11,color:'var(--green)',marginBottom:12}}>All core checks passed. Keep your details accurate and tailored.</div>}
+              <div style={{borderTop:'1px solid var(--border)',paddingTop:10}}>
+                <label style={{fontSize:11,fontWeight:700,display:'block',marginBottom:5}}>Compare with a target job description (optional)</label>
+                <textarea value={targetJobDescription} onChange={e=>setTargetJobDescription(e.target.value)} rows={4} maxLength={12000} placeholder="Paste the job description here to see which important terms already appear in your CV." style={{...inp,resize:'vertical',lineHeight:1.5}} />
+                {readiness.keywordMatch===null ? (
+                  <div style={{fontSize:10,color:'var(--text3)',marginTop:5}}>Keyword comparison is separate from the readiness score. Paste a job description to begin.</div>
+                ) : (
+                  <div style={{marginTop:8,padding:9,borderRadius:8,background:'var(--surface2)'}}>
+                    <div style={{fontSize:12,fontWeight:700,marginBottom:4}}>Keyword coverage: {readiness.keywordMatch}%</div>
+                    <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5}}>Found {readiness.matchedKeywords.length} of {readiness.keywordCount} distinct terms in your CV text. Add only terms that truthfully describe your experience.</div>
+                    {readiness.missingKeywords.length>0&&<div style={{fontSize:10,color:'var(--text2)',marginTop:5}}><strong>Not found:</strong> {readiness.missingKeywords.slice(0,12).join(', ')}</div>}
+                  </div>
+                )}
+              </div>
+              <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:9}}>This is a guidance checklist, not an ATS score or a guarantee of shortlisting. It does not invent qualifications or measure how an employer's software ranks CVs.</div>
             </div>
 
             {/* Section manager — DRAG TO REORDER */}
