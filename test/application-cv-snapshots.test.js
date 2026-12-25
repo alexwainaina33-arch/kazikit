@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   APPLICATION_CV_SNAPSHOT_LIMITS,
   createApplicationCvSnapshot,
+  prepareApplicationCvWorkingCopy,
   readApplicationIntelligence,
   writeApplicationIntelligence,
 } from '../src/lib/application-intelligence.js';
@@ -63,4 +64,26 @@ test('CV snapshot metadata survives ordinary application intelligence edits', ()
   const updated = writeApplicationIntelligence({ ...details, notes: 'Updated recruiter note' });
   assert.equal(readApplicationIntelligence(updated).cv_versions.length, 1);
   assert.equal(readApplicationIntelligence(updated).cv_versions[0].content.full_name, 'Amina Njeri');
+});
+
+test('application CV versions can be opened as safe editable working copies', () => {
+  const notes = createApplicationCvSnapshot('', cv(), '2026-12-25T09:00:00.000Z');
+  const snapshot = readApplicationIntelligence(notes).cv_versions[0];
+  const workingCopy = prepareApplicationCvWorkingCopy(snapshot);
+  assert.equal(workingCopy.version, 1);
+  assert.equal(workingCopy.content.full_name, 'Amina Njeri');
+  assert.equal(workingCopy.content.job_title, 'Accounts Assistant');
+  assert.equal('photo' in workingCopy.content, false);
+  assert.equal('user' in workingCopy.content, false);
+  assert.equal('id' in workingCopy.content, false);
+  assert.notEqual(workingCopy.content.experience, cv().experience);
+});
+
+test('application CV working-copy preparation rejects malformed or oversized snapshots', () => {
+  assert.throws(() => prepareApplicationCvWorkingCopy(null), TypeError);
+  assert.throws(() => prepareApplicationCvWorkingCopy({ content: { full_name: ' ' } }), TypeError);
+  assert.throws(() => prepareApplicationCvWorkingCopy({
+    version: 1,
+    content: { full_name: 'Candidate', summary: 'x'.repeat(APPLICATION_CV_SNAPSHOT_LIMITS.maxSnapshotChars) },
+  }), RangeError);
 });
