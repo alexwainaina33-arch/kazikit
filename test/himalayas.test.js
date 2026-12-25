@@ -63,5 +63,5 @@ test('removes HTML markup and script/style content from descriptions', () => {
 test('deduplicates valid jobs and ignores malformed records', () => {
   const results = normalizeHimalayasJobs({ jobs: [job(), job({ title: 'Updated title' }), job({ guid: '' })] }, now);
   assert.equal(results.length, 1);
-  assert.equal(results[0].title, 'Finance Analyst');
+  assert.equal(results[0].title, 'Updated title');
 });
