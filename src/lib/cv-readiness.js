@@ -43,7 +43,7 @@ export function analyseCvReadiness(cv = {}, jobDescription = '') {
   ];
 
   const score = checks.reduce((total, check) => total + (check.passed ? check.points : 0), 0);
-  const missing = checks.filter(check => !check.passed);
+  const missing = checks.filter(check => !check.passed).sort((a, b) => b.points - a.points);
   const cvText = [
     cv.job_title, cv.summary, ...skills,
     ...experience.flatMap(item => [item.role, item.company, item.description]),
