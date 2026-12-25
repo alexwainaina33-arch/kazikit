@@ -18,9 +18,9 @@ export function classifyJobEligibility(job = {}) {
     return { status: 'worldwide', label: 'Worldwide stated', detail: 'The listing uses worldwide or anywhere language. Confirm any country exclusions and time-zone requirements on the employer’s page.' };
   }
   if (RESTRICTED_TERMS.test(combined) || restrictions.length) {
-    return { status: 'restricted', label: 'Location restrictions', detail: \`The source lists geographic limits: \${combined}. Check whether your country or work location is accepted.\` };
+    return { status: 'restricted', label: 'Location restrictions', detail: `The source lists geographic limits: ${combined}. Check whether your country or work location is accepted.` };
   }
-  return { status: 'location-specific', label: 'Location specified', detail: \`The listing names a location (\${combined}) but does not clearly state whether applicants elsewhere are accepted.\` };
+  return { status: 'location-specific', label: 'Location specified', detail: `The listing names a location (${combined}) but does not clearly state whether applicants elsewhere are accepted.` };
 }
 
 export function getJobFreshness(job = {}, now = Date.now()) {
@@ -30,9 +30,9 @@ export function getJobFreshness(job = {}, now = Date.now()) {
   }
   const ageDays = Math.max(0, Math.floor((now - published) / 86400000));
   if (ageDays <= 3) return { status: 'fresh', label: 'Posted recently', ageDays };
-  if (ageDays <= 14) return { status: 'recent', label: \`\${ageDays} days old\`, ageDays };
-  if (ageDays <= 30) return { status: 'aging', label: \`\${ageDays} days old\`, ageDays };
-  return { status: 'stale', label: \`\${ageDays} days old\`, ageDays };
+  if (ageDays <= 14) return { status: 'recent', label: `${ageDays} days old`, ageDays };
+  if (ageDays <= 30) return { status: 'aging', label: `${ageDays} days old`, ageDays };
+  return { status: 'stale', label: `${ageDays} days old`, ageDays };
 }
 
 export function scoreJobListing(job = {}, now = Date.now()) {
