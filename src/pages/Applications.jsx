@@ -306,13 +306,6 @@ export default function Applications() {
         </select>
         <div style={{ fontSize: 12, color: 'var(--text3)' }}>{filtered.length} shown</div>
       </div>
-        <input aria-label="Search applications" style={{ ...inputStyle, width: 240, flex: '1 1 200px' }} placeholder="Search company, role or contact…" value={search} onChange={event => setSearch(event.target.value)} />
-        <select aria-label="Filter by status" style={{ ...inputStyle, width: 170, flex: '0 1 170px' }} value={filter} onChange={event => setFilter(event.target.value)}>
-          <option value="all">All statuses</option>
-          {STATUSES.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
-        </select>
-        <div style={{ fontSize: 12, color: 'var(--text3)' }}>{filtered.length} shown</div>
-      </div>
 
       {loading ? (
         <div className="card" style={{ padding: 30, textAlign: 'center', color: 'var(--text2)' }}>Loading your applications…</div>
