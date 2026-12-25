@@ -27,6 +27,7 @@ export function readApplicationIntelligence(raw = '') {
       job_source: typeof parsed.job_source === 'string' ? parsed.job_source.slice(0, 100) : '',
       ...(typeof parsed.cover_letter === 'string' ? { cover_letter: parsed.cover_letter.slice(0, 20000) } : {}),
       ...(typeof parsed.cover_letter_saved_at === 'string' ? { cover_letter_saved_at: parsed.cover_letter_saved_at.slice(0, 40) } : {}),
+      cv_versions: sanitizeCvVersions(parsed.cv_versions),
       activity: Array.isArray(parsed.activity)
         ? parsed.activity.filter(item => item && typeof item.message === 'string' && typeof item.at === 'string')
             .slice(-100)
@@ -48,6 +49,7 @@ export function writeApplicationIntelligence(value = {}) {
     job_source: String(value.job_source ?? '').slice(0, 100),
     ...(typeof value.cover_letter === 'string' && value.cover_letter ? { cover_letter: value.cover_letter.slice(0, 20000) } : {}),
     ...(typeof value.cover_letter_saved_at === 'string' && value.cover_letter_saved_at ? { cover_letter_saved_at: value.cover_letter_saved_at.slice(0, 40) } : {}),
+    cv_versions: sanitizeCvVersions(value.cv_versions),
   };
   return PREFIX + JSON.stringify(clean);
 }
@@ -126,3 +128,53 @@ export function saveApplicationCoverLetter(rawNotes, letter, at = new Date().toI
   const updated = writeApplicationIntelligence({ ...current, cover_letter: content, cover_letter_saved_at: at });
   return addApplicationActivity(updated, 'Cover letter saved to this application', at);
 }
+
+
+const MAX_CV_VERSIONS = 3;
+const MAX_CV_SNAPSHOT_CHARS = 40000;
+const CV_SNAPSHOT_FIELDS = [
+  'full_name', 'job_title', 'email', 'phone', 'location', 'linkedin', 'website',
+  'summary', 'experience', 'education', 'skills', 'certifications', 'languages',
+  'achievements', 'referees', 'refereesOnRequest', 'template', 'sectionOrder',
+  'hiddenSections', 'accentColor',
+];
+
+function sanitizeCvVersions(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter(item =>
+    item && Number.isInteger(item.version) && item.version > 0 &&
+    typeof item.created_at === 'string' && item.content &&
+    typeof item.content === 'object' && !Array.isArray(item.content),
+  ).slice(-MAX_CV_VERSIONS).map(item => ({
+    version: item.version,
+    created_at: item.created_at.slice(0, 40),
+    content: item.content,
+  }));
+}
+
+export function createApplicationCvSnapshot(rawNotes, cv, at = new Date().toISOString()) {
+  if (!cv || typeof cv !== 'object' || !String(cv.full_name ?? '').trim()) {
+    throw new TypeError('Save a CV with your full name before creating an application snapshot');
+  }
+  const content = {};
+  for (const field of CV_SNAPSHOT_FIELDS) {
+    if (cv[field] !== undefined) content[field] = cv[field];
+  }
+  const serialized = JSON.stringify(content);
+  if (serialized.length > MAX_CV_SNAPSHOT_CHARS) {
+    throw new RangeError('This CV is too large for an application snapshot. Shorten its content and try again.');
+  }
+  const current = readApplicationIntelligence(rawNotes);
+  const version = (current.cv_versions.at(-1)?.version || 0) + 1;
+  const snapshot = { version, created_at: at, content: JSON.parse(serialized) };
+  const updated = writeApplicationIntelligence({
+    ...current,
+    cv_versions: [...current.cv_versions, snapshot].slice(-MAX_CV_VERSIONS),
+  });
+  return addApplicationActivity(updated, `CV snapshot v${version} saved to this application (profile photo excluded)`, at);
+}
+
+export const APPLICATION_CV_SNAPSHOT_LIMITS = {
+  maxVersions: MAX_CV_VERSIONS,
+  maxSnapshotChars: MAX_CV_SNAPSHOT_CHARS,
+};
