@@ -95,8 +95,6 @@ export default function Applications() {
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setLoadError(false)
     pb.collection('kk_applications')
       .getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' })
       .then(result => { if (active) setApps(result.items) })
