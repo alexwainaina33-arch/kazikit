@@ -1,3 +1,5 @@
+import { readApplicationIntelligence } from './application-intelligence.js';
+
 const TERMINAL = new Set(['offer', 'rejected', 'ghosted']);
 
 function validDate(value) {
