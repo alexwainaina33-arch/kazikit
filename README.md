@@ -76,6 +76,9 @@ Never commit real values. The PocketBase superuser is highly privileged: use a d
 - `lib/payment-validation.js` — pure payment request and Paystack transaction validation rules.
 - `lib/cover-letter-validation.js` — pure AI request validation and supported writing tones.
 - `lib/career-intelligence/cover-letter.js` — CV-to-job requirement matching, evidence selection and rule-based cover-letter generation.
+- `lib/career-intelligence/interview.js` — job-focused interview question generation, CV evidence mapping, STAR-L answer frameworks and answer-structure checks.
+- `src/pages/CareerAnalysis.jsx` — interactive CV-to-vacancy fit and gap analysis with locally saved, downloadable reports.
+- `src/pages/InterviewPrep.jsx` — personalised interview practice using the candidate's saved CV and target job description.
 - `api/cover-letter.js` — authenticated Career Intelligence endpoint using the user's saved CV.
 - `api/payments/verify.js` — verifies Paystack transactions before writing entitlements to PocketBase.
 - `src/context/AuthContext.jsx` — authentication state and account actions.
@@ -108,7 +111,7 @@ npm run lint
 npm run build
 ```
 
-GitHub Actions runs dependency auditing, automated tests, ESLint and a production build for pull requests and the portfolio branch. Dependabot proposes weekly npm and GitHub Actions updates. Current unit tests cover payment reference ownership, transaction status/currency/amount validation, and cover-letter input constraints. Integration tests for authentication, CV persistence, payment idempotency and AI failure cases remain future work.
+GitHub Actions runs dependency auditing, automated tests, ESLint and a production build for pull requests and the portfolio branch. Dependabot proposes weekly npm and GitHub Actions updates. Current unit tests cover payment reference ownership, transaction status/currency/amount validation, cover-letter input constraints, CV-to-job evidence matching, interview question generation and STAR-L answer structure. Integration tests for authentication, CV persistence, payment idempotency and AI failure cases remain future work.
 
 ## Portfolio context
 
