@@ -11,7 +11,7 @@ KaziKit is a Kenya-focused job-application toolkit built with React and PocketBa
 - **Application tracking:** dashboard and workflow for recording, searching, filtering and updating job applications.
 - **Interview preparation:** interview-practice content and paid access options.
 - **AI cover-letter drafting:** combines a saved CV with a job description and selected writing tone through an authenticated server-side Career Intelligence engine. The engine analyses job requirements against saved CV evidence and generates a factual fallback letter without requiring an external AI API.
-- **Account and purchase UI:** registration, login, pricing and purchase-history display.
+- **Account and purchase UI:** registration, login, restored-session checks, password-reset requests, pricing and purchase-history display.
 
 Feature availability and access can depend on the connected PocketBase data and payment configuration.
 
@@ -94,6 +94,8 @@ Never commit real values. The PocketBase superuser is highly privileged: use a d
 CREATE UNIQUE INDEX IF NOT EXISTS idx_kk_subscriptions_paystack_reference
 ON kk_subscriptions (paystack_reference);
 ```
+
+3. **Account sessions and recovery:** the client refreshes a stored PocketBase session before rendering protected routes, clears an expired session, normalises account email addresses and sends password-reset requests through PocketBase. New registrations set email visibility to false. Password-reset delivery still depends on the live PocketBase SMTP/mail configuration. These client checks do not replace server-side collection rules.
 
 3. **PocketBase access rules:** inspect the live collection API rules for kk_users, kk_cvs, kk_subscriptions and application data. Client users must not be able to create or modify paid entitlements. This repository does not contain the live PocketBase schema/rules, so this review remains outstanding.
 4. **Server credentials:** configure all server-only variables in Vercel. Keep AI, Paystack and PocketBase superuser credentials out of frontend variables and source control. Use production keys only after successful test-mode verification.
