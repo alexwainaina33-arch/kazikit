@@ -20,7 +20,7 @@ test('flags vague, first-person and unsupported statements without inventing rep
 
 test('handles blank, paragraph and short descriptions safely', () => {
   assert.equal(analyseExperienceEvidence('').bulletCount, 0);
-  const result = analyseExperienceEvidence('Managed weekly reports. Improved accuracy by 12%.');
+  const result = analyseExperienceEvidence('Managed weekly reports. Accuracy improved by 12%.');
   assert.equal(result.bulletCount, 2);
   assert.ok(result.bullets[1].flags.some(flag => flag.id === 'action-verb'));
 });
