@@ -82,7 +82,14 @@ export default function CVBuilder() {
   const { user } = useAuth()
   const [cv, setCv]         = useState(EMPTY)
   const [cvId, setCvId]     = useState(null)
-  const [workingCopy, setWorkingCopy] = useState(null)
+  const [workingCopy, setWorkingCopy] = useState(() => {
+    try {
+      const restore = JSON.parse(window.sessionStorage.getItem('kazikit:cv-working-copy') || 'null');
+      return workingCopy?.content && typeof restore.content === 'object' && restore.content.full_name ? restore : null;
+    } catch {
+      return null;
+    }
+  })
   const [preview, setPreview] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState('summary')
@@ -138,25 +145,12 @@ export default function CVBuilder() {
 
   // Load the saved profile, or open a selected application snapshot as a working copy.
   useEffect(() => {
-    let restore = null;
-    try {
-      const raw = window.sessionStorage.getItem('kazikit:cv-working-copy');
-      if (raw) {
-        restore = JSON.parse(raw);
-        window.sessionStorage.removeItem('kazikit:cv-working-copy');
-        if (!restore?.content || typeof restore.content !== 'object' || !restore.content.full_name) restore = null;
-      }
-    } catch {
-      window.sessionStorage.removeItem('kazikit:cv-working-copy');
-      restore = null;
-    }
-    if (restore) setWorkingCopy(restore);
-
+    window.sessionStorage.removeItem('kazikit:cv-working-copy');
     pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`).then(r => {
       setCvId(r.id)
       setCv({
-        ...EMPTY, ...r, ...(restore ? restore.content : {}),
-        experience: (restore?.content?.experience || r.experience)?.length ? (restore?.content?.experience || r.experience) : EMPTY.experience,
+        ...EMPTY, ...r, ...(workingCopy ? workingCopy.content : {}),
+        experience: (workingCopy?.content?.experience || r.experience)?.length ? (restore?.content?.experience || r.experience) : EMPTY.experience,
         education: (restore?.content?.education || r.education)?.length ? (restore?.content?.education || r.education) : EMPTY.education,
         skills: restore?.content?.skills || r.skills || [],
         certifications: (restore?.content?.certifications || r.certifications)?.length ? (restore?.content?.certifications || r.certifications) : EMPTY.certifications,
@@ -167,7 +161,7 @@ export default function CVBuilder() {
         hiddenSections: restore?.content?.hiddenSections || r.hiddenSections || [],
       })
     }).catch(() => {
-      if (restore) setCv({ ...EMPTY, ...restore.content });
+      if (workingCopy) setCv({ ...EMPTY, ...workingCopy.content });
     })
   }, [user.id])
 
