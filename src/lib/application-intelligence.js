@@ -25,8 +25,8 @@ export function readApplicationIntelligence(raw = '') {
       job_url: typeof parsed.job_url === 'string' ? parsed.job_url.slice(0, 2000) : '',
       job_description: typeof parsed.job_description === 'string' ? parsed.job_description.slice(0, 30000) : '',
       job_source: typeof parsed.job_source === 'string' ? parsed.job_source.slice(0, 100) : '',
-      cover_letter: typeof parsed.cover_letter === 'string' ? parsed.cover_letter.slice(0, 20000) : '',
-      cover_letter_saved_at: typeof parsed.cover_letter_saved_at === 'string' ? parsed.cover_letter_saved_at.slice(0, 40) : '',
+      ...(typeof parsed.cover_letter === 'string' ? { cover_letter: parsed.cover_letter.slice(0, 20000) } : {}),
+      ...(typeof parsed.cover_letter_saved_at === 'string' ? { cover_letter_saved_at: parsed.cover_letter_saved_at.slice(0, 40) } : {}),
       activity: Array.isArray(parsed.activity)
         ? parsed.activity.filter(item => item && typeof item.message === 'string' && typeof item.at === 'string')
             .slice(-100)
@@ -46,8 +46,8 @@ export function writeApplicationIntelligence(value = {}) {
     job_url: String(value.job_url ?? '').slice(0, 2000),
     job_description: String(value.job_description ?? '').slice(0, 30000),
     job_source: String(value.job_source ?? '').slice(0, 100),
-    cover_letter: String(value.cover_letter ?? '').slice(0, 20000),
-    cover_letter_saved_at: String(value.cover_letter_saved_at ?? '').slice(0, 40),
+    ...(typeof value.cover_letter === 'string' && value.cover_letter ? { cover_letter: value.cover_letter.slice(0, 20000) } : {}),
+    ...(typeof value.cover_letter_saved_at === 'string' && value.cover_letter_saved_at ? { cover_letter_saved_at: value.cover_letter_saved_at.slice(0, 40) } : {}),
   };
   return PREFIX + JSON.stringify(clean);
 }
