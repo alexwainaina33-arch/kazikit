@@ -3,6 +3,7 @@ import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { analyseInterviewTarget, buildAnswerFramework, scorePracticeAnswer } from '../../lib/career-intelligence/interview.js'
+import { parseInterviewJobPrefill } from '../lib/interview-prefill'
 
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18 }
 const field = { width: '100%', border: '1px solid var(--border)', borderRadius: 8, padding: 11, background: 'var(--surface)', color: 'var(--text)', font: 'inherit', fontSize: 14, boxSizing: 'border-box' }
@@ -15,8 +16,7 @@ export default function InterviewPrep() {
   const [cvLoading, setCvLoading] = useState(true)
   const [prefillJob] = useState(() => {
     try {
-      const value = JSON.parse(window.sessionStorage.getItem('kazikit:interview-job') || 'null')
-      return value && typeof value === 'object' ? value : null
+      return parseInterviewJobPrefill(window.sessionStorage.getItem('kazikit:interview-job'))
     } catch { return null }
   })
   const [jobDescription, setJobDescription] = useState(() => typeof prefillJob?.description === 'string' ? prefillJob.description : '')
