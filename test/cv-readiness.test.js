@@ -28,6 +28,7 @@ test('flags missing CV essentials without inventing candidate details', () => {
   assert.equal(result.score, 0);
   assert.ok(result.missing.some(item => item.id === 'name'));
   assert.ok(result.missing.some(item => item.id === 'experience'));
+  assert.equal(result.missing[0].points, 15);
 });
 
 test('scores the builder blank state as zero even when its empty rows and sections exist', () => {
