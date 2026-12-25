@@ -46,7 +46,7 @@ export function analyseCvReadiness(cv = {}, jobDescription = '') {
   const stopWords = WORDS;
   const keywords = [...new Set((textOf(jobDescription).toLowerCase().match(/[a-z][a-z+#.-]{2,}/g) || [])
     .filter(word => !stopWords.has(word) && !/^\d+$/.test(word)))].slice(0, 80);
-  const matchedKeywords = keywords.filter(word => new RegExp(`\\\\b${word.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}\\\\b`, 'i').test(cvText));
+  const cvWords = new Set(cvText.match(/[a-z][a-z+#.-]{2,}/g) || []);\n  const matchedKeywords = keywords.filter(word => cvWords.has(word));
   const keywordMatch = keywords.length ? Math.round(matchedKeywords.length / keywords.length * 100) : null;
 
   return {
