@@ -6,8 +6,8 @@ const goodCv = () => ({
   template: 'modern',
   summary: 'Finance professional with experience in reporting and reconciliations.',
   experience: [
-    { company: 'North Ltd', role: 'Senior Accountant', duration: '2022–2025', description: 'Managed monthly reporting and reconciliations, reducing unresolved balances by 25% through documented review controls.' },
-    { company: 'South Ltd', role: 'Accountant', duration: '2019–2022', description: 'Prepared supplier reconciliations and processed 1,200 monthly transactions while maintaining accurate supporting records.' },
+    { company: 'North Ltd', role: 'Senior Accountant', duration: '2022–2025', description: 'Managed monthly reporting and reconciliations, reducing unresolved balances by 25% through documented review controls each month.' },
+    { company: 'South Ltd', role: 'Accountant', duration: '2019–2022', description: 'Prepared supplier reconciliations and processed 1,200 monthly transactions while maintaining accurate supporting records for the monthly close process.' },
   ],
   skills: ['Excel', 'QuickBooks', 'Reconciliation'],
 });
