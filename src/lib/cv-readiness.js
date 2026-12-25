@@ -2,7 +2,7 @@ const WORDS = new Set(['the','and','for','with','from','that','this','you','your
 
 const textOf = value => typeof value === 'string' ? value.trim() : '';
 const listOf = value => Array.isArray(value) ? value : [];
-const SHORT_TERMS = new Set(['ai', 'bi', 'c#', 'c++', 'go', 'hr', 'it', 'ml', 'qa', 'ui', 'ux']);
+const SHORT_TERMS = new Set(['ai', 'bi', 'c#', 'c++', 'hr', 'ml', 'qa', 'ui', 'ux']);
 const extractTerms = value => (textOf(value).toLowerCase().match(/[a-z][a-z+#.-]{1,}/g) || [])
   .filter(term => term.length >= 3 || SHORT_TERMS.has(term));
 
