@@ -87,8 +87,8 @@ export default function JobBoard() {
     if (!user?.id || trackingId) return;
     setTrackingId(job.id);
     try {
-      const escapeFilter = value => String(value).replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\"');
-      const existing = await pb.collection('kk_applications').getList(1, 1, { filter: `user = \"${escapeFilter(user.id)}\" && company = \"${escapeFilter(job.company)}\" && role = \"${escapeFilter(job.title)}\"` });
+      const existing = await pb.collection('kk_applications').getList(1, 200, { filter: `user = "${user.id}"` });
+      const alreadyTracked = existing.items.some(item => String(item.company).toLocaleLowerCase() === job.company.toLocaleLowerCase() && String(item.role).toLocaleLowerCase() === job.title.toLocaleLowerCase());
       if (existing.items.length) {
         setTrackedIds(current => current.includes(job.id) ? current : [...current, job.id]);
         toast('This job is already in your application tracker');
@@ -105,7 +105,7 @@ export default function JobBoard() {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-        <div><div className="page-title">Find verified remote jobs</div><p className="page-sub">Explore live listings from a named job platform, check location eligibility and apply on the original listing.</p></div>
+        <div><div className="page-title">Find remote jobs</div><p className="page-sub">Explore live listings from a named job platform, check location eligibility and apply on the original listing.</p></div>
         <button className="btn-outline" disabled={loading || !canRefresh} onClick={() => loadJobs(true)} title={canRefresh ? 'Fetch latest listings' : 'Listings refresh automatically every six hours'} style={{ padding: '9px 12px', fontSize: 12 }}>↻ {loading ? 'Loading…' : canRefresh ? 'Refresh jobs' : 'Refresh available in 6 hours'}</button>
       </div>
 
@@ -132,7 +132,7 @@ export default function JobBoard() {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span>{job.salary && <span className="badge badge-green">{job.salary}</span>}</div>
             <p style={{ color: 'var(--text2)', fontSize: 12, lineHeight: 1.55, margin: 0, flex: 1 }}>{job.description.slice(0, 230)}{job.description.length > 230 ? '…' : ''}</p>
             {job.tags.length > 0 && <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{job.tags.slice(0, 5).map(tag => <span key={tag} style={{ padding: '3px 7px', borderRadius: 5, background: 'var(--surface2)', color: 'var(--text3)', fontSize: 10 }}>{tag}</span>)}</div>}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 2 }}><span style={{ color: 'var(--text3)', fontSize: 10 }}>Source: Remotive</span><a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: 'none', padding: '8px 11px', fontSize: 11 }}>View & apply ↗</a></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 7, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 2 }}><span style={{ color: 'var(--text3)', fontSize: 10 }}>Source: Remotive</span><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn-outline" aria-pressed={savedIds.includes(job.id)} onClick={() => toggleSaved(job.id)} style={{ padding: '7px 9px', fontSize: 10 }}>{savedIds.includes(job.id) ? '★ Saved' : '☆ Save'}</button><a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: 'none', padding: '8px 11px', fontSize: 11 }}>View & apply ↗</a></div></div><button type="button" disabled={trackedIds.includes(job.id) || trackingId === job.id} onClick={() => trackApplication(job)} className="btn-outline" style={{ width: '100%', justifyContent: 'center', padding: '7px 9px', fontSize: 11 }}>{trackedIds.includes(job.id) ? '✓ In your application tracker' : trackingId === job.id ? 'Adding…' : 'I applied — add to tracker'}</button>
           </article>)}
         </div>
       )}
