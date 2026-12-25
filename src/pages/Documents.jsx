@@ -27,10 +27,12 @@ async function vaultRequest(mode, operation) {
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, mode)
     const request = operation(transaction.objectStore(STORE_NAME))
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error || new Error('Document vault operation failed'))
-    transaction.oncomplete = () => database.close()
+    let result
+    request.onsuccess = () => { result = request.result }
+    request.onerror = () => { database.close(); reject(request.error || new Error('Document vault operation failed')) }
+    transaction.oncomplete = () => { database.close(); resolve(result) }
     transaction.onerror = () => { database.close(); reject(transaction.error || new Error('Document vault transaction failed')) }
+    transaction.onabort = () => { database.close(); reject(transaction.error || new Error('Document vault transaction was cancelled')) }
   })
 }
 
@@ -158,7 +160,7 @@ export default function Documents() {
               : <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                 {documents.map(record => <div key={record.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: 12, border: '1px solid var(--border)', borderRadius: 8 }}>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 650, overflowWrap: 'anywhere' }}>{record.metadata.name}</div>
+                    <div style={{ fontSize: 13, fontWeight: 650, overflowWrap: 'anywhere' }}>Encrypted document</div>
                     <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 4 }}>{formatBytes(record.size)} · {new Date(record.createdAt).toLocaleDateString()}</div>
                     <div style={{ color: 'var(--green)', fontSize: 10, marginTop: 4 }}>Filename and contents encrypted with AES-256-GCM</div>
                   </div>
