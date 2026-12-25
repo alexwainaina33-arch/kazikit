@@ -1,13 +1,13 @@
 function cleanText(value) {
   return String(value ?? '')
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -21,8 +21,8 @@ function safeUrl(value) {
 }
 
 function formatSalary(raw) {
-  const min = Number(raw.minSalary);
-  const max = Number(raw.maxSalary);
+  const min = raw.minSalary == null || raw.minSalary === '' ? Number.NaN : Number(raw.minSalary);
+  const max = raw.maxSalary == null || raw.maxSalary === '' ? Number.NaN : Number(raw.maxSalary);
   if (!Number.isFinite(min) && !Number.isFinite(max)) return '';
   const number = value => new Intl.NumberFormat('en', { maximumFractionDigits: 0 }).format(value);
   const range = Number.isFinite(min) && Number.isFinite(max)
