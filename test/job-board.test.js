@@ -27,7 +27,7 @@ const remoteOk = (overrides = {}) => ({
 test('normalizes Jobicy fields, attribution and supplied salary information', () => {
   const job = normalizeJobicyJob(jobicy());
   assert.equal(job.title, 'Finance Analyst');
-  assert.equal(job.description, 'Excel & reporting');
+  assert.equal(job.description, 'Excel & reporting Full description');
   assert.equal(job.jobType, 'Full-Time');
   assert.equal(job.source, 'Jobicy');
   assert.equal(job.salary, 'USD 40,000–60,000 yearly');
