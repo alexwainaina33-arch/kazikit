@@ -182,10 +182,11 @@ export default function Applications() {
       const data = {
         ...form,
         notes: writeApplicationIntelligence({
+          ...previousIntelligence,
           notes: form.notes,
           contact_email: form.contact_email,
           follow_up_date: form.follow_up_date,
-          ...previousIntelligence,
+          activity: previousIntelligence.activity,
         }),
         company,
         role,
