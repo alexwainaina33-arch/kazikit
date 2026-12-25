@@ -25,6 +25,8 @@ export function readApplicationIntelligence(raw = '') {
       job_url: typeof parsed.job_url === 'string' ? parsed.job_url.slice(0, 2000) : '',
       job_description: typeof parsed.job_description === 'string' ? parsed.job_description.slice(0, 30000) : '',
       job_source: typeof parsed.job_source === 'string' ? parsed.job_source.slice(0, 100) : '',
+      cover_letter: typeof parsed.cover_letter === 'string' ? parsed.cover_letter.slice(0, 20000) : '',
+      cover_letter_saved_at: typeof parsed.cover_letter_saved_at === 'string' ? parsed.cover_letter_saved_at.slice(0, 40) : '',
       activity: Array.isArray(parsed.activity)
         ? parsed.activity.filter(item => item && typeof item.message === 'string' && typeof item.at === 'string')
             .slice(-100)
@@ -44,6 +46,8 @@ export function writeApplicationIntelligence(value = {}) {
     job_url: String(value.job_url ?? '').slice(0, 2000),
     job_description: String(value.job_description ?? '').slice(0, 30000),
     job_source: String(value.job_source ?? '').slice(0, 100),
+    cover_letter: String(value.cover_letter ?? '').slice(0, 20000),
+    cover_letter_saved_at: String(value.cover_letter_saved_at ?? '').slice(0, 40),
   };
   return PREFIX + JSON.stringify(clean);
 }
@@ -112,4 +116,13 @@ export function recordInterviewPractice(rawNotes, summary, at = new Date().toISO
   const average = Number.isFinite(summary?.averageScore) ? Math.max(0, Math.min(100, Math.round(summary.averageScore))) : 0;
   const label = company ? `${role} at ${company}` : role;
   return addApplicationActivity(rawNotes, `Interview practice saved: ${label} · ${attempted}/${total} questions attempted · ${average}% average answer structure completeness`, at);
+}
+
+export function saveApplicationCoverLetter(rawNotes, letter, at = new Date().toISOString()) {
+  const content = String(letter ?? '').trim();
+  if (!content) throw new TypeError('A non-empty cover letter is required');
+  if (content.length > 20000) throw new RangeError('Cover letter exceeds the 20,000 character limit');
+  const current = readApplicationIntelligence(rawNotes);
+  const updated = writeApplicationIntelligence({ ...current, cover_letter: content, cover_letter_saved_at: at });
+  return addApplicationActivity(updated, 'Cover letter saved to this application', at);
 }
