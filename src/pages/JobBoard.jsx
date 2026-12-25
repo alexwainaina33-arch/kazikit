@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { pb } from '../api/pocketbase';
 import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 import {
   JOBICY_API, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
   getJobTypes, normalizeRemoteJobs,
@@ -26,6 +27,7 @@ function formatDate(value) {
 
 export default function JobBoard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [jobs, setJobs] = useState(() => readCache()?.jobs || []);
   const [savedOnly, setSavedOnly] = useState(false);
   const [savedIds, setSavedIds] = useState(() => { try { return JSON.parse(window.localStorage.getItem('kazikit:saved-jobs:' + (user?.id || 'guest')) || '[]'); } catch { return []; } });
@@ -100,6 +102,18 @@ export default function JobBoard() {
     } catch {
       toast.error('Could not add this job. Open Applications and log it there instead.');
     } finally { setTrackingId(null); }
+  }
+
+  function tailorCv(job) {
+    try {
+      window.sessionStorage.setItem('kazikit:cv-target-job', JSON.stringify({
+        title: job.title, company: job.company, description: job.description,
+        url: job.url, source: job.source,
+      }));
+      navigate('/cv');
+    } catch {
+      toast.error('Could not pass this job description to CV Builder');
+    }
   }
 
   return (
