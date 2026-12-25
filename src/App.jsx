@@ -8,6 +8,7 @@ import Dashboard    from './pages/Dashboard'
 import CVBuilder    from './pages/CVBuilder'
 import Applications from './pages/Applications'
 import InterviewPrep from './pages/InterviewPrep'
+import CareerAnalysis from './pages/CareerAnalysis'
 import CoverLetter  from './pages/CoverLetter'
 import Upgrade      from './pages/Upgrade'
 import Layout       from './components/Layout'
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/cv"           element={<Private><Layout><CVBuilder /></Layout></Private>} />
           <Route path="/cover-letter" element={<Private><Layout><CoverLetter /></Layout></Private>} />
           <Route path="/applications" element={<Private><Layout><Applications /></Layout></Private>} />
+          <Route path="/career-analysis" element={<Private><Layout><CareerAnalysis /></Layout></Private>} />
           <Route path="/interview"    element={<Private><Layout><InterviewPrep /></Layout></Private>} />
           <Route path="/upgrade"      element={<Private><Layout><Upgrade /></Layout></Private>} />
         </Routes>
