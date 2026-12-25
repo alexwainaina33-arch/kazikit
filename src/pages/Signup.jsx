@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
@@ -39,10 +39,10 @@ export default function Signup() {
   return (
     <Wrap title="Create your account" sub="Free to start — no card needed">
       <form onSubmit={handle} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div><label>Full name</label><input className="input-field" value={form.name} onChange={set('name')} placeholder="Jane Wanjiku Kamau" required /></div>
-        <div><label>Email address</label><input className="input-field" type="email" value={form.email} onChange={set('email')} placeholder="you@gmail.com" required /></div>
-        <div><label>Phone number</label><input className="input-field" type="tel" value={form.phone} onChange={set('phone')} placeholder="+254 7XX XXX XXX" /></div>
-        <div><label>Password</label><input className="input-field" type="password" value={form.password} onChange={set('password')} placeholder="At least 8 characters" minLength={8} required /></div>
+        <div><label htmlFor="signup-name">Full name</label><input id="signup-name" name="name" autoComplete="name" className="input-field" value={form.name} onChange={set('name')} placeholder="Jane Wanjiku Kamau" required /></div>
+        <div><label htmlFor="signup-email">Email address</label><input id="signup-email" name="email" autoComplete="email" className="input-field" type="email" value={form.email} onChange={set('email')} placeholder="you@gmail.com" required /></div>
+        <div><label htmlFor="signup-phone">Phone number</label><input id="signup-phone" name="phone" autoComplete="tel" className="input-field" type="tel" value={form.phone} onChange={set('phone')} placeholder="+254 7XX XXX XXX" /></div>
+        <div><label htmlFor="signup-password">Password</label><input id="signup-password" name="new-password" autoComplete="new-password" className="input-field" type="password" value={form.password} onChange={set('password')} placeholder="At least 8 characters" minLength={8} required /></div>
         <button type="submit" className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 6 }} disabled={loading}>
           {loading ? 'Creating account...' : 'Create free account'}
         </button>
