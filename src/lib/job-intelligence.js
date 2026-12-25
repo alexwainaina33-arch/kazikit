@@ -40,12 +40,10 @@ function normalizedCountry(value) {
 
 function countryMatches(text, country) {
   const target = normalizedCountry(country);
-  const aliases = COUNTRY_ALIASES[target] || [target];
-  const source = normalizedCountry(text);
-  return aliases.some(alias => {
-    const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\export function getJobFreshness').replace(/\s+/g, '\\s+');
-    return new RegExp('(^| )' + escaped + '( |$)', 'i').test(source);
-  });
+  const aliasGroup = Object.entries(COUNTRY_ALIASES).find(([key, values]) => key === target || values.includes(target));
+  const aliases = aliasGroup ? [aliasGroup[0], ...aliasGroup[1]] : [target];
+  const source = ` ${normalizedCountry(text)} `;
+  return aliases.some(alias => source.includes(` ${normalizedCountry(alias)} `));
 }
 
 export function checkJobCountryEligibility(job = {}, country = '') {
