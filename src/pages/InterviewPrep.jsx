@@ -150,7 +150,7 @@ export default function InterviewPrep() {
             {report.questions.map((item,index) => <button type="button" key={item.id} onClick={() => setActive(index)} style={{ ...secondary, padding:'6px 9px', fontSize:11, background:active===index?'var(--green-light)':'var(--surface)' }}>{index+1}. {item.category}</button>)}
           </div>
           <div style={{ borderLeft:'3px solid var(--amber)', padding:'5px 0 5px 14px', marginBottom:14 }}>
-            <div style={{ fontSize:10, fontWeight:800, color:'var(--amber)', textTransform:'uppercase' }}>{question.priority} priority · {question.category}</div>
+            <div style={{ fontSize:10, fontWeight:800, color:'var(--amber)', textTransform:'uppercase' }}>{question.priority} priority · {question.type || 'Interview question'} · {question.category}</div>
             <h3 style={{ margin:'6px 0 0', lineHeight:1.45 }}>{question.question}</h3>
           </div>
           {question.evidenceGap ? <div style={{ background:'var(--amber-light)', borderRadius:8, padding:11, fontSize:12, marginBottom:12 }}>Your saved CV does not contain direct evidence for this competency. Think of a genuine example from work, study or volunteering; do not claim experience you do not have.</div> : question.evidence.length > 0 && <div style={{ background:'var(--green-light)', borderRadius:8, padding:11, fontSize:12, marginBottom:12 }}><strong>CV evidence to consider:</strong> {question.evidence.map(item => item.text).join(' · ')}</div>}
