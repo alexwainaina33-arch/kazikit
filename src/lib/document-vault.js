@@ -76,15 +76,21 @@ export async function encryptVaultDocument(file, passphrase, ownerId, cryptoProv
   const key = await deriveKey(passphrase, salt, cryptoApi);
   const bytes = file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes);
   if (bytes.byteLength !== metadata.size) throw new TypeError('Document data size does not match its file metadata');
+  const createdAt = new Date().toISOString();
+  const payload = new TextEncoder().encode(JSON.stringify({
+    metadata: { ...metadata, createdAt },
+    bytes: bytesToBase64(bytes),
+  }));
   const ciphertext = await cryptoApi.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(String(ownerId)) },
     key,
-    bytes,
+    payload,
   );
   return {
     version: 1,
     ownerId: String(ownerId),
-    metadata: { ...metadata, createdAt: new Date().toISOString() },
+    createdAt,
+    size: metadata.size,
     salt: bytesToBase64(salt),
     iv: bytesToBase64(iv),
     ciphertext: bytesToBase64(new Uint8Array(ciphertext)),
@@ -105,11 +111,13 @@ export async function decryptVaultDocument(envelope, passphrase, ownerId, crypto
       key,
       base64ToBytes(envelope.ciphertext),
     );
-    const bytes = new Uint8Array(plaintext);
-    if (bytes.byteLength !== envelope.metadata?.size || bytes.byteLength > MAX_DOCUMENT_BYTES) {
+    const payload = JSON.parse(new TextDecoder().decode(plaintext));
+    const bytes = base64ToBytes(payload.bytes);
+    if (bytes.byteLength !== envelope.size || bytes.byteLength > MAX_DOCUMENT_BYTES ||
+        payload.metadata?.size !== bytes.byteLength || !ALLOWED_TYPES.has(payload.metadata?.type)) {
       throw new Error('Encrypted document size validation failed');
     }
-    return { metadata: { ...envelope.metadata }, bytes };
+    return { metadata: { ...payload.metadata }, bytes };
   } catch {
     throw new Error('Could not unlock this document. Check your passphrase or the stored file integrity.');
   }
