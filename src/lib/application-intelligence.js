@@ -102,3 +102,14 @@ export function completeApplicationFollowUp(rawNotes, nextAction, at = new Date(
   );
   return { notes, next_action: '' };
 }
+
+
+export function recordInterviewPractice(rawNotes, summary, at = new Date().toISOString()) {
+  const role = String(summary?.role ?? '').trim().slice(0, 200) || 'Target role';
+  const company = String(summary?.company ?? '').trim().slice(0, 200);
+  const attempted = Number.isInteger(summary?.attempted) ? Math.max(0, summary.attempted) : 0;
+  const total = Number.isInteger(summary?.total) ? Math.max(0, summary.total) : 0;
+  const average = Number.isFinite(summary?.averageScore) ? Math.max(0, Math.min(100, Math.round(summary.averageScore))) : 0;
+  const label = company ? `${role} at ${company}` : role;
+  return addApplicationActivity(rawNotes, `Interview practice saved: ${label} · ${attempted}/${total} questions attempted · ${average}% average answer structure completeness`, at);
+}
