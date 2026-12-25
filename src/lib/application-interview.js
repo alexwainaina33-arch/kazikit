@@ -13,5 +13,6 @@ export function createApplicationInterviewPrefill(application) {
     description: typeof application.job_description === 'string' && application.job_description ? application.job_description : intelligence.job_description,
     url: typeof application.job_url === 'string' && application.job_url ? application.job_url : intelligence.job_url,
     source: intelligence.job_source || 'KaziKit Applications',
+    applicationId: String(application.id ?? ''),
   });
 }
