@@ -24,6 +24,19 @@ test.describe('KaziKit browser smoke tests', () => {
     await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()
   })
 
+  test('password reset request shows a privacy-safe confirmation', async ({ page }) => {
+    await page.route('https://fieldtrack-kenya.fly.dev/api/collections/kk_users/request-password-reset', route =>
+      route.fulfill({ status: 204, body: '' }),
+    )
+    await page.goto('/login')
+    await page.getByRole('button', { name: 'Forgot password?' }).click()
+    await page.getByLabel('Email address').fill('candidate@example.com')
+    await page.getByRole('button', { name: 'Send reset instructions' }).click()
+
+    await expect(page.getByText('If an account exists for that address, password reset instructions will be sent.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()
+  })
+
   test('signup page renders all accessible registration fields', async ({ page }) => {
     await page.goto('/signup')
 
