@@ -17,6 +17,11 @@ export function analyseCvReadiness(cv = {}, jobDescription = '') {
   const skills = [...new Set(listOf(cv.skills).map(textOf).filter(Boolean))];
   const certifications = listOf(cv.certifications).filter(item => textOf(item?.title));
   const achievements = listOf(cv.achievements).filter(item => textOf(item?.text));
+  const hasCvContent = Boolean(
+    textOf(cv.full_name) || textOf(cv.job_title) || textOf(cv.email) || textOf(cv.phone) ||
+    textOf(cv.summary) || experience.length || education.length || skills.length ||
+    certifications.length || achievements.length
+  );
 
   const checks = [
     { id: 'name', label: 'Full name', points: 5, passed: Boolean(textOf(cv.full_name)), advice: 'Add your full name so employers can identify your CV.' },
@@ -31,7 +36,7 @@ export function analyseCvReadiness(cv = {}, jobDescription = '') {
     { id: 'education', label: 'Education', points: 10, passed: education.some(item => textOf(item.school) && textOf(item.degree)), advice: 'Add your education, qualification or relevant training with its institution.' },
     { id: 'supporting', label: 'Supporting evidence', points: 10, passed: certifications.length + achievements.length > 0, advice: 'Add relevant certifications, professional training or genuine achievements where applicable.' },
     { id: 'links', label: 'Professional profile', points: 5, passed: Boolean(textOf(cv.linkedin) || textOf(cv.website)), advice: 'Add a LinkedIn profile or professional portfolio link if you have one.' },
-    { id: 'sections', label: 'Useful section visibility', points: 5, passed: (listOf(cv.hiddenSections).length < 6), advice: 'Review hidden sections and show the information that strengthens your application.' },
+    { id: 'sections', label: 'Useful section visibility', points: 5, passed: hasCvContent && (listOf(cv.hiddenSections).length < 6), advice: 'Review hidden sections and show the information that strengthens your application.' },
   ];
 
   const score = checks.reduce((total, check) => total + (check.passed ? check.points : 0), 0);
