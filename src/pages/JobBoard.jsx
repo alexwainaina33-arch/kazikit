@@ -58,9 +58,9 @@ export default function JobBoard() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { loadJobs(); }, []);
+  useEffect(() => { loadJobs(); }, [loadJobs]);
 
   const categories = useMemo(() => getJobCategories(jobs), [jobs]);
   const types = useMemo(() => getJobTypes(jobs), [jobs]);
