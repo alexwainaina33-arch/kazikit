@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyJobEligibility, getJobFreshness, scoreJobListing } from '../src/lib/job-intelligence.js';
+import { classifyJobEligibility, checkJobCountryEligibility, getJobFreshness, scoreJobListing } from '../src/lib/job-intelligence.js';
 
 const now = Date.parse('2026-12-25T12:00:00Z');
 
@@ -58,4 +58,21 @@ test('incomplete and stale listings receive lower information scores', () => {
   const result = scoreJobListing({ title: 'Analyst', company: 'Employer not disclosed', location: 'Unknown' }, now - 0);
   assert.equal(result.score, 15);
   assert.equal(result.band, 'Limited information');
+});
+
+
+test('checks explicit country eligibility without treating broad regions as countries', () => {
+  const allowed = { location: 'Remote', locationRestrictions: ['United States only', 'Canada'] };
+  assert.equal(checkJobCountryEligibility(allowed, 'Canada').status, 'listed');
+  assert.equal(checkJobCountryEligibility(allowed, 'US').status, 'listed');
+  assert.equal(checkJobCountryEligibility(allowed, 'Kenya').status, 'restricted');
+  assert.equal(checkJobCountryEligibility({ location: 'EMEA remote', locationRestrictions: ['EMEA'] }, 'Kenya').status, 'unclear');
+});
+
+test('worldwide and incomplete listings retain cautious country outcomes', () => {
+  assert.equal(checkJobCountryEligibility({ location: 'Worldwide' }, 'Kenya').status, 'worldwide');
+  assert.equal(checkJobCountryEligibility({ location: 'Location not specified' }, 'Kenya').status, 'unclear');
+  assert.equal(checkJobCountryEligibility({ location: 'London, United Kingdom' }, 'Kenya').status, 'unclear');
+  assert.equal(checkJobCountryEligibility({ location: 'London, UK' }, 'United Kingdom').status, 'listed');
+  assert.equal(checkJobCountryEligibility({}, '').status, 'not-checked');
 });
