@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeJobicyJob, normalizeRemoteOkJob, normalizeRemoteOkJobs,
   combineJobFeeds, filterRemoteJobs, getJobCategories, getJobTypes, getJobCacheExpiry,
+  classifyWorkplace, getJobSources,
 } from '../src/lib/job-board.js';
 
 const jobicy = (overrides = {}) => ({
@@ -71,6 +72,27 @@ test('filters by text, category, employment type and geographic eligibility', ()
   assert.equal(filterRemoteJobs(jobs, { type: 'full-time' }).length, 1);
   assert.equal(filterRemoteJobs(jobs, { location: 'kenya' }).length, 1);
   assert.equal(filterRemoteJobs(jobs, { location: 'worldwide' }).length, 1);
+});
+
+test('classifies work arrangement only when listing wording is explicit', () => {
+  assert.equal(classifyWorkplace({ title: 'Remote Finance Analyst' }).status, 'remote');
+  assert.equal(classifyWorkplace({ description: 'Hybrid role with office days' }).status, 'hybrid');
+  assert.equal(classifyWorkplace({ location: 'On-site in Berlin' }).status, 'on-site');
+  assert.equal(classifyWorkplace({ title: 'Finance Analyst', location: 'Europe' }).status, 'unspecified');
+  assert.equal(classifyWorkplace({ title: 'Remote role', description: 'Hybrid schedule' }).status, 'mixed');
+});
+
+test('filters by provider and explicit work arrangement without dropping unknowns by default', () => {
+  const jobs = [
+    { id: 'a', title: 'Remote analyst', company: 'A', category: 'Finance', location: 'Worldwide', jobType: 'Full-Time', source: 'Jobicy', description: '', tags: [] },
+    { id: 'b', title: 'Hybrid accountant', company: 'B', category: 'Finance', location: 'London', jobType: 'Contract', source: 'Himalayas', description: '', tags: [] },
+    { id: 'c', title: 'Analyst', company: 'C', category: 'Finance', location: 'Unknown', jobType: 'Full-Time', source: 'Remote OK', description: '', tags: [] },
+  ];
+  assert.equal(filterRemoteJobs(jobs).length, 3);
+  assert.deepEqual(filterRemoteJobs(jobs, { source: 'Himalayas' }).map(job => job.id), ['b']);
+  assert.deepEqual(filterRemoteJobs(jobs, { workplace: 'remote' }).map(job => job.id), ['a']);
+  assert.deepEqual(filterRemoteJobs(jobs, { workplace: 'unspecified' }).map(job => job.id), ['c']);
+  assert.deepEqual(getJobSources(jobs), ['Himalayas', 'Jobicy', 'Remote OK']);
 });
 
 test('category and job type lists are unique and sorted', () => {
