@@ -27,6 +27,14 @@ test('monthly application trend returns chronological months including empty mon
   assert.deepEqual(months.map(item => item.count), [0, 1, 2])
 })
 
+test('ISO timestamp application dates are counted in their calendar month', () => {
+  const months = getMonthlyApplications([
+    { applied_date: '2026-12-25T00:00:00.000Z' },
+  ], new Date(2026, 11, 25), 2)
+  assert.deepEqual(months.map(item => item.key), ['2026-11', '2026-12'])
+  assert.deepEqual(months.map(item => item.count), [0, 1])
+})
+
 test('next action queue excludes closed outcomes and prioritises recent updates', () => {
   const queue = getNextActionQueue([
     { id: 'old', status: 'applied', next_action: 'Follow up', updated: '2026-10-01' },
