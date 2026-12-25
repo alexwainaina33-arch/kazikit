@@ -32,12 +32,12 @@ export function analyseCvAtsContent(cv = {}) {
   const firstPerson = /\b(?:I|me|my|mine|we|our|ours|us)\b/i.test(contentText);
   const skills = list(cv.skills).map(skill => text(skill).toLowerCase()).filter(Boolean);
   const duplicateSkills = [...new Set(skills.filter((skill, index) => skills.indexOf(skill) !== index))];
-  const simpleTemplate = ['modern', 'classic'].includes(text(cv.template || 'modern').toLowerCase());
+  const hasReviewableContent = Boolean(text(cv.summary) || experience.length || skills.length);\n  const simpleTemplate = ['modern', 'classic'].includes(text(cv.template || 'modern').toLowerCase());
 
   const checks = [
     {
       id: 'reverse-chronology', label: 'Reverse-chronological work history', points: 20,
-      passed: chronological,
+      passed: datedRoles.length > 0 && chronological,
       advice: 'List your most recent role first. KaziKit checks years it can recognise in the date fields; review entries with missing or unclear dates manually.',
     },
     {
@@ -57,17 +57,17 @@ export function analyseCvAtsContent(cv = {}) {
     },
     {
       id: 'first-person', label: 'Professional, direct wording', points: 10,
-      passed: !firstPerson,
+      passed: Boolean(contentText.trim()) && !firstPerson,
       advice: 'Remove first-person phrasing such as “I”, “my” and “we”. Lead with the work performed and the result.',
     },
     {
       id: 'duplicate-skills', label: 'No duplicate skill entries', points: 10,
-      passed: duplicateSkills.length === 0,
+      passed: skills.length > 0 && duplicateSkills.length === 0,
       advice: 'Remove repeated skills and keep one consistent spelling for each capability.',
     },
     {
       id: 'simple-template', label: 'Text-first CV template', points: 10,
-      passed: simpleTemplate,
+      passed: hasReviewableContent && simpleTemplate,
       advice: 'For applications that rely on automated parsing, consider the Modern or Classic template instead of the more decorative Bold or Executive layouts.',
     },
   ];
