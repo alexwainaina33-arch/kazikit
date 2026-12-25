@@ -15,12 +15,22 @@ import CoverLetter  from './pages/CoverLetter'
 import Upgrade      from './pages/Upgrade'
 import Layout       from './components/Layout'
 
+function AuthLoading() {
+  return (
+    <div role="status" aria-live="polite" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: 'var(--text2)', fontSize: 14 }}>
+      Checking your KaziKit session…
+    </div>
+  )
+}
+
 function Private({ children }) {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  if (loading) return <AuthLoading />
   return user ? children : <Navigate to="/login" replace />
 }
 function Public({ children }) {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  if (loading) return <AuthLoading />
   return !user ? children : <Navigate to="/dashboard" replace />
 }
 
