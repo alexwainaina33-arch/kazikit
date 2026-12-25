@@ -334,12 +334,12 @@ export default function Applications() {
     if (!application || snapshotSaving) return
     setSnapshotSaving(true)
     try {
-      const cv = await pb.collection('kk_cvs').getFirstListItem(\`user = "\${user.id}"\`)
+      const cv = await pb.collection('kk_cvs').getFirstListItem('user = "' + user.id + '"')
       const notes = createApplicationCvSnapshot(application.notes, cv)
       await pb.collection('kk_applications').update(application.id, { notes })
       setApps(current => current.map(item => item.id === application.id ? { ...item, notes } : item))
       const version = readApplicationIntelligence(notes).cv_versions.at(-1)?.version
-      toast.success(\`Saved CV snapshot v\${version} for \${application.company}\`)
+      toast.success('Saved CV snapshot v' + version + ' for ' + application.company)
     } catch (error) {
       toast.error(error instanceof TypeError || error instanceof RangeError ? error.message : 'Could not save a CV snapshot. Save your CV first, then try again.')
     } finally {
@@ -359,12 +359,12 @@ export default function Applications() {
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = \`kazikit-\${String(application.company || 'application').toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-')}-cv-v\${snapshot.version}.json\`
+    anchor.download = 'kazikit-' + String(application.company || 'application').toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-') + '-cv-v' + snapshot.version + '.json'
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
     URL.revokeObjectURL(url)
-    toast.success(\`Downloaded CV snapshot v\${snapshot.version}\`)
+    toast.success('Downloaded CV snapshot v' + snapshot.version)
   }
 
   const saveOutcome = async () => {
