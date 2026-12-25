@@ -5,6 +5,7 @@ import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
 import { analyseCvReadiness } from '../lib/cv-readiness.js'
 import { analyseExperienceEvidence } from '../lib/cv-experience-intelligence.js'
 import { analyseCvExportStructure } from '../lib/cv-ats-intelligence.js'
+import { analyseCvAtsContent } from '../lib/cv-ats-content.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -122,6 +123,7 @@ export default function CVBuilder() {
 
   const readiness = analyseCvReadiness(cv, targetJobDescription)
   const exportStructure = analyseCvExportStructure(cv)
+  const atsContent = analyseCvAtsContent(cv)
   const [purchases, setPurchases] = useState([])
   const [purchaseLoading, setPurchaseLoading] = useState(true)
   const [purchaseError, setPurchaseError] = useState(false)
@@ -457,6 +459,35 @@ export default function CVBuilder() {
                 {exportStructure.warnings.map((warning,index)=><div key={index} style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:4}}>• {warning}</div>)}
               </div>}
               <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:9}}>This reviews the structured CV data and section layout in KaziKit. It is not a test against a specific employer's ATS, does not inspect every exported PDF parser, and cannot guarantee ranking or shortlisting.</div>
+            </div>
+
+            {/* ADVANCED ATS CONTENT AND FORMATTING REVIEW */}
+            <div style={{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:12,padding:14,marginTop:10}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:8}}>
+                <div>
+                  <div style={{fontSize:13,fontWeight:800}}>🧭 ATS Content & Formatting Review</div>
+                  <div style={{fontSize:11,color:'var(--text3)',marginTop:3}}>Checks work-history wording, evidence, dates and layout choices.</div>
+                </div>
+                <div style={{textAlign:'right',flexShrink:0}}>
+                  <div style={{fontSize:24,fontWeight:800,color:atsContent.score>=85?'var(--green)':atsContent.score>=65?'var(--amber)':'var(--text)'}}>{atsContent.score}/100</div>
+                  <div style={{fontSize:10,color:'var(--text3)'}}>{atsContent.grade}</div>
+                </div>
+              </div>
+              <div style={{height:7,background:'var(--surface2)',borderRadius:8,overflow:'hidden',marginBottom:10}}>
+                <div role="progressbar" aria-label="CV ATS content and formatting checks" aria-valuemin={0} aria-valuemax={100} aria-valuenow={atsContent.score} style={{height:'100%',width:`${atsContent.score}%`,background:'var(--green)',borderRadius:8}} />
+              </div>
+              <div style={{display:'grid',gap:6}}>
+                {atsContent.checks.map(check=>(
+                  <div key={check.id} style={{display:'flex',gap:7,alignItems:'flex-start',fontSize:11,lineHeight:1.45,color:'var(--text2)'}}>
+                    <span aria-label={check.passed?'Passed':'Needs attention'} style={{fontWeight:800,color:check.passed?'var(--green)':'var(--amber)'}}>{check.passed?'✓':'!'}</span>
+                    <span><strong>{check.label}:</strong> {check.passed?'Looks good':check.advice}</span>
+                  </div>
+                ))}
+              </div>
+              {atsContent.warnings.length>0&&<div style={{borderTop:'1px solid var(--border)',marginTop:10,paddingTop:8}}>
+                {atsContent.warnings.map((warning,index)=><div key={index} style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:4}}>• {warning}</div>)}
+              </div>}
+              <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:9}}>This is deterministic CV-writing guidance, not a live employer ATS scan. Date parsing is limited to years in your date fields; always review the exported PDF or document before applying.</div>
             </div>
 
             {/* Section manager — DRAG TO REORDER */}
