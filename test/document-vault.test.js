@@ -37,7 +37,8 @@ test('vault encrypts document bytes and decrypts only with the correct account a
   const envelope = await encryptVaultDocument(original, 'a-long-private-passphrase', 'user-123');
   assert.equal(envelope.version, 1);
   assert.equal(envelope.ownerId, 'user-123');
-  assert.equal(envelope.metadata.name, original.name);
+  assert.equal(envelope.size, original.size);
+  assert.equal('metadata' in envelope, false);
   assert.equal(typeof envelope.ciphertext, 'string');
   assert.notDeepEqual(envelope.ciphertext, Buffer.from(original.bytes).toString('base64'));
   const opened = await decryptVaultDocument(envelope, 'a-long-private-passphrase', 'user-123');
