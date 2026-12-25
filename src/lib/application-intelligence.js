@@ -14,7 +14,7 @@ const localToday = () => {
 export function readApplicationIntelligence(raw = '') {
   const value = String(raw ?? '');
   if (!value.startsWith(PREFIX)) {
-    return { notes: value, contact_email: '', follow_up_date: '', activity: [] };
+    return { notes: value, contact_email: '', follow_up_date: '', activity: [], job_url: '', job_description: '', job_source: '' };
   }
   try {
     const parsed = JSON.parse(value.slice(PREFIX.length));
@@ -22,6 +22,9 @@ export function readApplicationIntelligence(raw = '') {
       notes: typeof parsed.notes === 'string' ? parsed.notes : '',
       contact_email: typeof parsed.contact_email === 'string' ? parsed.contact_email : '',
       follow_up_date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.follow_up_date || '') ? parsed.follow_up_date : '',
+      job_url: typeof parsed.job_url === 'string' ? parsed.job_url.slice(0, 2000) : '',
+      job_description: typeof parsed.job_description === 'string' ? parsed.job_description.slice(0, 30000) : '',
+      job_source: typeof parsed.job_source === 'string' ? parsed.job_source.slice(0, 100) : '',
       activity: Array.isArray(parsed.activity)
         ? parsed.activity.filter(item => item && typeof item.message === 'string' && typeof item.at === 'string')
             .slice(-100)
@@ -38,6 +41,9 @@ export function writeApplicationIntelligence(value = {}) {
     contact_email: String(value.contact_email ?? '').trim(),
     follow_up_date: /^\d{4}-\d{2}-\d{2}$/.test(value.follow_up_date || '') ? value.follow_up_date : '',
     activity: Array.isArray(value.activity) ? value.activity.slice(-100) : [],
+    job_url: String(value.job_url ?? '').slice(0, 2000),
+    job_description: String(value.job_description ?? '').slice(0, 30000),
+    job_source: String(value.job_source ?? '').slice(0, 100),
   };
   return PREFIX + JSON.stringify(clean);
 }
