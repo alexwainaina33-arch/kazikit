@@ -7,6 +7,7 @@ import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
 import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp } from '../lib/application-intelligence'
 import { getStaleApplications } from '../lib/application-attention'
+import { getApplicationNextBestActions } from '../lib/application-next-actions'
 import { createApplicationInterviewPrefill } from '../lib/application-interview'
 import { getApplicationJourney } from '../lib/application-journey'
 import { APPLICATION_OUTCOMES, getApplicationOutcomeInsights, recordApplicationOutcome } from '../lib/application-outcomes'
@@ -157,6 +158,7 @@ export default function Applications() {
   }, [apps])
   const followUpQueue = useMemo(() => getFollowUpQueue(apps), [apps])
   const staleApplications = useMemo(() => getStaleApplications(apps), [apps])
+  const nextBestActions = useMemo(() => getApplicationNextBestActions(apps), [apps])
   const maxMonthly = Math.max(1, ...monthly.map(item => item.count))
 
   const filtered = useMemo(() => {
@@ -436,6 +438,33 @@ export default function Applications() {
           <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 8 }}>Monthly applications by date applied. Rates are calculated from all records currently loaded.</div>
         </section>
         <section className="card" aria-label="Follow-up action list" style={{ padding: 17 }}>
+          <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 11, marginBottom: 14, background: 'var(--surface2)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+              <div style={{ fontWeight: 700, fontSize: 13 }}>KaziKit recommended next steps</div>
+              <span className="badge badge-amber">{nextBestActions.length} suggestions</span>
+            </div>
+            <p style={{ color: 'var(--text3)', fontSize: 11, marginBottom: 9 }}>Prioritised from your saved dates, pipeline stages and activity. KaziKit explains each suggestion and never assumes an employer has replied.</p>
+            {nextBestActions.length ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                {nextBestActions.slice(0, 3).map(item => (
+                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 9, padding: '8px 9px', borderRadius: 7, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12, fontWeight: 650 }}>{item.company} · {item.role}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text)', marginTop: 2 }}>{item.title}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 2 }}>{item.reason}</div>
+                    </div>
+                    <button type="button" className="btn-outline" onClick={() => {
+                      const app = apps.find(record => record.id === item.id)
+                      if (!app) return
+                      if (item.type === 'interview_prep') prepareInterview(app)
+                      else openEdit(app)
+                    }} style={{ flexShrink: 0, padding: '6px 8px', fontSize: 10 }}>{item.type === 'interview_prep' ? 'Prepare' : 'Review'}</button>
+                  </div>
+                ))}
+                {nextBestActions.length > 3 && <div style={{ fontSize: 10, color: 'var(--text3)' }}>Showing 3 highest-priority suggestions from {nextBestActions.length} recorded opportunities.</div>}
+              </div>
+            ) : <div style={{ fontSize: 11, color: 'var(--text2)' }}>You are up to date. New suggestions appear when an application needs attention.</div>}
+          </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 4 }}>
             <div style={{ fontWeight: 700 }}>Follow-up actions</div>
             <span className="badge badge-amber">{actionQueue.length} open</span>
