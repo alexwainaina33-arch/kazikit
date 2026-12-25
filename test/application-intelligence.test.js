@@ -86,3 +86,33 @@ test('completion handles a missing action with a safe default', () => {
   assert.equal(result.next_action, '');
   assert.equal(readApplicationIntelligence(result.notes).activity.at(-1).message, 'Completed follow-up: Scheduled follow-up');
 });
+
+
+test('quick follow-up scheduling sets a due date and preserves existing intelligence', async () => {
+  const { scheduleApplicationFollowUp } = await import('../src/lib/application-intelligence.js');
+  const original = writeApplicationIntelligence({
+    notes: 'Recruiter requested patience.',
+    contact_email: 'hr@example.com',
+    activity: [{ message: 'Application created', at: '2026-12-20T09:00:00.000Z' }],
+  });
+  const result = scheduleApplicationFollowUp(original, 'Email HR for an update', 7, '2026-12-25', '2026-12-25T10:00:00.000Z');
+  const details = readApplicationIntelligence(result.notes);
+  assert.equal(result.next_action, 'Email HR for an update');
+  assert.equal(details.follow_up_date, '2027-01-01');
+  assert.equal(details.notes, 'Recruiter requested patience.');
+  assert.equal(details.contact_email, 'hr@example.com');
+  assert.deepEqual(details.activity.map(item => item.message), [
+    'Application created',
+    'Follow-up scheduled for 2027-01-01: Email HR for an update',
+  ]);
+});
+
+test('quick follow-up scheduling handles leap day and rejects unsafe intervals or dates', async () => {
+  const { scheduleApplicationFollowUp } = await import('../src/lib/application-intelligence.js');
+  const result = scheduleApplicationFollowUp('', '', 1, '2028-02-28', '2028-02-28T10:00:00.000Z');
+  assert.equal(readApplicationIntelligence(result.notes).follow_up_date, '2028-02-29');
+  assert.equal(result.next_action, 'Check application status');
+  assert.throws(() => scheduleApplicationFollowUp('', 'Check', 0, '2026-12-25'), RangeError);
+  assert.throws(() => scheduleApplicationFollowUp('', 'Check', 91, '2026-12-25'), RangeError);
+  assert.throws(() => scheduleApplicationFollowUp('', 'Check', 7, '2026-02-30'), RangeError);
+});
