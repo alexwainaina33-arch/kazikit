@@ -2,7 +2,7 @@
 import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
 import { verifyPurchase } from '../api/server'
 import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
-import { analyseCvReadiness } from '../lib/cv-readiness.js'
+import { analyseCvReadiness } from '../lib/cv-readiness.js'\nimport { analyseExperienceEvidence } from '../lib/cv-experience-intelligence.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -480,6 +480,27 @@ export default function CVBuilder() {
                         onChange={ev=>u('experience',i,'description',ev.target.value)}
                         placeholder={"• Grew brand awareness by 40% via targeted digital campaigns across 3 counties\n• Managed Ksh 5M quarterly marketing budget with zero overruns\n• Led cross-functional team of 8 to deliver Safaricom Masoko product launch"}
                       />
+                      {(() => {
+                        const evidence = analyseExperienceEvidence(e.description)
+                        return (
+                          <div style={{marginTop:8,padding:10,borderRadius:8,background:'var(--surface)',border:'1px solid var(--border)'}}>
+                            <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:6}}>
+                              <strong style={{fontSize:11}}>Evidence coach</strong>
+                              <span style={{fontSize:10,color:evidence.totalFlags?'var(--amber)':'var(--green)'}}>{evidence.grade}</span>
+                            </div>
+                            {evidence.bulletCount === 0
+                              ? <div style={{fontSize:10,color:'var(--text3)'}}>Add achievement bullets to receive specific feedback.</div>
+                              : evidence.bullets.map((bullet, bulletIndex) => (
+                                <div key={bulletIndex} style={{paddingTop:bulletIndex?7:0,marginTop:bulletIndex?7:0,borderTop:bulletIndex?'1px solid var(--border)':'none'}}>
+                                  <div style={{fontSize:10,color:'var(--text2)',lineHeight:1.45,marginBottom:bullet.flags.length?4:0}}>{bullet.strong?'✓':'•'} {bullet.text}</div>
+                                  {bullet.flags.map(flag => <div key={flag.id} style={{fontSize:10,color:'var(--text3)',lineHeight:1.4,marginLeft:10,marginTop:2}}><strong>{flag.label}:</strong> {flag.advice}</div>)}
+                                </div>
+                              ))
+                            }
+                            <div style={{fontSize:9,color:'var(--text3)',marginTop:7}}>Suggestions only. Keep every claim accurate; numbers are not required where they cannot be verified.</div>
+                          </div>
+                        )
+                      })()}
                     </Fld>
                   </Blk>
                 ))}
