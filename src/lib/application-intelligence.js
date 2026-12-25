@@ -69,6 +69,23 @@ export function getFollowUpQueue(applications = [], today = localToday()) {
     .sort((a, b) => a.intelligence.follow_up_date.localeCompare(b.intelligence.follow_up_date));
 }
 
+export function scheduleApplicationFollowUp(rawNotes, nextAction = 'Check application status', days = 7, today = localToday(), at = new Date().toISOString()) {
+  if (!isISODate(today) || !Number.isInteger(days) || days < 1 || days > 90) {
+    throw new RangeError('A valid date and follow-up interval from 1 to 90 days are required');
+  }
+  const due = new Date(`${today}T00:00:00.000Z`);
+  due.setUTCDate(due.getUTCDate() + days);
+  const follow_up_date = due.toISOString().slice(0, 10);
+  const action = String(nextAction ?? '').trim() || 'Check application status';
+  const current = readApplicationIntelligence(rawNotes);
+  const notes = addApplicationActivity(
+    writeApplicationIntelligence({ ...current, follow_up_date }),
+    `Follow-up scheduled for ${follow_up_date}: ${action}`,
+    at,
+  );
+  return { notes, next_action: action };
+}
+
 export function completeApplicationFollowUp(rawNotes, nextAction, at = new Date().toISOString()) {
   const current = readApplicationIntelligence(rawNotes);
   const action = String(nextAction ?? '').trim() || 'Scheduled follow-up';
