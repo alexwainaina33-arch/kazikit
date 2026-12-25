@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  readApplicationIntelligence, writeApplicationIntelligence,
+  readApplicationIntelligence, writeApplicationIntelligence, saveApplicationCoverLetter,
   addApplicationActivity, getFollowUpState, getFollowUpQueue, completeApplicationFollowUp, recordInterviewPractice,
 } from '../src/lib/application-intelligence.js';
 
@@ -153,4 +153,19 @@ test('interview practice summary is added to application history without exposin
   assert.match(details.activity[0].message, /3\/8 questions attempted/);
   assert.match(details.activity[0].message, /62% average answer structure completeness/);
   assert.doesNotMatch(details.activity[0].message, /secret answer text/);
+});
+
+
+test('saving a cover letter stores content and logs the event while preserving job context', () => {
+  const original = writeApplicationIntelligence({ notes: 'Recruiter notes', job_url: 'https://example.com/job', job_source: 'Jobicy', contact_email: 'hr@example.com' });
+  const saved = saveApplicationCoverLetter(original, 'Dear Hiring Manager,\\nI am applying.', '2026-12-25T12:00:00.000Z');
+  const details = readApplicationIntelligence(saved);
+  assert.equal(details.cover_letter, 'Dear Hiring Manager,\\nI am applying.');
+  assert.equal(details.cover_letter_saved_at, '2026-12-25T12:00:00.000Z');
+  assert.equal(details.notes, 'Recruiter notes');
+  assert.equal(details.job_url, 'https://example.com/job');
+  assert.equal(details.contact_email, 'hr@example.com');
+  assert.equal(details.activity.at(-1).message, 'Cover letter saved to this application');
+  assert.throws(() => saveApplicationCoverLetter(original, ''), TypeError);
+  assert.throws(() => saveApplicationCoverLetter(original, 'x'.repeat(20001)), RangeError);
 });
