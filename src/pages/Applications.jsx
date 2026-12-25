@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
-import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp, createApplicationCvSnapshot } from '../lib/application-intelligence'
+import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp, scheduleApplicationFollowUp, createApplicationCvSnapshot, prepareApplicationCvWorkingCopy } from '../lib/application-intelligence'
 import { getStaleApplications } from '../lib/application-attention'
 import { getApplicationNextBestActions } from '../lib/application-next-actions'
 import { createApplicationInterviewPrefill } from '../lib/application-interview'
@@ -344,6 +344,19 @@ export default function Applications() {
       toast.error(error instanceof TypeError || error instanceof RangeError ? error.message : 'Could not save a CV snapshot. Save your CV first, then try again.')
     } finally {
       setSnapshotSaving(false)
+    }
+  }
+
+  const openCvSnapshotForEditing = (application, snapshot) => {
+    try {
+      const workingCopy = prepareApplicationCvWorkingCopy(snapshot);
+      window.sessionStorage.setItem('kazikit:cv-working-copy', JSON.stringify({
+        ...workingCopy,
+        application: { company: application.company, role: application.role },
+      }));
+      navigate('/cv');
+    } catch (error) {
+      toast.error(error instanceof TypeError || error instanceof RangeError ? error.message : 'Could not open this CV version');
     }
   }
 
@@ -720,7 +733,10 @@ export default function Applications() {
                               <div style={{ fontSize: 12, fontWeight: 650 }}>CV snapshot v{snapshot.version} · {snapshot.content.full_name || 'Candidate'}</div>
                               <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 3 }}>{isValid(new Date(snapshot.created_at)) ? format(new Date(snapshot.created_at), 'dd MMM yyyy, HH:mm') : snapshot.created_at}</div>
                             </div>
-                            <button type="button" className="btn-outline" onClick={() => downloadCvSnapshot(application, snapshot)} style={{ flexShrink: 0, padding: '6px 9px', fontSize: 10 }}>↓ Export JSON</button>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              <button type="button" className="btn-outline" onClick={() => openCvSnapshotForEditing(application, snapshot)} style={{ padding: '6px 9px', fontSize: 10 }}>✎ Edit a copy</button>
+                              <button type="button" className="btn-outline" onClick={() => downloadCvSnapshot(application, snapshot)} style={{ padding: '6px 9px', fontSize: 10 }}>↓ Export JSON</button>
+                            </div>
                           </div>
                         ))}
                       </div>
