@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { format, isValid, parseISO } from 'date-fns'
 import { getApplicationInsights, getMonthlyApplications, getNextActionQueue } from '../lib/application-insights'
-import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue } from '../lib/application-intelligence'
+import { readApplicationIntelligence, writeApplicationIntelligence, addApplicationActivity, getFollowUpQueue, completeApplicationFollowUp } from '../lib/application-intelligence'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -236,6 +236,17 @@ export default function Applications() {
     }
   }
 
+  const markFollowUpComplete = async app => {
+    const completion = completeApplicationFollowUp(app.notes, app.next_action);
+    try {
+      await pb.collection('kk_applications').update(app.id, completion);
+      setApps(current => current.map(item => item.id === app.id ? { ...item, ...completion } : item));
+      toast.success(`Follow-up completed for ${app.company}`);
+    } catch {
+      toast.error('Could not record this completed follow-up');
+    }
+  }
+
   const formField = (label, key, options = {}) => (
     <div style={{ gridColumn: options.full ? '1 / -1' : undefined, minWidth: 0 }}>
       <label htmlFor={`application-${key}`}>{label}</label>
@@ -321,13 +332,20 @@ export default function Applications() {
           <p style={{ color: 'var(--text3)', fontSize: 12, marginBottom: 12 }}>Actions saved in each application record.</p>
           {actionQueue.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-              {actionQueue.slice(0, 5).map(app => (
-                <button key={app.id} onClick={() => openEdit(app)} style={{ textAlign: 'left', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)' }}>
-                  <div style={{ fontWeight: 650, fontSize: 12 }}>{app.company} · {app.role}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.next_action || 'Scheduled follow-up'}</div>
-                  {readApplicationIntelligence(app.notes).follow_up_date && <div style={{ fontSize: 11, color: getFollowUpQueue([app])[0]?.followUpState === 'overdue' ? 'var(--ochre)' : 'var(--text3)', marginTop: 4 }}>Due {readApplicationIntelligence(app.notes).follow_up_date}</div>}
-                </button>
-              ))}
+              {actionQueue.slice(0, 5).map(app => {
+                const details = readApplicationIntelligence(app.notes);
+                const state = getFollowUpQueue([app])[0]?.followUpState;
+                return (
+                  <div key={app.id} style={{ padding: '9px 10px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)' }}>
+                    <button type="button" onClick={() => openEdit(app)} style={{ width: '100%', textAlign: 'left', padding: 0, border: 0, background: 'transparent', color: 'var(--text)', cursor: 'pointer' }}>
+                      <div style={{ fontWeight: 650, fontSize: 12 }}>{app.company} · {app.role}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.next_action || 'Scheduled follow-up'}</div>
+                      {details.follow_up_date && <div style={{ fontSize: 11, color: state === 'overdue' ? 'var(--ochre)' : 'var(--text3)', marginTop: 4 }}>{state === 'overdue' ? 'Overdue · ' : state === 'today' ? 'Due today · ' : 'Due '}{details.follow_up_date}</div>}
+                    </button>
+                    <button type="button" className="btn-outline" onClick={() => markFollowUpComplete(app)} style={{ marginTop: 8, padding: '6px 9px', fontSize: 10 }}>✓ Mark follow-up done</button>
+                  </div>
+                );
+              })}
               {actionQueue.length > 5 && <div style={{ fontSize: 11, color: 'var(--text3)' }}>And {actionQueue.length - 5} more actions in your tracker.</div>}
             </div>
           ) : <div style={{ fontSize: 13, color: 'var(--text2)', padding: '14px 0' }}>No open next actions yet. Add a next action to an application to build your follow-up list.</div>}
