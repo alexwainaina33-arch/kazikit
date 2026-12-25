@@ -58,3 +58,10 @@ test.describe('KaziKit browser smoke tests', () => {
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 })
+
+test('private document vault redirects signed-out visitors to login', async ({ page }) => {
+  await page.goto('/documents')
+
+  await expect(page).toHaveURL(/\\/login$/)
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+})
