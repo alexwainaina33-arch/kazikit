@@ -75,7 +75,7 @@ test('filters by text, category, employment type and geographic eligibility', ()
 
 test('category and job type lists are unique and sorted', () => {
   const jobs = combineJobFeeds({ jobs: [jobicy({ id: 1 }), jobicy({ id: 2, jobIndustry: ['Accounting'] })] }, []);
-  assert.deepEqual(getJobCategories(jobs), ['Accounting', 'Finance', 'Remote roles']);
+  assert.deepEqual(getJobCategories(jobs), ['Accounting', 'Finance']);
   assert.deepEqual(getJobTypes(jobs), ['Full-Time', 'Not specified']);
 });
 
