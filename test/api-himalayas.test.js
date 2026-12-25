@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import process from 'node:process';
 import handler from '../api/himalayas.js';
 
 function makeResponse() {
@@ -13,11 +14,11 @@ function makeResponse() {
   };
 }
 
-const originalFetch = global.fetch;
+const originalFetch = globalThis.fetch;
 const originalKey = process.env.HIMALAYAS_API_KEY;
 
 test.afterEach(() => {
-  global.fetch = originalFetch;
+  globalThis.fetch = originalFetch;
   if (originalKey === undefined) delete process.env.HIMALAYAS_API_KEY;
   else process.env.HIMALAYAS_API_KEY = originalKey;
 });
@@ -32,7 +33,7 @@ test('rejects non-GET requests and advertises the allowed method', async () => {
 test('queries Kenya and worldwide listings, keeps credentials server-side and deduplicates', async () => {
   process.env.HIMALAYAS_API_KEY = 'test-secret';
   const requests = [];
-  global.fetch = async (url, options) => {
+  globalThis.fetch = async (url, options) => {
     requests.push({ url: new URL(url), options });
     return {
       ok: true,
@@ -53,7 +54,7 @@ test('queries Kenya and worldwide listings, keeps credentials server-side and de
 });
 
 test('returns available listings and marks the feed partial when one region fails', async () => {
-  global.fetch = async url => {
+  globalThis.fetch = async url => {
     if (new URL(url).searchParams.has('country')) throw new Error('provider timeout');
     return { ok: true, json: async () => ({ jobs: [{ guid: 'worldwide' }] }) };
   };
@@ -65,7 +66,7 @@ test('returns available listings and marks the feed partial when one region fail
 });
 
 test('returns a controlled 502 response when both provider queries fail', async () => {
-  global.fetch = async () => { throw new Error('provider timeout'); };
+  globalThis.fetch = async () => { throw new Error('provider timeout'); };
   const res = makeResponse();
   await handler({ method: 'GET', query: {} }, res);
   assert.equal(res.statusCode, 502);
