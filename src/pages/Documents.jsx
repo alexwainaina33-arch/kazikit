@@ -77,7 +77,8 @@ export default function Documents() {
       const record = {
         id: crypto.randomUUID(),
         ownerId: user.id,
-        metadata: envelope.metadata,
+        createdAt: envelope.createdAt,
+        size: envelope.size,
         envelope,
       }
       await vaultRequest('readwrite', store => store.add(record))
@@ -113,7 +114,7 @@ export default function Documents() {
   }
 
   const deleteDocument = async record => {
-    if (!window.confirm('Permanently delete ' + record.metadata.name + ' from this browser vault?')) return
+    if (!window.confirm('Permanently delete ' + 'Encrypted document' + ' from this browser vault?')) return
     try {
       await vaultRequest('readwrite', store => store.delete(record.id))
       await refresh()
@@ -158,8 +159,8 @@ export default function Documents() {
                 {documents.map(record => <div key={record.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: 12, border: '1px solid var(--border)', borderRadius: 8 }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 650, overflowWrap: 'anywhere' }}>{record.metadata.name}</div>
-                    <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 4 }}>{formatBytes(record.metadata.size)} · {record.metadata.type} · {new Date(record.metadata.createdAt).toLocaleDateString()}</div>
-                    <div style={{ color: 'var(--green)', fontSize: 10, marginTop: 4 }}>AES-256-GCM encrypted on this device</div>
+                    <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 4 }}>{formatBytes(record.size)} · {new Date(record.createdAt).toLocaleDateString()}</div>
+                    <div style={{ color: 'var(--green)', fontSize: 10, marginTop: 4 }}>Filename and contents encrypted with AES-256-GCM</div>
                   </div>
                   <div style={{ display: 'flex', gap: 7 }}>
                     <button type="button" className="btn-outline" onClick={() => downloadDocument(record)} style={{ padding: '7px 10px', fontSize: 11 }}>Unlock & download</button>
