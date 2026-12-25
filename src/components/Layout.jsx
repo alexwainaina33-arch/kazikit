@@ -9,6 +9,7 @@ const NAV = [
   { to: '/cover-letter', icon: '✉', label: 'Cover Letter AI',  badge: 'NEW' },
   { to: '/applications', icon: '▣', label: 'Applications'     },
   { to: '/job-search-plan', icon: '✓', label: 'Weekly Job Plan' },
+  { to: '/jobs', icon: '⌕', label: 'Find Jobs', badge: 'NEW' },
   { to: '/interview',    icon: '◎', label: 'Interview Prep'   },
   { to: '/upgrade',      icon: '↗', label: 'Buy / Upgrade'    },
 ]
