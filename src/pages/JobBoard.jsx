@@ -10,7 +10,7 @@ import {
 import { findCvSkillMatches } from '../lib/job-match';
 import { normalizeHimalayasJobs } from '../lib/himalayas';
 
-const CACHE_KEY = 'kazikit:job-board:jobicy:v1';
+const CACHE_KEY = 'kazikit:job-board:multi-source:v2';
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 17 };
 const control = { width: '100%', minWidth: 0, padding: '10px 11px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)', font: 'inherit' };
 
@@ -175,7 +175,8 @@ export default function JobBoard() {
           <div><strong style={{ fontSize: 14 }}>Job search</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>Search title, company, description and skills.</div></div>
           <span className="badge badge-green">Live sources · Jobicy + Remote OK + Himalayas</span>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}><button type=\"button\" className={savedOnly ? 'btn-primary' : 'btn-outline'} aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)} style={{ padding: '7px 10px', fontSize: 11 }}>★ Saved jobs ({savedIds.length})</button><span style={{ fontSize: 11, color: 'var(--text3)' }}>Save interesting roles and keep them for later.</span></div>\n        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}><button type="button" className={savedOnly ? 'btn-primary' : 'btn-outline'} aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)} style={{ padding: '7px 10px', fontSize: 11 }}>★ Saved jobs ({savedIds.length})</button><span style={{ fontSize: 11, color: 'var(--text3)' }}>Save interesting roles and keep them for later.</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
           <input aria-label="Search jobs" style={control} placeholder="e.g. accountant, Excel, developer…" value={search} onChange={event => setSearch(event.target.value)} />
           <select aria-label="Filter by location eligibility" style={control} value={location} onChange={event => setLocation(event.target.value)}><option value="kenya">Kenya / Africa / EMEA / worldwide — check restrictions</option><option value="worldwide">Worldwide / anywhere only</option><option value="all">All locations (check restrictions)</option></select>
           <select aria-label="Filter by job category" style={control} value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select>
