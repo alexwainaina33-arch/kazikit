@@ -13,9 +13,15 @@ export default function InterviewPrep() {
   const { user } = useAuth()
   const [cv, setCv] = useState(null)
   const [cvLoading, setCvLoading] = useState(true)
-  const [jobDescription, setJobDescription] = useState('')
-  const [role, setRole] = useState('')
-  const [company, setCompany] = useState('')
+  const [prefillJob] = useState(() => {
+    try {
+      const value = JSON.parse(window.sessionStorage.getItem('kazikit:interview-job') || 'null')
+      return value && typeof value === 'object' ? value : null
+    } catch { return null }
+  })
+  const [jobDescription, setJobDescription] = useState(() => typeof prefillJob?.description === 'string' ? prefillJob.description : '')
+  const [role, setRole] = useState(() => typeof prefillJob?.title === 'string' ? prefillJob.title : '')
+  const [company, setCompany] = useState(() => typeof prefillJob?.company === 'string' ? prefillJob.company : '')
   const [report, setReport] = useState(null)
   const [active, setActive] = useState(0)
   const [answers, setAnswers] = useState({})
@@ -28,6 +34,12 @@ export default function InterviewPrep() {
   const [showHistory, setShowHistory] = useState(false)
 
   const storageKey = useMemo(() => `kazikit-interview-practice:${user?.id || 'guest'}`, [user?.id])
+
+  useEffect(() => {
+    if (prefillJob) {
+      try { window.sessionStorage.removeItem('kazikit:interview-job') } catch { /* Prefill remains available for this page session. */ }
+    }
+  }, [prefillJob])
 
   useEffect(() => {
     let cancelled = false
@@ -94,6 +106,7 @@ export default function InterviewPrep() {
         <div>
           <div className="page-title">Interview Intelligence Studio</div>
           <p className="page-sub" style={{ marginBottom:0 }}>Prepare against a real vacancy, using evidence from your saved CV.</p>
+          {prefillJob && <p role="status" style={{ color:'var(--green)', fontSize:12, margin:'7px 0 0' }}>Loaded {prefillJob.source ? `from ${prefillJob.source}` : 'from your selected job'}: {prefillJob.title || 'Target role'}{prefillJob.company ? ` · ${prefillJob.company}` : ''}. Review the description before generating your plan.</p>}
         </div>
         <button type="button" style={secondary} onClick={() => setShowHistory(value => !value)}>{showHistory ? 'Hide' : 'View'} saved practice ({history.length})</button>
       </div>
