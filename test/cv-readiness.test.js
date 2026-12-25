@@ -30,6 +30,23 @@ test('flags missing CV essentials without inventing candidate details', () => {
   assert.ok(result.missing.some(item => item.id === 'experience'));
 });
 
+test('scores the builder blank state as zero even when its empty rows and sections exist', () => {
+  const result = analyseCvReadiness({
+    full_name: '', job_title: '', email: '', phone: '', location: '',
+    summary: '', experience: [{ company: '', role: '', description: '' }],
+    education: [{ school: '', degree: '' }], skills: [],
+    certifications: [{ title: '' }], achievements: [{ text: '' }],
+    hiddenSections: [],
+  });
+  assert.equal(result.score, 0);
+});
+
+test('recognises short professional and technical terms in job descriptions', () => {
+  const result = analyseCvReadiness({ skills: ['BI', 'HR', 'UI/UX', 'C#', 'Go'] }, 'BI HR UI/UX C# Go');
+  assert.equal(result.keywordMatch, 100);
+  assert.deepEqual(result.missingKeywords, []);
+});
+
 test('compares target job keywords with CV content separately from readiness score', () => {
   const result = analyseCvReadiness({
     full_name: 'Jane',
