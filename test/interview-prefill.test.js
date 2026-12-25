@@ -37,3 +37,12 @@ test('trims and bounds untrusted provider text', () => {
 test('parses a valid serialized job payload', () => {
   assert.equal(parseInterviewJobPrefill(JSON.stringify({ title: 'Accountant', description: 'Role details' })).title, 'Accountant');
 });
+
+
+test('interview prefill preserves a bounded application reference', async () => {
+  const { createInterviewJobPrefill, parseInterviewJobPrefill } = await import('../src/lib/interview-prefill.js');
+  const value = createInterviewJobPrefill({ title: 'Accountant', applicationId: 'app_123' });
+  assert.equal(value.applicationId, 'app_123');
+  assert.equal(parseInterviewJobPrefill(JSON.stringify(value)).applicationId, 'app_123');
+  assert.equal(createInterviewJobPrefill({ title: 'Accountant', applicationId: 'x'.repeat(300) }).applicationId.length, 200);
+});
