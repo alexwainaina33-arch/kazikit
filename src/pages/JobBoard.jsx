@@ -8,6 +8,7 @@ import {
   getJobTypes,
 } from '../lib/job-board';
 import { findCvSkillMatches } from '../lib/job-match';
+import { normalizeHimalayasJobs } from '../lib/himalayas';
 
 const CACHE_KEY = 'kazikit:job-board:jobicy:v1';
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 17 };
@@ -55,21 +56,33 @@ export default function JobBoard() {
     setLoading(true);
     setError('');
     try {
-      const results = await Promise.allSettled([JOBICY_API, REMOTE_OK_API].map(async url => {
-        const response = await fetch(url, { headers: { Accept: 'application/json' } });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
-      }));
+      const results = await Promise.allSettled([
+        ...[JOBICY_API, REMOTE_OK_API].map(async url => {
+          const response = await fetch(url, { headers: { Accept: 'application/json' } });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        }),
+        (async () => {
+          const response = await fetch('/api/himalayas', { headers: { Accept: 'application/json' } });
+          if (!response.ok) throw new Error(`Himalayas proxy HTTP ${response.status}`);
+          return response.json();
+        })(),
+      ]);
       const jobicyPayload = results[0].status === 'fulfilled' ? results[0].value : null;
       const remoteOkPayload = results[1].status === 'fulfilled' ? results[1].value : null;
-      const normalized = combineJobFeeds(jobicyPayload, remoteOkPayload);
+      const himalayasPayload = results[2].status === 'fulfilled' ? results[2].value : null;
+      const normalized = [
+        ...combineJobFeeds(jobicyPayload, remoteOkPayload),
+        ...normalizeHimalayasJobs(himalayasPayload),
+      ];
+      const deduplicated = [...new Map(normalized.map(job => [job.id, job])).values()];
       const sourceFailures = results.filter(result => result.status === 'rejected').length;
-      if (!normalized.length) throw new Error('Both job sources are unavailable or returned no usable listings.');
+      if (!deduplicated.length) throw new Error('All job sources are unavailable or returned no usable listings.');
       if (sourceFailures) setError(`${sourceFailures} job source temporarily unavailable; showing listings from the source(s) that responded.`);
       const fetchedAt = new Date().toISOString();
-      const cache = { jobs: normalized, fetchedAt, expiresAt: getJobCacheExpiry() };
+      const cache = { jobs: deduplicated, fetchedAt, expiresAt: getJobCacheExpiry() };
       try { window.localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* Continue without persistent cache. */ }
-      setJobs(normalized);
+      setJobs(deduplicated);
       setLastUpdated(fetchedAt);
     } catch (err) {
       setError(err.message || 'Could not load jobs right now.');
@@ -160,7 +173,7 @@ export default function JobBoard() {
       <section style={{ ...panel, marginBottom: 15 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
           <div><strong style={{ fontSize: 14 }}>Job search</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>Search title, company, description and skills.</div></div>
-          <span className="badge badge-green">Live sources · Jobicy + Remote OK</span>
+          <span className="badge badge-green">Live sources · Jobicy + Remote OK + Himalayas</span>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}><button type=\"button\" className={savedOnly ? 'btn-primary' : 'btn-outline'} aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)} style={{ padding: '7px 10px', fontSize: 11 }}>★ Saved jobs ({savedIds.length})</button><span style={{ fontSize: 11, color: 'var(--text3)' }}>Save interesting roles and keep them for later.</span></div>\n        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
           <input aria-label="Search jobs" style={control} placeholder="e.g. accountant, Excel, developer…" value={search} onChange={event => setSearch(event.target.value)} />
@@ -186,8 +199,8 @@ export default function JobBoard() {
       )}
       <section style={{ ...panel, marginTop: 16 }}>
         <strong style={{ fontSize: 13 }}>About this job feed</strong>
-        <p style={{ color: 'var(--text2)', fontSize: 11, lineHeight: 1.6, margin: '6px 0' }}>Listings are supplied by Jobicy and Remote OK. Each card names its provider and links to that provider’s original listing. Jobicy’s public feed covers recent remote vacancies and can be delayed by a few hours; KaziKit refreshes no more than once per hour. Confirm the vacancy is still open and accepts applicants in Kenya before applying. A worldwide label is not a guarantee of eligibility. CV skill overlap only identifies words found in the listing; it does not prove that you meet the job requirements.</p>
-        <a href="https://jobicy.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Jobicy ↗</a><span> · </span><a href="https://remoteok.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Remote OK ↗</a>
+        <p style={{ color: 'var(--text2)', fontSize: 11, lineHeight: 1.6, margin: '6px 0' }}>Listings are supplied by Jobicy, Remote OK and Himalayas. Each card names its provider and links to that provider’s original listing. Himalayas roles are fetched through KaziKit’s server-side endpoint so provider credentials, if configured, never reach the browser. Jobicy’s public feed covers recent remote vacancies and can be delayed by a few hours; KaziKit refreshes no more than once per hour. Confirm the vacancy is still open and accepts applicants in Kenya before applying. A worldwide label is not a guarantee of eligibility. CV skill overlap only identifies words found in the listing; it does not prove that you meet the job requirements.</p>
+        <a href="https://jobicy.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Jobicy ↗</a><span> · </span><a href="https://remoteok.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Remote OK ↗</a><span> · </span><a href="https://himalayas.app/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Himalayas ↗</a>
       </section>
     </div>
   );
