@@ -21,6 +21,15 @@ test('does not infer global eligibility from missing location data', () => {
   assert.equal(classifyJobEligibility({ location: 'London, UK' }).status, 'location-specific');
 });
 
+test('explicit country exclusions override broad remote or worldwide labels', () => {
+  const result = classifyJobEligibility({
+    location: 'Worldwide remote',
+    locationRestrictions: ['United States only'],
+  });
+  assert.equal(result.status, 'restricted');
+  assert.match(result.detail, /United States only/);
+});
+
 test('classifies listing freshness with deterministic boundaries', () => {
   assert.deepEqual(getJobFreshness({ publishedAt: new Date(now - 2 * 86400000).toISOString() }, now), {
     status: 'fresh', label: 'Posted recently', ageDays: 2,
