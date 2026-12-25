@@ -25,9 +25,11 @@ export function getApplicationJourney(application, now = new Date()) {
   let stage = 'applied';
   let enteredAt = applied;
   const durations = [];
+  let acceptedTransitions = 0;
   const history = [{ stage, label: STAGE_LABELS[stage], enteredAt: new Date(applied).toISOString(), exitedAt: null, days: 0 }];
   for (const transition of transitions) {
     if (transition.from !== stage || transition.at < enteredAt) continue;
+    acceptedTransitions += 1;
     const days = Math.max(0, Math.floor((transition.at - enteredAt) / DAY));
     durations.push({ stage, label: STAGE_LABELS[stage], days });
     history[history.length - 1].exitedAt = new Date(transition.at).toISOString();
@@ -51,7 +53,7 @@ export function getApplicationJourney(application, now = new Date()) {
     currentStageLabel: STAGE_LABELS[stage],
     currentStageDays: currentDays,
     totalDays: Math.max(0, Math.floor((currentTime - applied) / DAY)),
-    transitions: transitions.length,
+    transitions: acceptedTransitions,
     durations,
     history,
     hasInferredStage: history.some(item => item.inferred),
