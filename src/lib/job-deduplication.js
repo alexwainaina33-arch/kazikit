@@ -9,7 +9,7 @@ function normalize(value) {
 
 function comparableLocation(value) {
   const location = normalize(value);
-  if (!location || /^(anywhere|worldwide|global|remote|location not specified|not specified|unknown)$/.test(location)) return '';
+  if (!location || /^(anywhere|worldwide|global|remote|hybrid|on site|onsite|location not specified|not specified|unknown)$/.test(location)) return '';
   return location;
 }
 
