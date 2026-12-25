@@ -3,11 +3,11 @@ import { useAuth } from '../context/AuthContext';
 import { pb } from '../api/pocketbase';
 import toast from 'react-hot-toast';
 import {
-  REMOTIVE_API, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
+  JOBICY_API, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
   getJobTypes, normalizeRemoteJobs,
 } from '../lib/job-board';
 
-const CACHE_KEY = 'kazikit:job-board:remotive:v1';
+const CACHE_KEY = 'kazikit:job-board:jobicy:v1';
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 17 };
 const control = { width: '100%', minWidth: 0, padding: '10px 11px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)', font: 'inherit' };
 
@@ -50,7 +50,7 @@ export default function JobBoard() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(REMOTIVE_API, { headers: { Accept: 'application/json' } });
+      const response = await fetch(JOBICY_API, { headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error(`Job source returned HTTP ${response.status}`);
       const payload = await response.json();
       const normalized = normalizeRemoteJobs(payload);
@@ -94,7 +94,7 @@ export default function JobBoard() {
         toast('This job is already in your application tracker');
         return;
       }
-      await pb.collection('kk_applications').create({ company: job.company, role: job.title, applied_date: new Date().toISOString().slice(0, 10), status: 'applied', salary_offered: '', contact_name: '', contact_phone: '', next_action: 'Review the application and plan a follow-up', notes: `Job listing saved from Remotive: ${job.url}`, user: user.id });
+      await pb.collection('kk_applications').create({ company: job.company, role: job.title, applied_date: new Date().toISOString().slice(0, 10), status: 'applied', salary_offered: '', contact_name: '', contact_phone: '', next_action: 'Review the application and plan a follow-up', notes: `Job listing saved from Jobicy: ${job.url}`, user: user.id });
       setTrackedIds(current => [...current, job.id]);
       toast.success('Added to your application tracker');
     } catch {
@@ -112,7 +112,7 @@ export default function JobBoard() {
       <section style={{ ...panel, marginBottom: 15 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
           <div><strong style={{ fontSize: 14 }}>Job search</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>Search title, company, description and skills.</div></div>
-          <span className="badge badge-green">Live source · Remotive</span>
+          <span className="badge badge-green">Live source · Jobicy</span>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}><button type=\"button\" className={savedOnly ? 'btn-primary' : 'btn-outline'} aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)} style={{ padding: '7px 10px', fontSize: 11 }}>★ Saved jobs ({savedIds.length})</button><span style={{ fontSize: 11, color: 'var(--text3)' }}>Save interesting roles and keep them for later.</span></div>\n        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
           <input aria-label="Search jobs" style={control} placeholder="e.g. accountant, Excel, developer…" value={search} onChange={event => setSearch(event.target.value)} />
@@ -132,14 +132,14 @@ export default function JobBoard() {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span>{job.salary && <span className="badge badge-green">{job.salary}</span>}</div>
             <p style={{ color: 'var(--text2)', fontSize: 12, lineHeight: 1.55, margin: 0, flex: 1 }}>{job.description.slice(0, 230)}{job.description.length > 230 ? '…' : ''}</p>
             {job.tags.length > 0 && <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{job.tags.slice(0, 5).map(tag => <span key={tag} style={{ padding: '3px 7px', borderRadius: 5, background: 'var(--surface2)', color: 'var(--text3)', fontSize: 10 }}>{tag}</span>)}</div>}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 7, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 2 }}><span style={{ color: 'var(--text3)', fontSize: 10 }}>Source: Remotive</span><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn-outline" aria-pressed={savedIds.includes(job.id)} onClick={() => toggleSaved(job.id)} style={{ padding: '7px 9px', fontSize: 10 }}>{savedIds.includes(job.id) ? '★ Saved' : '☆ Save'}</button><a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: 'none', padding: '8px 11px', fontSize: 11 }}>View & apply ↗</a></div></div><button type="button" disabled={trackedIds.includes(job.id) || trackingId === job.id} onClick={() => trackApplication(job)} className="btn-outline" style={{ width: '100%', justifyContent: 'center', padding: '7px 9px', fontSize: 11 }}>{trackedIds.includes(job.id) ? '✓ In your application tracker' : trackingId === job.id ? 'Adding…' : 'I applied — add to tracker'}</button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 7, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 2 }}><span style={{ color: 'var(--text3)', fontSize: 10 }}>Source: Jobicy</span><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn-outline" aria-pressed={savedIds.includes(job.id)} onClick={() => toggleSaved(job.id)} style={{ padding: '7px 9px', fontSize: 10 }}>{savedIds.includes(job.id) ? '★ Saved' : '☆ Save'}</button><a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: 'none', padding: '8px 11px', fontSize: 11 }}>View & apply ↗</a></div></div><button type="button" disabled={trackedIds.includes(job.id) || trackingId === job.id} onClick={() => trackApplication(job)} className="btn-outline" style={{ width: '100%', justifyContent: 'center', padding: '7px 9px', fontSize: 11 }}>{trackedIds.includes(job.id) ? '✓ In your application tracker' : trackingId === job.id ? 'Adding…' : 'I applied — add to tracker'}</button>
           </article>)}
         </div>
       )}
       <section style={{ ...panel, marginTop: 16 }}>
         <strong style={{ fontSize: 13 }}>About this job feed</strong>
-        <p style={{ color: 'var(--text2)', fontSize: 11, lineHeight: 1.6, margin: '6px 0' }}>Listings are supplied by Remotive and may be delayed by up to 24 hours. KaziKit links to the original Remotive listing; application requirements and location eligibility must be confirmed there before applying. A worldwide label is not a guarantee that every employer accepts applicants in Kenya.</p>
-        <a href="https://remotive.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Remotive directly ↗</a>
+        <p style={{ color: 'var(--text2)', fontSize: 11, lineHeight: 1.6, margin: '6px 0' }}>Listings are supplied by Jobicy. The public feed covers recent remote vacancies and may be delayed; KaziKit refreshes no more than once per hour. KaziKit links to the original Jobicy listing; application requirements and location eligibility must be confirmed there before applying. A worldwide label is not a guarantee that every employer accepts applicants in Kenya.</p>
+        <a href="https://jobicy.com/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Browse Jobicy directly ↗</a>
       </section>
     </div>
   );
