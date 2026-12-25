@@ -125,14 +125,14 @@ export function getJobSources(jobs) {
 export function normalizeJobSearchText(value) {
   return String(value ?? '')
     .normalize('NFKD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase()
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
 export function scoreJobSearchRelevance(job = {}, search = '') {
-  const terms = normalizeJobSearchText(search).split(/\\s+/).filter(Boolean);
+  const terms = normalizeJobSearchText(search).split(/\s+/).filter(Boolean);
   if (!terms.length) return 0;
   const fields = [
     { value: job.title, weight: 6 },
@@ -156,7 +156,7 @@ export function scoreJobSearchRelevance(job = {}, search = '') {
 }
 
 export function filterRemoteJobs(jobs, { search = '', category = 'all', location = 'all', type = 'all', source = 'all', workplace = 'all' } = {}) {
-  const terms = normalizeJobSearchText(search).split(/\\s+/).filter(Boolean);
+  const terms = normalizeJobSearchText(search).split(/\s+/).filter(Boolean);
   return jobs.filter(job => {
     if (terms.length && scoreJobSearchRelevance(job, search) === 0) return false;
     if (category !== 'all' && !String(job.category || '').split(' · ').includes(category)) return false;
