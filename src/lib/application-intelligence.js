@@ -1,5 +1,15 @@
 const PREFIX = '[[KAZIKIT_INTELLIGENCE_V1]]\n';
 const TERMINAL = new Set(['offer', 'rejected', 'ghosted']);
+const isISODate = value => {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value || '')) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
+const localToday = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
 
 export function readApplicationIntelligence(raw = '') {
   const value = String(raw ?? '');
@@ -46,12 +56,12 @@ export function getFollowUpState(date, today = new Date().toISOString().slice(0,
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return 'unscheduled';
   if (date < today) return 'overdue';
   if (date === today) return 'today';
-  const nextWeek = new Date(`${today}T00:00:00`);
-  nextWeek.setDate(nextWeek.getDate() + 7);
+  const nextWeek = new Date(`${today}T00:00:00Z`);
+  nextWeek.setUTCDate(nextWeek.getUTCDate() + 7);
   return date <= nextWeek.toISOString().slice(0, 10) ? 'upcoming' : 'scheduled';
 }
 
-export function getFollowUpQueue(applications = [], today = new Date().toISOString().slice(0, 10)) {
+export function getFollowUpQueue(applications = [], today = localToday()) {
   return applications.map(app => {
     const details = readApplicationIntelligence(app.notes);
     return { ...app, intelligence: details, followUpState: getFollowUpState(details.follow_up_date, today) };
