@@ -12,7 +12,7 @@ import { findCvSkillMatches } from '../lib/job-match';
 import { normalizeHimalayasJobs } from '../lib/himalayas';
 import { createJobAlert, getJobAlertStorageKey, getJobAlertSeenStorageKey, getNewJobAlertMatches } from '../lib/job-alerts';
 import { analyzeJobSafety } from '../lib/job-safety';
-import { scoreJobListing } from '../lib/job-intelligence';
+import { scoreJobListing, checkJobCountryEligibility } from '../lib/job-intelligence';
 import { createInterviewJobPrefill } from '../lib/interview-prefill';
 
 const CACHE_KEY = 'kazikit:job-board:multi-source:v2';
@@ -49,6 +49,7 @@ export default function JobBoard() {
   const [type, setType] = useState('all');
   const [source, setSource] = useState('all');
   const [workplace, setWorkplace] = useState('all');
+  const [countryCheck, setCountryCheck] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const [cvSkills, setCvSkills] = useState([]);
   const [jobAlert, setJobAlert] = useState(() => {
@@ -134,11 +135,11 @@ export default function JobBoard() {
   const filtered = useMemo(() => {
     const matches = filterRemoteJobs(jobs, { search, category, location, type, source, workplace })
       .filter(job => !savedOnly || savedIds.includes(job.id))
-      .map(job => ({ ...job, workplaceInfo: classifyWorkplace(job), matchedSkills: findCvSkillMatches(job, cvSkills), intelligence: scoreJobListing(job) }));
+      .map(job => ({ ...job, workplaceInfo: classifyWorkplace(job), countryInfo: checkJobCountryEligibility(job, countryCheck), matchedSkills: findCvSkillMatches(job, cvSkills), intelligence: scoreJobListing(job) }));
     if (sortBy === 'relevance') matches.sort((a, b) => scoreJobSearchRelevance(b, search) - scoreJobSearchRelevance(a, search) || String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
     else if (sortBy === 'cv-match') matches.sort((a, b) => b.matchedSkills.length - a.matchedSkills.length || String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
     return matches;
-  }, [jobs, search, category, location, type, source, workplace, savedOnly, savedIds, cvSkills, sortBy]);
+  }, [jobs, search, category, location, type, source, workplace, countryCheck, savedOnly, savedIds, cvSkills, sortBy]);
   const canRefresh = !readCache();
 
   function saveCurrentJobAlert() {
@@ -248,6 +249,7 @@ export default function JobBoard() {
         </div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 9 }}>
           <input aria-label="Search jobs" style={control} placeholder="e.g. accountant, Excel, developer…" value={search} onChange={event => setSearch(event.target.value)} />
+          <input aria-label="Check eligibility in your country" style={control} placeholder="Check country, e.g. Kenya, Canada…" value={countryCheck} onChange={event => setCountryCheck(event.target.value)} />
           <select aria-label="Filter by location eligibility" style={control} value={location} onChange={event => setLocation(event.target.value)}><option value="all">All countries and regions (check eligibility)</option><option value="kenya">Kenya / Africa / EMEA / worldwide — check restrictions</option><option value="worldwide">Worldwide / anywhere only</option></select>
           <select aria-label="Filter by job category" style={control} value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select>
           <select aria-label="Filter by employment type" style={control} value={type} onChange={event => setType(event.target.value)}><option value="all">All employment types</option>{types.map(item => <option key={item} value={item.toLocaleLowerCase()}>{item}</option>)}</select><select aria-label="Filter by work arrangement" style={control} value={workplace} onChange={event => setWorkplace(event.target.value)}><option value="all">All work arrangements</option><option value="remote">Explicitly remote</option><option value="hybrid">Explicitly hybrid</option><option value="on-site">Explicitly on-site</option><option value="mixed">Conflicting work-mode details</option><option value="unspecified">Work mode not specified</option></select><select aria-label="Filter by job source" style={control} value={source} onChange={event => setSource(event.target.value)}><option value="all">All job sources</option>{sources.map(item => <option key={item} value={item}>{item}</option>)}</select><select aria-label="Sort job listings" style={control} value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="relevance" disabled={!search.trim()}>Best match for search</option><option value="cv-match" disabled={!cvSkills.length}>Most of your skills mentioned</option></select>
@@ -256,12 +258,12 @@ export default function JobBoard() {
       </section>
 
       {error && <div role="alert" className="card" style={{ padding: 14, marginBottom: 12, borderColor: 'var(--ochre)' }}><strong>Job feed temporarily unavailable.</strong><p style={{ fontSize: 12, color: 'var(--text2)', margin: '5px 0 0' }}>{error} {jobs.length ? 'Showing previously saved listings where available.' : 'You can still visit the source platform directly.'}</p></div>}
-      {loading && !jobs.length ? <div className="card" style={{ padding: 28, textAlign: 'center' }}>Loading job listings…</div> : !filtered.length ? <div className="card" style={{ padding: 28, textAlign: 'center' }}><strong>No matching listings found.</strong><p style={{ color: 'var(--text2)', fontSize: 12, margin: '7px 0 12px' }}>Try a broader keyword or change the location filter. Availability depends on the source.</p><button className="btn-outline" onClick={() => { setSearch(''); setCategory('all'); setLocation('all'); setType('all'); setSource('all'); setWorkplace('all'); }}>Clear filters</button></div> : (
+      {loading && !jobs.length ? <div className="card" style={{ padding: 28, textAlign: 'center' }}>Loading job listings…</div> : !filtered.length ? <div className="card" style={{ padding: 28, textAlign: 'center' }}><strong>No matching listings found.</strong><p style={{ color: 'var(--text2)', fontSize: 12, margin: '7px 0 12px' }}>Try a broader keyword or change the location filter. Availability depends on the source.</p><button className="btn-outline" onClick={() => { setSearch(''); setCategory('all'); setLocation('all'); setType('all'); setSource('all'); setWorkplace('all'); setCountryCheck(''); }}>Clear filters</button></div> : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,310px),1fr))', gap: 12 }}>
           {filtered.map(job => <article key={job.id} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 9, minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}><span className="badge badge-gray">{job.category}</span><span style={{ color: 'var(--text3)', fontSize: 10 }}>{formatDate(job.publishedAt)}</span></div>
             <div><h2 style={{ fontSize: 16, lineHeight: 1.35, margin: '0 0 4px', overflowWrap: 'anywhere' }}>{job.title}</h2><div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text2)' }}>{job.company}</div></div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span><span className="badge badge-blue" title={job.intelligence.eligibility.detail}>{job.intelligence.eligibility.label}</span><span className="badge badge-gray" title="Inferred only from explicit wording in the listing; not independently confirmed">{job.workplaceInfo.label}</span><span className="badge badge-gray" title={job.intelligence.explanation}>{job.intelligence.band} · {job.intelligence.score}/100</span><span className="badge badge-gray">{job.intelligence.freshness.label}</span>{cvSkills.length > 0 && <span className="badge badge-blue">{job.matchedSkills.length} of your skills mentioned</span>}{job.verified && <span className="badge badge-green">Provider marked verified</span>}{job.salary && <span className="badge badge-green">{job.salary}</span>}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className="badge badge-blue">{job.jobType}</span><span className="badge badge-gray">{job.location}</span><span className="badge badge-blue" title={job.intelligence.eligibility.detail}>{job.intelligence.eligibility.label}</span>{countryCheck.trim() && <span className="badge badge-blue" title={job.countryInfo.detail}>{job.countryInfo.label}</span>}<span className="badge badge-gray" title="Inferred only from explicit wording in the listing; not independently confirmed">{job.workplaceInfo.label}</span><span className="badge badge-gray" title={job.intelligence.explanation}>{job.intelligence.band} · {job.intelligence.score}/100</span><span className="badge badge-gray">{job.intelligence.freshness.label}</span>{cvSkills.length > 0 && <span className="badge badge-blue">{job.matchedSkills.length} of your skills mentioned</span>}{job.verified && <span className="badge badge-green">Provider marked verified</span>}{job.salary && <span className="badge badge-green">{job.salary}</span>}</div>
             <p style={{ color: 'var(--text2)', fontSize: 12, lineHeight: 1.55, margin: 0, flex: 1 }}>{job.description.slice(0, 230)}{job.description.length > 230 ? '…' : ''}</p>
             {analyzeJobSafety(job).map(warning => <div key={warning.code} role="note" aria-label={warning.title} style={{ border: '1px solid var(--ochre)', borderRadius: 7, padding: '9px 10px', background: 'var(--surface2)' }}>
               <strong style={{ display: 'block', fontSize: 11, color: 'var(--ochre)' }}>⚠ {warning.title}</strong>
