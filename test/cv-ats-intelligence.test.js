@@ -8,9 +8,9 @@ const completeCv = () => ({
   phone: '+254712345678',
   linkedin: 'https://linkedin.com/in/jane',
   website: 'jane.example.com',
-  summary: 'Finance professional with over eight years of experience supporting financial reporting, reconciliations, budgeting and month-end close across growing organisations.',
+  summary: 'Finance professional with over eight years of experience supporting financial reporting, reconciliations, budgeting and month-end close across growing organisations. Skilled in maintaining accurate records, supporting audits and improving financial controls.',
   experience: [
-    { company: 'ABC Ltd', role: 'Accountant', duration: '2020–2025', description: 'Prepared monthly management reports, reconciled supplier accounts and improved close procedures with documented controls.' },
+    { company: 'ABC Ltd', role: 'Accountant', duration: '2020–2025', description: 'Prepared monthly management reports, reconciled supplier accounts and improved close procedures with documented controls. Coordinated month-end schedules, investigated variances and supported timely financial reporting for management.' },
   ],
   education: [{ school: 'College', degree: 'Diploma in Accounting' }],
   skills: ['Excel', 'QuickBooks', 'Financial reporting', 'Reconciliation'],
@@ -69,4 +69,5 @@ test('handles missing and malformed CV data without throwing', () => {
   const result = analyseCvExportStructure({});
   assert.equal(result.score, 0);
   assert.equal(result.checks.length, 8);
+  assert.equal(result.checks.find(check => check.id === 'links').passed, false);
 });
