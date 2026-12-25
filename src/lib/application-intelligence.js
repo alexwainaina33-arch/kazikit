@@ -1,0 +1,60 @@
+const PREFIX = '[[KAZIKIT_INTELLIGENCE_V1]]\n';
+const TERMINAL = new Set(['offer', 'rejected', 'ghosted']);
+
+export function readApplicationIntelligence(raw = '') {
+  const value = String(raw ?? '');
+  if (!value.startsWith(PREFIX)) {
+    return { notes: value, contact_email: '', follow_up_date: '', activity: [] };
+  }
+  try {
+    const parsed = JSON.parse(value.slice(PREFIX.length));
+    return {
+      notes: typeof parsed.notes === 'string' ? parsed.notes : '',
+      contact_email: typeof parsed.contact_email === 'string' ? parsed.contact_email : '',
+      follow_up_date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.follow_up_date || '') ? parsed.follow_up_date : '',
+      activity: Array.isArray(parsed.activity)
+        ? parsed.activity.filter(item => item && typeof item.message === 'string' && typeof item.at === 'string')
+            .slice(-100)
+        : [],
+    };
+  } catch {
+    return { notes: value, contact_email: '', follow_up_date: '', activity: [] };
+  }
+}
+
+export function writeApplicationIntelligence(value = {}) {
+  const clean = {
+    notes: String(value.notes ?? ''),
+    contact_email: String(value.contact_email ?? '').trim(),
+    follow_up_date: /^\d{4}-\d{2}-\d{2}$/.test(value.follow_up_date || '') ? value.follow_up_date : '',
+    activity: Array.isArray(value.activity) ? value.activity.slice(-100) : [],
+  };
+  return PREFIX + JSON.stringify(clean);
+}
+
+export function addApplicationActivity(raw, message, at = new Date().toISOString()) {
+  const current = readApplicationIntelligence(raw);
+  const entry = String(message ?? '').trim();
+  if (!entry) return writeApplicationIntelligence(current);
+  return writeApplicationIntelligence({
+    ...current,
+    activity: [...current.activity, { message: entry, at }].slice(-100),
+  });
+}
+
+export function getFollowUpState(date, today = new Date().toISOString().slice(0, 10)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return 'unscheduled';
+  if (date < today) return 'overdue';
+  if (date === today) return 'today';
+  const nextWeek = new Date(`${today}T00:00:00`);
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  return date <= nextWeek.toISOString().slice(0, 10) ? 'upcoming' : 'scheduled';
+}
+
+export function getFollowUpQueue(applications = [], today = new Date().toISOString().slice(0, 10)) {
+  return applications.map(app => {
+    const details = readApplicationIntelligence(app.notes);
+    return { ...app, intelligence: details, followUpState: getFollowUpState(details.follow_up_date, today) };
+  }).filter(app => !TERMINAL.has(app.status) && app.intelligence.follow_up_date)
+    .sort((a, b) => a.intelligence.follow_up_date.localeCompare(b.intelligence.follow_up_date));
+}
