@@ -158,7 +158,7 @@ export default function Applications() {
 
   const openEdit = app => {
     const intelligence = readApplicationIntelligence(app.notes)
-    setForm({ ...EMPTY, ...app, ...intelligence, activity_note: '' })
+    setForm({ ...EMPTY, ...app, notes: intelligence.notes, contact_email: intelligence.contact_email, follow_up_date: intelligence.follow_up_date, activity_note: '' })
     setEditing(app.id)
     setShowForm(true)
   }
@@ -193,6 +193,7 @@ export default function Applications() {
       delete data.contact_email
       delete data.follow_up_date
       delete data.activity_note
+      delete data.activity
       const activityMessage = String(form.activity_note || '').trim()
       data.notes = addApplicationActivity(data.notes, editing ? 'Application details updated' : 'Application created')
       if (activityMessage) data.notes = addApplicationActivity(data.notes, activityMessage)
