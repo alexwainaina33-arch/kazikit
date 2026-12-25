@@ -7,7 +7,8 @@ const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(pb.authStore.model)
-  const [loading, setLoading] = useState(Boolean(pb.authStore.token))
+  const [loading, setLoading] = useState(false)
+  const [sessionLoading, setSessionLoading] = useState(Boolean(pb.authStore.token))
 
   useEffect(() => {
     let active = true
@@ -18,7 +19,7 @@ export function AuthProvider({ children }) {
     async function restoreSession() {
       const existingToken = pb.authStore.token
       if (!existingToken) {
-        if (active) setLoading(false)
+        if (active) setSessionLoading(false)
         return
       }
       try {
@@ -27,7 +28,7 @@ export function AuthProvider({ children }) {
       } catch {
         if (pb.authStore.token === existingToken) pb.authStore.clear()
       } finally {
-        if (active) setLoading(false)
+        if (active) setSessionLoading(false)
       }
     }
 
@@ -89,7 +90,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, signup, logout, requestPasswordReset, loading }}>
+    <AuthContext.Provider value={{ user, login, signup, logout, requestPasswordReset, loading, sessionLoading }}>
       {children}
     </AuthContext.Provider>
   )
