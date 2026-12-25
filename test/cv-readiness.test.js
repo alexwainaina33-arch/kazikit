@@ -42,7 +42,7 @@ test('scores the builder blank state as zero even when its empty rows and sectio
 });
 
 test('recognises short professional and technical terms in job descriptions', () => {
-  const result = analyseCvReadiness({ skills: ['BI', 'HR', 'UI/UX', 'C#', 'Go'] }, 'BI HR UI/UX C# Go');
+  const result = analyseCvReadiness({ skills: ['BI', 'HR', 'UI/UX', 'C#', 'C++'] }, 'BI HR UI/UX C# C++');
   assert.equal(result.keywordMatch, 100);
   assert.deepEqual(result.missingKeywords, []);
 });
