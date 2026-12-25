@@ -32,7 +32,8 @@ export function analyseCvAtsContent(cv = {}) {
   const firstPerson = /\b(?:I|me|my|mine|we|our|ours|us)\b/i.test(contentText);
   const skills = list(cv.skills).map(skill => text(skill).toLowerCase()).filter(Boolean);
   const duplicateSkills = [...new Set(skills.filter((skill, index) => skills.indexOf(skill) !== index))];
-  const hasReviewableContent = Boolean(text(cv.summary) || experience.length || skills.length);\n  const simpleTemplate = ['modern', 'classic'].includes(text(cv.template || 'modern').toLowerCase());
+  const hasReviewableContent = Boolean(text(cv.summary) || experience.length || skills.length);
+  const simpleTemplate = ['modern', 'classic'].includes(text(cv.template || 'modern').toLowerCase());
 
   const checks = [
     {
