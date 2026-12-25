@@ -196,6 +196,18 @@ export default function JobBoard() {
     }
   }
 
+  function prepareInterview(job) {
+    try {
+      window.sessionStorage.setItem('kazikit:interview-job', JSON.stringify({
+        title: job.title, company: job.company, description: job.description,
+        url: job.url, source: job.source,
+      }));
+      navigate('/interview');
+    } catch {
+      toast.error('Could not pass this job description to Interview Prep');
+    }
+  }
+
   function tailorCv(job) {
     try {
       window.sessionStorage.setItem('kazikit:cv-target-job', JSON.stringify({
@@ -252,7 +264,7 @@ export default function JobBoard() {
               <span style={{ display: 'block', marginTop: 4, fontSize: 10, lineHeight: 1.5, color: 'var(--text2)' }}>{warning.detail}</span>
             </div>)}
             {job.tags.length > 0 && <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{job.tags.slice(0, 5).map(tag => <span key={tag} style={{ padding: '3px 7px', borderRadius: 5, background: 'var(--surface2)', color: 'var(--text3)', fontSize: 10 }}>{tag}</span>)}</div>}{job.timezoneRestrictions?.length > 0 && <div style={{ fontSize: 10, color: 'var(--text3)' }}>Accepted UTC offsets: {job.timezoneRestrictions.map(offset => `${offset >= 0 ? '+' : ''}${offset}`).join(', ')}</div>}{job.matchedSkills.length > 0 && <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}><span style={{ fontSize: 10, color: 'var(--text3)' }}>Your CV skills mentioned:</span>{job.matchedSkills.slice(0, 5).map(skill => <span key={skill} className="badge badge-green">{skill}</span>)}</div>}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 7, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 2 }}><span style={{ color: 'var(--text3)', fontSize: 10 }}>Source: {job.source}</span><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn-outline" aria-pressed={savedIds.includes(job.id)} onClick={() => toggleSaved(job.id)} style={{ padding: '7px 9px', fontSize: 10 }}>{savedIds.includes(job.id) ? '★ Saved' : '☆ Save'}</button><button type="button" className="btn-outline" onClick={() => tailorCv(job)} style={{ padding: '7px 9px', fontSize: 10 }}>Tailor CV</button><button type="button" className="btn-outline" onClick={() => draftCoverLetter(job)} style={{ padding: '7px 9px', fontSize: 10 }}>Cover letter</button><a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: 'none', padding: '8px 11px', fontSize: 11 }}>View & apply ↗</a></div></div><button type="button" disabled={trackedIds.includes(job.id) || trackingId === job.id} onClick={() => trackApplication(job)} className="btn-outline" style={{ width: '100%', justifyContent: 'center', padding: '7px 9px', fontSize: 11 }}>{trackedIds.includes(job.id) ? '✓ In your application tracker' : trackingId === job.id ? 'Adding…' : 'I applied — add to tracker'}</button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 7, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 2 }}><span style={{ color: 'var(--text3)', fontSize: 10 }}>Source: {job.source}</span><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn-outline" aria-pressed={savedIds.includes(job.id)} onClick={() => toggleSaved(job.id)} style={{ padding: '7px 9px', fontSize: 10 }}>{savedIds.includes(job.id) ? '★ Saved' : '☆ Save'}</button><button type="button" className="btn-outline" onClick={() => tailorCv(job)} style={{ padding: '7px 9px', fontSize: 10 }}>Tailor CV</button><button type="button" className="btn-outline" onClick={() => draftCoverLetter(job)} style={{ padding: '7px 9px', fontSize: 10 }}>Cover letter</button><button type="button" className="btn-outline" onClick={() => prepareInterview(job)} style={{ padding: '7px 9px', fontSize: 10 }}>Prepare interview</button><a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: 'none', padding: '8px 11px', fontSize: 11 }}>View & apply ↗</a></div></div><button type="button" disabled={trackedIds.includes(job.id) || trackingId === job.id} onClick={() => trackApplication(job)} className="btn-outline" style={{ width: '100%', justifyContent: 'center', padding: '7px 9px', fontSize: 11 }}>{trackedIds.includes(job.id) ? '✓ In your application tracker' : trackingId === job.id ? 'Adding…' : 'I applied — add to tracker'}</button>
           </article>)}
         </div>
       )}
