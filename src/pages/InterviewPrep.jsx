@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { analyseInterviewTarget, buildAnswerFramework, scorePracticeAnswer } from '../../lib/career-intelligence/interview.js'
 import { parseInterviewJobPrefill } from '../lib/interview-prefill'
+import { recordInterviewPractice } from '../lib/application-intelligence'
 
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18 }
 const field = { width: '100%', border: '1px solid var(--border)', borderRadius: 8, padding: 11, background: 'var(--surface)', color: 'var(--text)', font: 'inherit', fontSize: 14, boxSizing: 'border-box' }
@@ -70,7 +71,7 @@ export default function InterviewPrep() {
     [question.id]: { ...(current[question.id] || {}), [key]: value },
   }))
 
-  const saveSession = () => {
+  const saveSession = async () => {
     if (!report) return
     const completed = report.questions.map(item => {
       const response = answers[item.id] || {}
@@ -81,7 +82,23 @@ export default function InterviewPrep() {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(next))
       setHistory(next)
-      toast.success('Practice session saved on this device.')
+      if (prefillJob?.applicationId) {
+        try {
+          const application = await pb.collection('kk_applications').getOne(prefillJob.applicationId)
+          const notes = recordInterviewPractice(application.notes, {
+            role: report.role, company: report.company,
+            attempted: completed.filter(item => Object.values(item.answer || {}).some(value => String(value || '').trim())).length,
+            total: completed.length,
+            averageScore: completed.length ? completed.reduce((sum, item) => sum + item.score, 0) / completed.length : 0,
+          })
+          await pb.collection('kk_applications').update(application.id, { notes })
+          toast.success('Practice saved on this device and linked to your application timeline.')
+        } catch {
+          toast('Practice saved on this device. Application timeline sync was unavailable.')
+        }
+      } else {
+        toast.success('Practice session saved on this device.')
+      }
     } catch { toast.error('Could not save this session on this device.') }
   }
 
