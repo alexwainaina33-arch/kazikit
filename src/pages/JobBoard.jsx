@@ -89,7 +89,7 @@ export default function JobBoard() {
     try {
       const existing = await pb.collection('kk_applications').getList(1, 200, { filter: `user = "${user.id}"` });
       const alreadyTracked = existing.items.some(item => String(item.company).toLocaleLowerCase() === job.company.toLocaleLowerCase() && String(item.role).toLocaleLowerCase() === job.title.toLocaleLowerCase());
-      if (existing.items.length) {
+      if (alreadyTracked) {
         setTrackedIds(current => current.includes(job.id) ? current : [...current, job.id]);
         toast('This job is already in your application tracker');
         return;
