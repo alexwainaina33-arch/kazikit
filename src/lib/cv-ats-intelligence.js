@@ -12,18 +12,6 @@ const SECTION_LABELS = {
   referees: 'Referees',
 };
 
-function hasSectionContent(cv, id) {
-  if (id === 'summary') return Boolean(text(cv.summary));
-  if (id === 'experience') return list(cv.experience).some(item => text(item?.company) || text(item?.role) || text(item?.description));
-  if (id === 'education') return list(cv.education).some(item => text(item?.school) || text(item?.degree));
-  if (id === 'skills') return list(cv.skills).some(text);
-  if (id === 'certifications') return list(cv.certifications).some(item => text(item?.title));
-  if (id === 'languages') return list(cv.languages).some(item => text(item?.language));
-  if (id === 'achievements') return list(cv.achievements).some(item => text(item?.text));
-  if (id === 'referees') return Boolean(cv.refereesOnRequest) || list(cv.referees).some(item => text(item?.name) || text(item?.email) || text(item?.phone));
-  return false;
-}
-
 export function analyseCvExportStructure(cv = {}) {
   const order = list(cv.sectionOrder);
   const hidden = new Set(list(cv.hiddenSections).filter(id => KNOWN_SECTIONS.includes(id)));
