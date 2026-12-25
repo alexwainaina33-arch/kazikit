@@ -337,7 +337,12 @@ export default function Applications() {
     setSnapshotSaving(true)
     try {
       const cv = await pb.collection('kk_cvs').getFirstListItem('user = "' + user.id + '"')
-      const notes = createApplicationCvSnapshot(application.notes, cv)
+      const intelligence = readApplicationIntelligence(application.notes)
+      const notes = createApplicationCvSnapshot(application.notes, cv, new Date().toISOString(), {
+        role: application.role,
+        company: application.company,
+        job_url: intelligence.job_url,
+      })
       await pb.collection('kk_applications').update(application.id, { notes })
       setApps(current => current.map(item => item.id === application.id ? { ...item, notes } : item))
       const version = readApplicationIntelligence(notes).cv_versions.at(-1)?.version
