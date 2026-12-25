@@ -6,8 +6,25 @@ test.describe('KaziKit browser smoke tests', () => {
 
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
     await expect(page.getByLabel('Email address')).toHaveAttribute('type', 'email')
+    await expect(page.getByLabel('Email address')).toHaveAttribute('autocomplete', 'email')
     await expect(page.getByLabel('Password')).toHaveAttribute('type', 'password')
+    await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password')
     await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Sign up free' })).toHaveAttribute('href', '/signup')
+  })
+
+  test('signup page renders all accessible registration fields', async ({ page }) => {
+    await page.goto('/signup')
+
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+    await expect(page.getByLabel('Full name')).toHaveAttribute('autocomplete', 'name')
+    await expect(page.getByLabel('Email address')).toHaveAttribute('type', 'email')
+    await expect(page.getByLabel('Email address')).toHaveAttribute('autocomplete', 'email')
+    await expect(page.getByLabel('Phone number')).toHaveAttribute('type', 'tel')
+    await expect(page.getByLabel('Password')).toHaveAttribute('type', 'password')
+    await expect(page.getByLabel('Password')).toHaveAttribute('minlength', '8')
+    await expect(page.getByRole('button', { name: 'Create free account' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
   })
 
   test('protected interview workspace redirects signed-out visitors to login', async ({ page }) => {
