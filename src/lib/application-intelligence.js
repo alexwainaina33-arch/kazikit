@@ -130,7 +130,7 @@ export function saveApplicationCoverLetter(rawNotes, letter, at = new Date().toI
 }
 
 
-const MAX_CV_VERSIONS = 3;
+const MAX_CV_VERSIONS = 10;
 const MAX_CV_SNAPSHOT_CHARS = 40000;
 const CV_SNAPSHOT_FIELDS = [
   'full_name', 'job_title', 'email', 'phone', 'location', 'linkedin', 'website',
@@ -149,10 +149,14 @@ function sanitizeCvVersions(value) {
     version: item.version,
     created_at: item.created_at.slice(0, 40),
     content: item.content,
+    label: typeof item.label === 'string' ? item.label.slice(0, 160) : '',
+    role: typeof item.role === 'string' ? item.role.slice(0, 200) : '',
+    company: typeof item.company === 'string' ? item.company.slice(0, 200) : '',
+    job_url: typeof item.job_url === 'string' ? item.job_url.slice(0, 2000) : '',
   }));
 }
 
-export function createApplicationCvSnapshot(rawNotes, cv, at = new Date().toISOString()) {
+export function createApplicationCvSnapshot(rawNotes, cv, at = new Date().toISOString(), metadata = {}) {
   if (!cv || typeof cv !== 'object' || !String(cv.full_name ?? '').trim()) {
     throw new TypeError('Save a CV with your full name before creating an application snapshot');
   }
@@ -166,12 +170,28 @@ export function createApplicationCvSnapshot(rawNotes, cv, at = new Date().toISOS
   }
   const current = readApplicationIntelligence(rawNotes);
   const version = (current.cv_versions.at(-1)?.version || 0) + 1;
-  const snapshot = { version, created_at: at, content: JSON.parse(serialized) };
+  const role = String(metadata.role ?? '').trim().slice(0, 200);
+  const company = String(metadata.company ?? '').trim().slice(0, 200);
+  const label = String(metadata.label ?? [role, company].filter(Boolean).join(' — ') ?? '').trim().slice(0, 160) || `CV version ${version}`;
+  const job_url = String(metadata.job_url ?? '').trim().slice(0, 2000);
+  const snapshot = { version, created_at: at, label, role, company, job_url, content: JSON.parse(serialized) };
   const updated = writeApplicationIntelligence({
     ...current,
     cv_versions: [...current.cv_versions, snapshot].slice(-MAX_CV_VERSIONS),
   });
-  return addApplicationActivity(updated, `CV snapshot v${version} saved to this application (profile photo excluded)`, at);
+  return addApplicationActivity(updated, `CV snapshot v${version} saved for ${label} (profile photo excluded)`, at);
+}
+
+export function deleteApplicationCvSnapshot(rawNotes, version, at = new Date().toISOString()) {
+  if (!Number.isInteger(version) || version < 1) throw new TypeError('A valid CV version number is required');
+  const current = readApplicationIntelligence(rawNotes);
+  const exists = current.cv_versions.some(item => item.version === version);
+  if (!exists) throw new TypeError('This CV version is no longer available');
+  const updated = writeApplicationIntelligence({
+    ...current,
+    cv_versions: current.cv_versions.filter(item => item.version !== version),
+  });
+  return addApplicationActivity(updated, `CV snapshot v${version} deleted from this application`, at);
 }
 
 export function prepareApplicationCvWorkingCopy(snapshot) {
