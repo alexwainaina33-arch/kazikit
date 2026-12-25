@@ -23,6 +23,14 @@ const job = (overrides = {}) => ({
   ...overrides,
 });
 
+test('preserves explicit geographic restrictions as structured eligibility evidence', () => {
+  const normalized = normalizeHimalayasJob(job({
+    locationRestrictions: ['United States only', 'Canada'],
+  }), now);
+  assert.deepEqual(normalized.locationRestrictions, ['United States only', 'Canada']);
+  assert.equal(normalized.location, 'United States only, Canada');
+});
+
 test('normalizes Himalayas job fields and keeps source application link', () => {
   const result = normalizeHimalayasJob(job(), now);
   assert.equal(result.id, 'himalayas-role-123');
