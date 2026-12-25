@@ -106,7 +106,7 @@ export default function JobBoard() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div><div className="page-title">Find remote jobs</div><p className="page-sub">Explore live listings from a named job platform, check location eligibility and apply on the original listing.</p></div>
-        <button className="btn-outline" disabled={loading || !canRefresh} onClick={() => loadJobs(true)} title={canRefresh ? 'Fetch latest listings' : 'Listings refresh automatically every six hours'} style={{ padding: '9px 12px', fontSize: 12 }}>↻ {loading ? 'Loading…' : canRefresh ? 'Refresh jobs' : 'Refresh available in 6 hours'}</button>
+        <button className="btn-outline" disabled={loading || !canRefresh} onClick={() => loadJobs(true)} title={canRefresh ? 'Fetch latest listings' : 'Listings refresh automatically every one hour'} style={{ padding: '9px 12px', fontSize: 12 }}>↻ {loading ? 'Loading…' : canRefresh ? 'Refresh jobs' : 'Refresh available in 1 hour'}</button>
       </div>
 
       <section style={{ ...panel, marginBottom: 15 }}>
