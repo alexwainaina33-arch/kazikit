@@ -10,6 +10,7 @@ import { getStaleApplications } from '../lib/application-attention'
 import { createApplicationInterviewPrefill } from '../lib/application-interview'
 import { getApplicationJourney } from '../lib/application-journey'
 import { APPLICATION_OUTCOMES, getApplicationOutcomeInsights, recordApplicationOutcome } from '../lib/application-outcomes'
+import { parseApplicationCsv } from '../lib/application-import'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -114,6 +115,10 @@ export default function Applications() {
   const [outcomeType, setOutcomeType] = useState('interview_scheduled')
   const [outcomeDetail, setOutcomeDetail] = useState('')
   const [outcomeSaving, setOutcomeSaving] = useState(false)
+  const [showImport, setShowImport] = useState(false)
+  const [importPreview, setImportPreview] = useState(null)
+  const [importFileName, setImportFileName] = useState('')
+  const [importing, setImporting] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -282,6 +287,45 @@ export default function Applications() {
     }
   }
 
+  const readImportFile = async event => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!file.name.toLocaleLowerCase().endsWith('.csv')) return toast.error('Choose a CSV file exported from a spreadsheet.')
+    try {
+      const text = await file.text()
+      setImportFileName(file.name)
+      setImportPreview(parseApplicationCsv(text, apps))
+      setShowImport(true)
+    } catch {
+      toast.error('Could not read this CSV file')
+    }
+  }
+
+  const importApplications = async () => {
+    if (!importPreview || importPreview.errors.length || !importPreview.rows.length || importing) return
+    setImporting(true)
+    let created = 0
+    try {
+      for (const item of importPreview.rows) {
+        const notes = writeApplicationIntelligence({ notes: item.notes, contact_email: item.contact_email, follow_up_date: item.follow_up_date, activity: [{ message: 'Application imported from CSV', at: new Date().toISOString() }] })
+        const record = { company: item.company, role: item.role, applied_date: item.applied_date, status: item.status, salary_offered: item.salary_offered, contact_name: item.contact_name, contact_phone: item.contact_phone, next_action: item.next_action, notes, user: user.id }
+        await pb.collection('kk_applications').create(record)
+        created += 1
+      }
+      toast.success(`Imported ${created} application${created === 1 ? '' : 's'}${importPreview.duplicates.length ? `; skipped ${importPreview.duplicates.length} duplicates` : ''}`)
+      setShowImport(false)
+      setImportPreview(null)
+      setImportFileName('')
+      await reload()
+    } catch {
+      await reload()
+      toast.error(`Import stopped after ${created} of ${importPreview.rows.length} records. Saved records remain; review the tracker before retrying.`)
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const saveOutcome = async () => {
     const application = apps.find(app => app.id === editing)
     if (!application || outcomeSaving) return
@@ -319,6 +363,8 @@ export default function Applications() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap', marginBottom: 4 }}>
         <div className="page-title">Job Applications</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn-outline" onClick={() => document.getElementById('application-csv-import')?.click()} style={{ fontSize: 13, padding: '9px 13px' }}>↑ Import CSV</button>
+          <input id="application-csv-import" type="file" accept=".csv,text/csv" onChange={readImportFile} style={{ display: 'none' }} />
           <button className="btn-outline" onClick={() => exportApplications(filtered)} disabled={filtered.length === 0} style={{ fontSize: 13, padding: '9px 13px' }}>↓ Export CSV</button>
           <button className="btn-primary" onClick={openNew} style={{ fontSize: 13, padding: '9px 13px' }}>+ Log application</button>
         </div>
@@ -540,6 +586,25 @@ export default function Applications() {
               </article>
             )
           })}
+        </div>
+      )}
+
+      {showImport && importPreview && (
+        <div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !importing) setShowImport(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.52)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, padding: 14 }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="application-import-title" className="card" style={{ width: '100%', maxWidth: 760, maxHeight: '90dvh', overflowY: 'auto', padding: 22 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 10 }}><h2 id="application-import-title" style={{ fontSize: 20 }}>Import applications</h2><button className="btn-outline" disabled={importing} onClick={() => setShowImport(false)} aria-label="Close import" style={{ padding: '6px 10px' }}>✕</button></div>
+            <div style={{ color: 'var(--text2)', fontSize: 12, marginBottom: 12 }}>{importFileName} · {importPreview.total} rows detected · Maximum 500 rows and 1 MB.</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 13 }}>
+              <Metric label="Ready to import" value={importPreview.rows.length} detail="New application records" />
+              <Metric label="Duplicates" value={importPreview.duplicates.length} detail="Will be skipped" />
+              <Metric label="Validation errors" value={importPreview.errors.length} detail="Must be fixed first" />
+            </div>
+            {importPreview.errors.length > 0 && <div role="alert" style={{ border: '1px solid var(--ochre)', borderRadius: 7, padding: 11, marginBottom: 12, color: 'var(--text)', fontSize: 12 }}><strong>Import blocked — fix these issues in your CSV:</strong><ul style={{ margin: '7px 0 0', paddingLeft: 19 }}>{importPreview.errors.slice(0, 12).map((error, index) => <li key={index}>{error}</li>)}</ul>{importPreview.errors.length > 12 && <div>And {importPreview.errors.length - 12} more errors.</div>}</div>}
+            {importPreview.duplicates.length > 0 && <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 12 }}>Duplicates are matched by company, role and application date (case-insensitive). They will not be created again.</div>}
+            {importPreview.rows.length > 0 && <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 7, marginBottom: 14 }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}><thead><tr>{['Company','Role','Date applied','Status'].map(label => <th key={label} style={{ textAlign: 'left', padding: 9, background: 'var(--surface2)' }}>{label}</th>)}</tr></thead><tbody>{importPreview.rows.slice(0, 8).map((item,index) => <tr key={index}>{[item.company,item.role,item.applied_date,item.status].map((value,i) => <td key={i} style={{ padding: 9, borderTop: '1px solid var(--border)' }}>{value}</td>)}</tr>)}</tbody></table>{importPreview.rows.length > 8 && <div style={{ padding: 8, color: 'var(--text3)' }}>Showing first 8 of {importPreview.rows.length} valid records.</div>}</div>}
+            <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 13 }}>No records are created during preview. If validation errors exist, the entire import is blocked. A network failure during saving can leave already-created records in place; KaziKit reports the exact completed count so you can review before retrying.</div>
+            <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}><button className="btn-primary" disabled={importing || importPreview.errors.length > 0 || importPreview.rows.length === 0} onClick={importApplications} style={{ flex: '1 1 180px', justifyContent: 'center' }}>{importing ? 'Importing…' : `Import ${importPreview.rows.length} applications`}</button><button className="btn-outline" disabled={importing} onClick={() => setShowImport(false)}>Cancel</button></div>
+          </section>
         </div>
       )}
 
