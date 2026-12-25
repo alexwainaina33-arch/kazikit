@@ -31,7 +31,7 @@ export default function JobBoard() {
   const navigate = useNavigate();
   const [jobs, setJobs] = useState(() => readCache()?.jobs || []);
   const [savedOnly, setSavedOnly] = useState(false);
-  const [savedIds, setSavedIds] = useState(() => { try { return JSON.parse(window.localStorage.getItem('kazikit:saved-jobs:' + (user?.id || 'guest')) || '[]'); } catch { return []; } });
+  const [savedIds, setSavedIds] = useState(() => { try { const value = JSON.parse(window.localStorage.getItem('kazikit:saved-jobs:' + (user?.id || 'guest')) || '[]'); return Array.isArray(value) ? value.filter(id => typeof id === 'string') : []; } catch { return []; } });
   const [trackedIds, setTrackedIds] = useState([]);
   const [trackingId, setTrackingId] = useState(null);
   const [loading, setLoading] = useState(() => !readCache());
