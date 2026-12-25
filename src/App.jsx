@@ -24,8 +24,8 @@ function AuthLoading() {
 }
 
 function Private({ children }) {
-  const { user, loading } = useAuth()
-  if (loading) return <AuthLoading />
+  const { user, sessionLoading } = useAuth()
+  if (sessionLoading) return <AuthLoading />
   return user ? children : <Navigate to="/login" replace />
 }
 function Public({ children }) {
