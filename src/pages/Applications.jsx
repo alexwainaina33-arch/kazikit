@@ -185,7 +185,7 @@ export default function Applications() {
           notes: form.notes,
           contact_email: form.contact_email,
           follow_up_date: form.follow_up_date,
-          activity: previousIntelligence.activity,
+          ...previousIntelligence,
         }),
         company,
         role,
