@@ -54,3 +54,19 @@ test('restores default section order when a malformed profile has no order', () 
   const result = mergeCvProfile({ sectionOrder: [] }, null, defaults)
   assert.deepEqual(result.sectionOrder, ['summary', 'experience'])
 })
+
+test('repairs malformed saved section order without dropping recognised sections', () => {
+  const result = mergeCvProfile({
+    sectionOrder: ['experience', 'unknown', 'experience'],
+  }, null, defaults)
+  assert.deepEqual(result.sectionOrder, ['experience', 'summary'])
+})
+
+test('moves CV sections up and down without mutating the original order', async () => {
+  const { moveCvSection } = await import('../src/lib/cv-profile-state.js')
+  const order = ['summary', 'experience', 'skills']
+  assert.deepEqual(moveCvSection(order, 2, -1), ['summary', 'skills', 'experience'])
+  assert.deepEqual(order, ['summary', 'experience', 'skills'])
+  assert.deepEqual(moveCvSection(order, 0, -1), order)
+  assert.deepEqual(moveCvSection(order, 2, 1), order)
+})

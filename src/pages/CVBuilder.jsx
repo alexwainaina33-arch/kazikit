@@ -7,7 +7,7 @@ import { analyseExperienceEvidence } from '../lib/cv-experience-intelligence.js'
 import { analyseCvExportStructure } from '../lib/cv-ats-intelligence.js'
 import { analyseCvAtsContent } from '../lib/cv-ats-content.js'
 import { analyseCvTailoring } from '../lib/cv-tailoring.js'
-import { mergeCvProfile } from '../lib/cv-profile-state.js'
+import { mergeCvProfile, moveCvSection } from '../lib/cv-profile-state.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -186,6 +186,7 @@ export default function CVBuilder() {
   const add = (key, blank) => setCv(c => ({...c, [key]: [...c[key], blank]}))
   const rem = (key, i)     => setCv(c => ({...c, [key]: c[key].filter((_,j)=>j!==i)}))
   const addSkill = () => { const v=ski.trim(); if(v&&!cv.skills.includes(v)) setCv(c=>({...c,skills:[...c.skills,v]})); setSki('') }
+  const shiftSection = (index, offset) => s('sectionOrder', moveCvSection(sectionOrder, index, offset))
 
   const isHidden  = id => (cv.hiddenSections||[]).includes(id)
   const toggleHide = id => setCv(c => ({
@@ -198,9 +199,11 @@ export default function CVBuilder() {
   const handlePhoto = e => {
     const file = e.target.files[0]
     if (!file) return
+    if (!file.type.startsWith('image/')) return toast.error('Choose a valid image file.')
     if (file.size > 500000) return toast.error('Photo must be under 500KB')
     const reader = new FileReader()
     reader.onload = ev => s('photo', ev.target.result)
+    reader.onerror = () => toast.error('Could not read this photo. Try another image.')
     reader.readAsDataURL(file)
   }
 
@@ -574,6 +577,8 @@ export default function CVBuilder() {
                     <span style={{fontSize:16,color:'var(--text3)',cursor:'grab',flexShrink:0}}>⠿</span>
                     <span style={{fontSize:16,flexShrink:0}}>{def.icon}</span>
                     <span style={{flex:1,fontSize:13,fontWeight:isActive?700:500,color:isActive?def.tc:'var(--text)'}}>{def.label}</span>
+                    <button type="button" aria-label={`Move ${def.label} up`} title="Move up" disabled={i===0} onClick={e=>{e.stopPropagation();shiftSection(i,-1)}} style={{background:'none',border:'none',cursor:i===0?'not-allowed':'pointer',opacity:i===0?.35:1,color:'var(--text2)',fontSize:15,padding:'0 3px'}}>↑</button>
+                    <button type="button" aria-label={`Move ${def.label} down`} title="Move down" disabled={i===sectionOrder.length-1} onClick={e=>{e.stopPropagation();shiftSection(i,1)}} style={{background:'none',border:'none',cursor:i===sectionOrder.length-1?'not-allowed':'pointer',opacity:i===sectionOrder.length-1?.35:1,color:'var(--text2)',fontSize:15,padding:'0 3px'}}>↓</button>
                     <button onClick={e=>{e.stopPropagation();toggleHide(id)}} style={{background:'none',border:'none',cursor:'pointer',fontSize:15,color:hidden?'var(--text3)':'var(--green)',padding:'0 2px',flexShrink:0}} title={hidden?'Show section':'Hide section'}>
                       {hidden ? '🙈' : '👁'}
                     </button>
