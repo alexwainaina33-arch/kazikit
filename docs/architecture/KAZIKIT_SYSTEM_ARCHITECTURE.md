@@ -220,7 +220,7 @@ Do not claim KaziKit is "10x better" until comparative usability, accuracy, task
 
 | Module | Status | Evidence required before checkmark |
 |---|---|---|
-| Shared platform foundation | In progress | Repository inventory and event-envelope helper committed; still needs live schema/rules inventory, persistence/outbox design, authorization tests and integration proof |
+| Shared platform foundation | In progress | Repository inventory, immutable event-envelope contract, candidate-profile adapter and focused tests added; still needs live schema/rules inventory, server-side unique ownership constraint, durable event persistence/outbox, authorization tests and integration proof |
 | CV Builder | Not started in new sequence | Profile and evidence service, versions, integrations and CI |
 | Document Vault | Not started in new sequence | Secure storage, provenance, links, access tests and CI |
 | Career Fit Analysis | Not started in new sequence | Explainable evaluations and reusable gap records |
@@ -235,3 +235,22 @@ Do not claim KaziKit is "10x better" until comparative usability, accuracy, task
 | Buy / Upgrade | Not started in new sequence | One entitlement service and end-to-end payment proof |
 
 **No merge, production deployment, destructive migration or paid-service activation is authorized by this blueprint.**
+
+
+### 10.1 Candidate profile service — first implementation slice
+
+The repository confirms that `kk_cvs` is the current candidate profile collection and `user` is its owner relation. CV Builder, Career Fit Analysis, Career Development, Find Jobs and Applications currently read that collection through different calls; CV Builder reads only one row from a one-row page, while other consumers use `getFirstListItem`.
+
+Added `src/lib/candidate-profile.js` as the shared adapter boundary:
+
+- Reads at most two records for the authenticated owner so duplicate profiles are detected rather than silently hidden.
+- Fails closed on duplicate records or an owner mismatch.
+- Creates or updates only after the canonical record check succeeds.
+- Forces the owner field from the authenticated session and strips PocketBase system fields from writes.
+- Requires a non-empty candidate name, matching the existing CV Builder's save requirement.
+
+Added `test/candidate-profile.test.js` with nine test cases for the contract, owner-filtered reads, empty state, duplicates, owner mismatch, spoofed ownership, create/update behaviour and invalid input.
+
+**Important remaining constraint:** the adapter is a client-side integrity boundary, not a server authorization mechanism. It cannot prevent concurrent first-save races. A server-side unique constraint on the owner relation and verified PocketBase collection API rules are still required. The live PocketBase schema and rules have not been inspected, so no migration or security claim is made. The adapter is not yet wired into page consumers; integration and compatibility tests are the next foundation step.
+
+CI was triggered for the service and test commits; their runs were still in progress at the time this note was written. No test result is claimed until the latest branch head has a completed successful run.
