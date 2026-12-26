@@ -193,7 +193,7 @@ export default function CVBuilder() {
   const handlePhoto = e => {
     const file = e.target.files[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) return toast.error('Choose a valid image file.')
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast.error('Choose a JPG, PNG or WebP photo.')
     if (file.size > 500000) return toast.error('Photo must be under 500KB')
     const reader = new FileReader()
     reader.onload = ev => s('photo', ev.target.result)
@@ -425,6 +425,7 @@ export default function CVBuilder() {
                 <Fld label="Phone"><input style={inp} value={cv.phone} onChange={e=>s('phone',e.target.value)} placeholder="+254 7XX XXX XXX" /></Fld>
                 <Fld label="Location"><input style={inp} value={cv.location} onChange={e=>s('location',e.target.value)} placeholder="Nairobi, Kenya" /></Fld>
                 <Fld label="LinkedIn"><input style={inp} value={cv.linkedin} onChange={e=>s('linkedin',e.target.value)} placeholder="linkedin.com/in/jane" /></Fld>
+                <div style={{gridColumn:'1/-1'}}><Fld label="Portfolio / Website"><input style={inp} value={cv.website} onChange={e=>s('website',e.target.value)} placeholder="yourportfolio.com" /></Fld></div>
               </div>
             </div>
 
@@ -973,6 +974,7 @@ export function CVPreview({ cv }) {
                 {cv.phone&&<span>☏ {cv.phone}</span>}
                 {cv.location&&<span>⌖ {cv.location}</span>}
                 {cv.linkedin&&<span>⊞ {cv.linkedin}</span>}
+                {cv.website&&<span>🌐 {cv.website}</span>}
               </div>
             </div>
           </div>
@@ -993,6 +995,7 @@ export function CVPreview({ cv }) {
                 {cv.phone&&<span>📞 {cv.phone}</span>}
                 {cv.location&&<span>📍 {cv.location}</span>}
                 {cv.linkedin&&<span>🔗 {cv.linkedin}</span>}
+                {cv.website&&<span>🌐 {cv.website}</span>}
               </div>
             </div>
           </div>
