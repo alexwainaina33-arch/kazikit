@@ -192,6 +192,7 @@ export default function CVBuilder() {
   // Photo upload — convert to base64
   const handlePhoto = e => {
     const file = e.target.files[0]
+    e.target.value = ''
     if (!file) return
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast.error('Choose a JPG, PNG or WebP photo.')
     if (file.size > 500000) return toast.error('Photo must be under 500KB')
