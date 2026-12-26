@@ -17,7 +17,7 @@ test('requires a name and validates an optional email', () => {
 
 test('records dated interaction history and rejects blank notes', () => {
   const contact = normalizeProfessionalContact({ name:'Ada' }).contact;
-  assert.match(addContactInteraction(contact, {}).error, /interaction note/);
+  assert.match(addContactInteraction(contact, {}).error, /note about the interaction/);
   const result = addContactInteraction(contact, { channel:'Email', message:'Sent portfolio', at:'2026-12-26T10:00:00Z' });
   assert.equal(result.contact.history.length, 1);
   assert.equal(result.contact.history[0].channel, 'Email');
