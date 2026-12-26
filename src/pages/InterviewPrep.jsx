@@ -76,6 +76,9 @@ export default function InterviewPrep() {
     setReport(next)
     setActive(0)
     setAnswers({})
+    setTimerRunning(false)
+    setTimedMode(false)
+    setRemainingSeconds(timedMinutes * 60)
     toast.success(`${next.questions.length} targeted practice questions prepared.`)
   }
 
