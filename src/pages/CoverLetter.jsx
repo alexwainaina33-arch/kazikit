@@ -4,6 +4,7 @@ import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
 import { generateCoverLetter, unlockCoverLetter, verifyPurchase } from '../api/server'
 import { useAuth } from '../context/AuthContext'
 import { saveApplicationCoverLetter } from '../lib/application-intelligence'
+import { loadCandidateProfile } from '../lib/candidate-profile.js'
 import toast from 'react-hot-toast'
 
 const TONE_OPTIONS = [
@@ -56,9 +57,9 @@ export default function CoverLetter() {
   // Load the candidate CV and their purchase history independently.
   useEffect(() => {
     let cancelled = false
-    pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
+    loadCandidateProfile(pb.collection('kk_cvs'), user.id)
       .then(record => { if (!cancelled) setCvData(record) })
-      .catch(() => { if (!cancelled) setCvData(null) })
+      .catch(error => { if (!cancelled) { setCvData(null); toast.error(error.message || 'Could not load your candidate profile.') } })
 
     pb.collection('kk_applications').getList(1, 200, { filter: 'user = "' + user.id + '"', sort: '-updated' })
       .then(result => {
