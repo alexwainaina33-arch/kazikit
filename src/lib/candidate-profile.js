@@ -5,6 +5,7 @@ export class CandidateProfileIntegrityError extends Error {
   constructor(message, recordIds = []) {
     super(message);
     this.name = 'CandidateProfileIntegrityError';
+    this.statusCode = 409;
     this.recordIds = recordIds;
   }
 }
