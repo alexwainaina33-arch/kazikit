@@ -6,6 +6,7 @@ const NAV = [
   { to: '/dashboard',    icon: '⌂', label: 'Dashboard'       },
   { to: '/cv',           icon: '▤', label: 'CV Builder'       },
   { to: '/career-analysis', icon: '⌕', label: 'Career Fit Analysis' },
+  { to: '/career-development', icon: '↗', label: 'Career Development' },
   { to: '/cover-letter', icon: '✉', label: 'Cover Letter AI',  badge: 'NEW' },
   { to: '/applications', icon: '▣', label: 'Applications'     },
   { to: '/documents', icon: '▤', label: 'Document Vault' },
