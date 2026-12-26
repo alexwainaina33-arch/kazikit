@@ -416,7 +416,7 @@ export default function CVBuilder() {
                   {cv.photo && <button onClick={()=>s('photo',null)} style={{fontSize:11,color:'var(--red)',background:'none',border:'none',cursor:'pointer',padding:0}}>✕ Remove photo</button>}
                 </div>
               </div>
-              <input ref={fileRef} type="file" accept="image/*" onChange={handlePhoto} style={{display:'none'}} />
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhoto} style={{display:'none'}} />
 
               {/* Contact fields */}
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
