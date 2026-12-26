@@ -14,7 +14,7 @@ const localToday = () => {
 export function readApplicationIntelligence(raw = '') {
   const value = String(raw ?? '');
   if (!value.startsWith(PREFIX)) {
-    return { notes: value, contact_email: '', follow_up_date: '', activity: [], job_url: '', job_description: '', job_source: '', cv_versions: [] };
+    return { notes: value, contact_email: '', follow_up_date: '', activity: [], job_url: '', job_description: '', job_source: '', opportunity_id: '', canonical_job_url: '', cv_versions: [] };
   }
   try {
     const parsed = JSON.parse(value.slice(PREFIX.length));
@@ -25,6 +25,8 @@ export function readApplicationIntelligence(raw = '') {
       job_url: typeof parsed.job_url === 'string' ? parsed.job_url.slice(0, 2000) : '',
       job_description: typeof parsed.job_description === 'string' ? parsed.job_description.slice(0, 30000) : '',
       job_source: typeof parsed.job_source === 'string' ? parsed.job_source.slice(0, 100) : '',
+      opportunity_id: typeof parsed.opportunity_id === 'string' ? parsed.opportunity_id.slice(0, 300) : '',
+      canonical_job_url: typeof parsed.canonical_job_url === 'string' ? parsed.canonical_job_url.slice(0, 2000) : '',
       ...(typeof parsed.cover_letter === 'string' ? { cover_letter: parsed.cover_letter.slice(0, 20000) } : {}),
       ...(typeof parsed.cover_letter_saved_at === 'string' ? { cover_letter_saved_at: parsed.cover_letter_saved_at.slice(0, 40) } : {}),
       cv_versions: sanitizeCvVersions(parsed.cv_versions),
@@ -47,6 +49,8 @@ export function writeApplicationIntelligence(value = {}) {
     job_url: String(value.job_url ?? '').slice(0, 2000),
     job_description: String(value.job_description ?? '').slice(0, 30000),
     job_source: String(value.job_source ?? '').slice(0, 100),
+    opportunity_id: String(value.opportunity_id ?? '').slice(0, 300),
+    canonical_job_url: String(value.canonical_job_url ?? '').slice(0, 2000),
     ...(typeof value.cover_letter === 'string' && value.cover_letter ? { cover_letter: value.cover_letter.slice(0, 20000) } : {}),
     ...(typeof value.cover_letter_saved_at === 'string' && value.cover_letter_saved_at ? { cover_letter_saved_at: value.cover_letter_saved_at.slice(0, 40) } : {}),
     cv_versions: sanitizeCvVersions(value.cv_versions),
