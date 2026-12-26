@@ -87,7 +87,6 @@ function useDragSort(items, onReorder) {
 export default function CVBuilder() {
   const { user } = useAuth()
   const [cv, setCv]         = useState(EMPTY)
-  const [cvId, setCvId]     = useState(null)
   const [cvLoading, setCvLoading] = useState(true)
   const [cvLoadError, setCvLoadError] = useState(false)
   const [cvReloadKey, setCvReloadKey] = useState(0)
@@ -164,7 +163,6 @@ export default function CVBuilder() {
     window.sessionStorage.removeItem('kazikit:cv-working-copy')
     loadCandidateProfile(pb.collection('kk_cvs'), user.id).then(record => {
       if (cancelled) return
-      setCvId(record?.id || null)
       setCv(mergeCvProfile(record || {}, restore?.content, EMPTY))
       setCvLoading(false)
     }).catch(error => {
@@ -216,8 +214,7 @@ export default function CVBuilder() {
     if (!cv.full_name) return toast.error('Enter your full name first')
     setSaving(true)
     try {
-      const savedProfile = await saveCandidateProfile(pb.collection('kk_cvs'), user.id, cv)
-      setCvId(savedProfile.id)
+      await saveCandidateProfile(pb.collection('kk_cvs'), user.id, cv)
       toast.success(workingCopy ? 'Working copy saved to your main CV profile. The application snapshot remains unchanged.' : 'CV saved!')
       if (workingCopy) setWorkingCopy(null)
     } catch { toast.error('Could not save') } finally { setSaving(false) }
