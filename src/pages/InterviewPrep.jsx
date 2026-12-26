@@ -45,14 +45,17 @@ export default function InterviewPrep() {
   useEffect(() => {
     if (!timerRunning) return undefined
     const interval = window.setInterval(() => {
-      setRemainingSeconds(current => Math.max(0, current - 1))
+      setRemainingSeconds(current => {
+        if (current <= 1) {
+          window.clearInterval(interval)
+          setTimerRunning(false)
+          return 0
+        }
+        return current - 1
+      })
     }, 1000)
     return () => window.clearInterval(interval)
   }, [timerRunning])
-
-  useEffect(() => {
-    if (remainingSeconds === 0) setTimerRunning(false)
-  }, [remainingSeconds])
 
   useEffect(() => {
     if (prefillJob) {
