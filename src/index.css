@@ -633,3 +633,8 @@ main pre, main code {
   .dashboard-stat-grid > a > div:first-child > div:first-child { font-size: 26px !important; }
   .dashboard-main-grid table { min-width: 540px; }
 }
+
+
+@media (max-width: 900px) {
+  .dashboard-connected-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}

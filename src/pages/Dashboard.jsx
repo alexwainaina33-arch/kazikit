@@ -52,6 +52,12 @@ export default function Dashboard() {
       return { summary: { total: 0, followUpsDue: 0 }, due: [] }
     }
   })
+  const [savedJobCount] = useState(() => {
+    try {
+      const ids = JSON.parse(window.localStorage.getItem('kazikit:saved-jobs:' + (user?.id || 'guest')) || '[]')
+      return Array.isArray(ids) ? ids.filter(id => typeof id === 'string').length : 0
+    } catch { return 0 }
+  })
   const [weeklyProgress] = useState(() => {
     try {
       const week = getWeekKey()
@@ -205,7 +211,7 @@ export default function Dashboard() {
 
 
       {/* ── CONNECTED WORKFLOWS ───────────────────────────── */}
-      <div className="dashboard-insight-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
+      <div className="dashboard-connected-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginBottom: 20 }}>
         <section className="card" aria-label="Network follow-up summary">
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 8 }}>
             <div style={{ fontSize: 13, fontWeight: 700 }}>👥 Network follow-ups</div>
@@ -225,6 +231,18 @@ export default function Dashboard() {
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginBottom: 9 }}><strong style={{ fontSize: 25 }}>{weeklyProgress.percentage}%</strong><span style={{ fontSize: 11, color: 'var(--text2)' }}>{weeklyProgress.completed} of {weeklyProgress.target} actions completed</span></div>
           <div role="progressbar" aria-label="Weekly job plan progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={weeklyProgress.percentage} style={{ height: 8, background: 'var(--surface2)', borderRadius: 6, overflow: 'hidden' }}><div style={{ height: '100%', width: weeklyProgress.percentage + '%', background: 'var(--green)', borderRadius: 6, transition: 'width .2s ease' }} /></div>
           <p style={{ color: 'var(--text2)', fontSize: 11, margin: '8px 0 0' }}>Progress is read from this device's private weekly plan. Update tasks in the planner.</p>
+        </section>
+
+        <section className="card" aria-label="Saved job opportunities">
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>★ Saved opportunities</div>
+            <Link to="/jobs?saved=1" style={{ color: 'var(--green)', fontSize: 11, fontWeight: 650 }}>Review saved →</Link>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginBottom: 8 }}>
+            <strong style={{ fontSize: 25 }}>{savedJobCount}</strong>
+            <span style={{ fontSize: 11, color: 'var(--text2)' }}>saved roles on this device</span>
+          </div>
+          <p style={{ color: 'var(--text2)', fontSize: 11, margin: 0 }}>{savedJobCount ? 'Review these opportunities, tailor your CV, or add an application to your tracker.' : 'Save interesting vacancies in Find Jobs and they will appear here.'}</p>
         </section>
       </div>
 

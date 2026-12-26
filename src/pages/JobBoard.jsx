@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { pb } from '../api/pocketbase'
 import { writeApplicationIntelligence } from '../lib/application-intelligence';
 import toast from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   JOBICY_API, REMOTE_OK_API, combineJobFeeds, filterRemoteJobs, getJobCacheExpiry, getJobCategories,
   getJobTypes, classifyWorkplace, getJobSources, scoreJobSearchRelevance,
@@ -38,8 +38,9 @@ function formatDate(value) {
 export default function JobBoard() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [jobs, setJobs] = useState(() => readCache()?.jobs || []);
-  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(() => searchParams.get('saved') === '1');
   const [savedIds, setSavedIds] = useState(() => { try { const value = JSON.parse(window.localStorage.getItem('kazikit:saved-jobs:' + (user?.id || 'guest')) || '[]'); return Array.isArray(value) ? value.filter(id => typeof id === 'string') : []; } catch { return []; } });
   const [trackedIds, setTrackedIds] = useState([]);
   const [trackingId, setTrackingId] = useState(null);
@@ -242,7 +243,7 @@ export default function JobBoard() {
           <div><strong style={{ fontSize: 14 }}>Job search</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>Search title, company, description and skills.</div></div>
           <span className="badge badge-green">Live sources · Jobicy + Remote OK + Himalayas</span>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}><button type="button" className={savedOnly ? 'btn-primary' : 'btn-outline'} aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)} style={{ padding: '7px 10px', fontSize: 11 }}>★ Saved jobs ({savedIds.length})</button><span style={{ fontSize: 11, color: 'var(--text3)' }}>Save interesting roles and keep them for later.</span></div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}><button type="button" className={savedOnly ? 'btn-primary' : 'btn-outline'} aria-pressed={savedOnly} onClick={() => { const next = !savedOnly; setSavedOnly(next); const params = new URLSearchParams(searchParams); if (next) params.set('saved', '1'); else params.delete('saved'); setSearchParams(params, { replace: true }); }} style={{ padding: '7px 10px', fontSize: 11 }}>★ Saved jobs ({savedIds.length})</button><span style={{ fontSize: 11, color: 'var(--text3)' }}>Save interesting roles and keep them for later.</span></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
           <button type="button" className="btn-outline" onClick={saveCurrentJobAlert} style={{ padding: '7px 10px', fontSize: 11 }}>♧ {jobAlert ? 'Update job alert' : 'Create job alert from these filters'}</button>
           {jobAlert && <><span className="badge badge-green">Alert active on this device</span><button type="button" className="btn-outline" onClick={removeJobAlert} style={{ padding: '6px 9px', fontSize: 10 }}>Remove alert</button></>}
