@@ -56,6 +56,7 @@ test('fails closed when duplicate candidate profiles exist', async () => {
   await assert.rejects(
     loadCandidateProfile(collection, 'user_1'),
     error => error instanceof CandidateProfileIntegrityError &&
+      error.statusCode === 409 &&
       error.recordIds.join(',') === 'cv_new,cv_old',
   );
 });
