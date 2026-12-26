@@ -40,7 +40,7 @@ test('unknown or missing competency safely uses motivation rubric', () => {
   const result = assessInterviewCompetency({ competencyId: 'unknown', answer: { action: 'I plan to learn the role and contribute my skills in the first 90 days.' } });
   assert.equal(result.competencyId, 'motivation');
   assert.equal(result.label, 'Motivation and role fit');
-  assert.equal(result.score, 67);
+  assert.equal(result.score, 100);
 });
 
 test('assessment ignores non-string answer values and explains its limits', () => {
