@@ -71,3 +71,53 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
   await page.getByRole('button', { name: /Full preview/ }).click();
   await expect(page.getByText('amina.example.com')).toBeVisible();
 });
+
+
+test('CV Builder refuses to edit or overwrite duplicate candidate profiles', async ({ page }) => {
+  let writes = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem('pocketbase_auth', JSON.stringify({
+      token: 'test-session-token',
+      model: { id: 'candidate_user_123', email: 'candidate@example.com' },
+    }));
+  });
+  await page.route('https://fieldtrack-kenya.fly.dev/api/collections/kk_users/auth-refresh', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        token: 'test-session-token',
+        record: { id: 'candidate_user_123', email: 'candidate@example.com' },
+      }),
+    }),
+  );
+  await page.route('**/api/collections/kk_subscriptions/records**', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ page: 1, perPage: 100, totalItems: 0, totalPages: 0, items: [] }),
+    }),
+  );
+  await page.route('**/api/collections/kk_cvs/records**', async route => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          page: 1, perPage: 2, totalItems: 2, totalPages: 1,
+          items: [
+            { id: 'cv_new', user: 'candidate_user_123', full_name: 'Amina Njeri' },
+            { id: 'cv_old', user: 'candidate_user_123', full_name: 'Amina Njeri' },
+          ],
+        }),
+      });
+    }
+    if (route.request().method() === 'POST' || route.request().method() === 'PATCH') writes += 1;
+    return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Unexpected write' }) });
+  });
+
+  await page.goto('/cv');
+  await expect(page.getByRole('alert')).toContainText('Your saved CV could not be loaded.');
+  await expect(page.getByRole('button', { name: /Save CV/ })).toBeDisabled();
+  expect(writes).toBe(0);
+});
