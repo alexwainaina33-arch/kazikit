@@ -2,7 +2,8 @@
 
 **Status:** Architecture baseline — proposed target model, grounded in the current `portfolio-readiness` branch.  
 **Branch:** `portfolio-readiness`  
-**Reviewed head:** `0987e95d717589a7cd6b58697f00fb510f65464d`  
+**Reviewed application-code head:** `0987e95d717589a7cd6b58697f00fb510f65464d`  
+**Architecture document introduced at:** `5062da28370d84d013e9b7bd3f73b41f7831b293`  
 **Rule:** This document is the source of truth for dependency order and module acceptance. A module is not complete because its page exists or its unit tests pass.
 
 ## 1. Product architecture
@@ -89,6 +90,7 @@ The following is the target logical model. It is **not** a claim that these coll
 
 ### Browser-local or transient today
 
+- Document Vault: encrypted files and metadata are stored in browser IndexedDB database `kazikit-private-document-vault`, object store `documents`, indexed by `ownerId`; application links are stored in the local record. It is device/browser-local, not cloud-backed or cross-device synchronized. The page currently loads at most 200 applications for its link selector.  
 - Recruiter & Network CRM: user-scoped `localStorage` key `kazikit-professional-contacts:<userId>`.
 - Career Development: user-scoped `localStorage` key `kazikit-career-development:<userId>`.
 - Weekly Job Plan: user/week-scoped `localStorage` key `kazikit-job-plan:<userId>:<week>`.
@@ -105,7 +107,9 @@ The following is the target logical model. It is **not** a claim that these coll
 - CVBuilder currently loads only the first CV record and a bounded purchase page; uniqueness and pagination behavior must be verified against real collection rules.
 - JobBoard's create-application duplicate check reads a bounded first page of applications; this can miss older records.
 - JobBoard saves a job as an application using copied role/company and job context in notes rather than a canonical opportunity foreign key.
-- Several important modules persist to localStorage while applications and CVs persist to PocketBase.
+- Several important modules persist to localStorage while applications and CVs persist to PocketBase. Document Vault stores encrypted bytes in IndexedDB, not PocketBase; its content cannot currently be attached to an application submission packet or retrieved on another device.  
+- Career Fit saved reports are device-local and capped at 20; they are not durable shared evaluations linked to canonical opportunities.  
+- Document Vault loads a bounded application list, so older application records may be absent from its linking selector.
 - SessionStorage handoffs can fail across tabs and do not provide durable relationships.
 - Live PocketBase collection schema, API rules, indexes and file storage policies are not included in this repository; do not invent their current state.
 
