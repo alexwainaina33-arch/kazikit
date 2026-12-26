@@ -9,6 +9,7 @@ import {
   getJobTypes, classifyWorkplace, getJobSources, scoreJobSearchRelevance,
 } from '../lib/job-board';
 import { findCvSkillMatches } from '../lib/job-match';
+import { loadCandidateProfile } from '../lib/candidate-profile.js';
 import { normalizeHimalayasJobs } from '../lib/himalayas';
 import { createJobAlert, getJobAlertStorageKey, getJobAlertSeenStorageKey, getNewJobAlertMatches } from '../lib/job-alerts';
 import { analyzeJobSafety } from '../lib/job-safety';
@@ -128,9 +129,9 @@ export default function JobBoard() {
 
   useEffect(() => {
     let active = true;
-    pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`).then(record => {
+    loadCandidateProfile(pb.collection('kk_cvs'), user.id).then(record => {
       if (active) setCvSkills(Array.isArray(record.skills) ? record.skills : []);
-    }).catch(() => { if (active) setCvSkills([]); });
+    }).catch(error => { if (active) { setCvSkills([]); toast.error(error.message || 'Could not load your candidate profile.'); } });
     return () => { active = false; };
   }, [user.id]);
 
