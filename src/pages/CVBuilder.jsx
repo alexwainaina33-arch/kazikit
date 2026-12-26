@@ -7,6 +7,7 @@ import { analyseExperienceEvidence } from '../lib/cv-experience-intelligence.js'
 import { analyseCvExportStructure } from '../lib/cv-ats-intelligence.js'
 import { analyseCvAtsContent } from '../lib/cv-ats-content.js'
 import { analyseCvTailoring } from '../lib/cv-tailoring.js'
+import { mergeCvProfile } from '../lib/cv-profile-state.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -32,6 +33,7 @@ const SECTION_DEFS = {
 
 const DEFAULT_ORDER   = ['summary','experience','education','skills','certifications','languages','achievements','referees']
 
+// Merge a saved profile with an application working copy without losing stored sections.
 const EMPTY = {
   full_name: '', job_title: '', email: '', phone: '',
   location: '', linkedin: '', website: '',
@@ -85,6 +87,9 @@ export default function CVBuilder() {
   const { user } = useAuth()
   const [cv, setCv]         = useState(EMPTY)
   const [cvId, setCvId]     = useState(null)
+  const [cvLoading, setCvLoading] = useState(true)
+  const [cvLoadError, setCvLoadError] = useState(false)
+  const [cvReloadKey, setCvReloadKey] = useState(0)
   const [workingCopy, setWorkingCopy] = useState(() => {
     try {
       const restore = JSON.parse(window.sessionStorage.getItem('kazikit:cv-working-copy') || 'null');
@@ -151,30 +156,29 @@ export default function CVBuilder() {
   }, [user.id])
 
   // Load the saved profile, or open a selected application snapshot as a working copy.
+  // A successful empty result means "new CV"; a rejected request means "do not overwrite".
   useEffect(() => {
+    let cancelled = false
     const restore = workingCopyRef.current
     window.sessionStorage.removeItem('kazikit:cv-working-copy')
-    pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`).then(r => {
-      setCvId(r.id)
-      const content = restore?.content || {}
-      setCv({
-        ...EMPTY,
-        ...r,
-        ...content,
-        experience: content.experience?.length ? content.experience : (r.experience?.length ? r.experience : EMPTY.experience),
-        education: content.education?.length ? content.education : (r.education?.length ? r.education : EMPTY.education),
-        skills: content.skills || r.skills || [],
-        certifications: content.certifications?.length ? content.certifications : (r.certifications?.length ? r.certifications : EMPTY.certifications),
-        languages: content.languages?.length ? content.languages : (r.languages?.length ? r.languages : EMPTY.languages),
-        achievements: content.achievements?.length ? content.achievements : (r.achievements?.length ? r.achievements : EMPTY.achievements),
-        referees: content.referees?.length ? content.referees : (r.referees?.length ? r.referees : EMPTY.referees),
-        sectionOrder: content.sectionOrder?.length ? content.sectionOrder : (r.sectionOrder?.length ? r.sectionOrder : [...DEFAULT_ORDER]),
-        hiddenSections: content.hiddenSections || r.hiddenSections || [],
-      })
+    setCvLoading(true)
+    setCvLoadError(false)
+    pb.collection('kk_cvs').getList(1, 1, {
+      filter: `user = "${user.id}"`,
+      sort: '-updated',
+    }).then(result => {
+      if (cancelled) return
+      const record = result.items[0] || null
+      setCvId(record?.id || null)
+      setCv(mergeCvProfile(record || {}, restore?.content, EMPTY))
+      setCvLoading(false)
     }).catch(() => {
-      if (restore) setCv({ ...EMPTY, ...restore.content })
+      if (cancelled) return
+      setCvLoadError(true)
+      setCvLoading(false)
     })
-  }, [user.id])
+    return () => { cancelled = true }
+  }, [user.id, cvReloadKey])
 
   // Helpers
   const s   = (k, v) => setCv(c => ({...c, [k]: v}))
@@ -208,6 +212,8 @@ export default function CVBuilder() {
 
   // Save
   const save = async () => {
+    if (cvLoading) return toast('Your saved CV is still loading…')
+    if (cvLoadError) return toast.error('Reload your saved CV before saving. This prevents accidentally replacing it with a blank profile.')
     if (!cv.full_name) return toast.error('Enter your full name first')
     setSaving(true)
     try {
@@ -223,6 +229,8 @@ export default function CVBuilder() {
   const cvDownloadUnlocked = hasActiveEntitlement(purchases, 'cv_download')
 
   const printCv = () => {
+    if (cvLoading) return toast('Your saved CV is still loading…')
+    if (cvLoadError) return toast.error('Reload your saved CV before printing.')
     if (purchaseLoading) return toast('Checking your purchase access…')
     if (purchaseError) return toast.error('Could not check your purchase history. Refresh the page and try again.')
     if (!cv.full_name) return toast.error('Enter your full name before printing your CV.')
@@ -231,6 +239,9 @@ export default function CVBuilder() {
   }
 
   const payAndPrint = () => {
+    if (cvLoading || cvLoadError) {
+      return toast.error('Your saved CV could not be loaded. Reload it before exporting.')
+    }
     if (purchaseLoading || purchaseError) {
       return toast.error('Your purchase access could not be confirmed. Refresh the page before trying again.')
     }
@@ -281,13 +292,38 @@ export default function CVBuilder() {
     <div>
       <style>{`
         @media print {
-          body > * { display: none !important }
-          #cvprint { display: block !important; position: fixed; inset: 0; z-index: 9999; background: white; overflow: auto; }
+          @page { size: A4; margin: 12mm; }
+          body * { visibility: hidden !important; }
+          #cvprint, #cvprint * { visibility: visible !important; }
+          #cvprint {
+            display: block !important;
+            position: absolute !important;
+            inset: 0 auto auto 0 !important;
+            width: 100% !important;
+            max-width: 720px !important;
+            margin: 0 !important;
+            overflow: visible !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+          }
         }
         .drag-item { cursor: grab; }
         .drag-item:active { cursor: grabbing; }
         .sec-btn:hover { background: var(--green-light) !important; }
       `}</style>
+
+      {cvLoading && (
+        <div role="status" aria-live="polite" style={{ padding: 12, marginBottom: 12, borderRadius: 9, background: 'var(--surface2)', color: 'var(--text2)', fontSize: 13 }}>
+          Loading your saved CV…
+        </div>
+      )}
+      {cvLoadError && (
+        <section role="alert" style={{ padding: 14, marginBottom: 12, border: '1px solid var(--red)', borderRadius: 9, background: 'var(--surface)', color: 'var(--text2)' }}>
+          <strong style={{ display: 'block', color: 'var(--red)', fontSize: 13 }}>Your saved CV could not be loaded.</strong>
+          <p style={{ margin: '5px 0 10px', fontSize: 12 }}>Your existing CV has not been replaced. Check your connection, then retry before editing, saving or exporting.</p>
+          <button type="button" className="btn-outline" onClick={() => setCvReloadKey(key => key + 1)}>Retry loading CV</button>
+        </section>
+      )}
 
       {/* ── TOOLBAR ──────────────────────────────────────── */}
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:16,flexWrap:'wrap',gap:10}}>
@@ -301,10 +337,10 @@ export default function CVBuilder() {
           <button onClick={()=>setPreview(p=>!p)} className="btn-outline" style={{fontSize:13,padding:'8px 14px'}}>
             {preview ? '✏️ Back to editor' : '👁 Full preview'}
           </button>
-          <button onClick={save} className="btn-primary" style={{fontSize:13,padding:'8px 14px'}} disabled={saving}>
+          <button onClick={save} className="btn-primary" style={{fontSize:13,padding:'8px 14px'}} disabled={saving || cvLoading || cvLoadError}>
             {saving ? 'Saving…' : '💾 Save CV'}
           </button>
-          <button onClick={payAndPrint} className="btn-amber" style={{fontSize:13,padding:'8px 14px'}} disabled={purchaseLoading || paying || purchaseError}>
+          <button onClick={payAndPrint} className="btn-amber" style={{fontSize:13,padding:'8px 14px'}} disabled={cvLoading || cvLoadError || purchaseLoading || paying || purchaseError}>
             {purchaseLoading ? 'Checking access…' : paying ? 'Verifying payment…' : cvDownloadUnlocked ? '🖨️ Print / PDF' : <>🖨️ Print / PDF <span style={{fontSize:11,opacity:.7,marginLeft:4}}>Ksh {PRODUCTS.cv_download.price}</span></>}
           </button>
         </div>

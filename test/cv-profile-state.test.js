@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mergeCvProfile } from '../src/lib/cv-profile-state.js'
+
+const defaults = {
+  full_name: '',
+  experience: [],
+  education: [],
+  skills: [],
+  sectionOrder: ['summary', 'experience'],
+  hiddenSections: [],
+}
+
+test('restores a saved CV when there is no application working copy', () => {
+  const result = mergeCvProfile({
+    full_name: 'Amina Njeri',
+    experience: [{ company: 'ABC', role: 'Accountant' }],
+    skills: ['Excel'],
+  }, null, defaults)
+  assert.equal(result.full_name, 'Amina Njeri')
+  assert.deepEqual(result.skills, ['Excel'])
+  assert.deepEqual(result.experience, [{ company: 'ABC', role: 'Accountant' }])
+})
+
+test('applies an application working copy while retaining saved fields it does not override', () => {
+  const result = mergeCvProfile({
+    full_name: 'Amina Njeri',
+    email: 'amina@example.com',
+    skills: ['Excel', 'Payroll'],
+  }, {
+    job_title: 'Finance Officer',
+    experience: [{ company: 'New role', role: 'Analyst' }],
+  }, defaults)
+  assert.equal(result.full_name, 'Amina Njeri')
+  assert.equal(result.email, 'amina@example.com')
+  assert.equal(result.job_title, 'Finance Officer')
+  assert.deepEqual(result.experience, [{ company: 'New role', role: 'Analyst' }])
+  assert.deepEqual(result.skills, ['Excel', 'Payroll'])
+})
+
+test('preserves intentional empty arrays in a working copy', () => {
+  const result = mergeCvProfile({
+    skills: ['Excel'],
+    hiddenSections: ['referees'],
+  }, {
+    skills: [],
+    hiddenSections: [],
+  }, defaults)
+  assert.deepEqual(result.skills, [])
+  assert.deepEqual(result.hiddenSections, [])
+})
+
+test('restores default section order when a malformed profile has no order', () => {
+  const result = mergeCvProfile({ sectionOrder: [] }, null, defaults)
+  assert.deepEqual(result.sectionOrder, ['summary', 'experience'])
+})
