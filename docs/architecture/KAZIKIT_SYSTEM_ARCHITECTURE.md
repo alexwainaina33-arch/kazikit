@@ -270,3 +270,12 @@ Added `src/lib/opportunity-identity.js`:
 Integrated identity metadata into the normalized JobBoard feed before caching and into new application metadata. `application-intelligence.js` now round-trips `opportunity_id` and `canonical_job_url`, preserving the source listing reference with the application. This is a stable identity contract, not yet a durable PocketBase opportunity table or a server-enforced one-application-per-opportunity constraint.
 
 Added ten opportunity identity tests covering URL canonicalization, tracking parameters, HTTPS validation, provider scoping, source ID fallback and source-field preservation.
+
+
+### 10.3 Opportunity-to-application matching
+
+Added `src/lib/opportunity-application-match.js` to match a new listing against the candidate's application history by exact provider-scoped opportunity ID, falling back to canonical URL for older application metadata. Matching by title + employer alone is deliberately rejected because one employer can advertise multiple distinct openings with the same title.
+
+JobBoard now retrieves the user's complete paginated application history for this check rather than inspecting only the first 200 rows. New tracked applications retain the opportunity ID and canonical URL in their existing application-intelligence metadata. Added five unit tests for exact identity, legacy URL fallback, same-role/different-opening separation and manual application behaviour.
+
+This improves client-side duplicate detection but does not provide a database uniqueness constraint or eliminate simultaneous concurrent create races. A durable canonical `kk_opportunities` collection and server-side transaction/idempotency boundary remain part of the foundation backlog and require verified PocketBase schema/API access.
