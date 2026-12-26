@@ -12,6 +12,7 @@ import InterviewPrep from './pages/InterviewPrep'
 import JobSearchPlanner from './pages/JobSearchPlanner'
 import JobBoard from './pages/JobBoard'
 import CareerAnalysis from './pages/CareerAnalysis'
+import CareerDevelopment from './pages/CareerDevelopment'
 import CoverLetter  from './pages/CoverLetter'
 import Upgrade      from './pages/Upgrade'
 import Layout       from './components/Layout'
@@ -66,6 +67,7 @@ export default function App() {
           <Route path="/job-search-plan" element={<Private><Layout><JobSearchPlanner /></Layout></Private>} />
           <Route path="/jobs" element={<Private><Layout><JobBoard /></Layout></Private>} />
           <Route path="/career-analysis" element={<Private><Layout><CareerAnalysis /></Layout></Private>} />
+          <Route path="/career-development" element={<Private><Layout><CareerDevelopment /></Layout></Private>} />
           <Route path="/interview"    element={<Private><Layout><InterviewPrep /></Layout></Private>} />
           <Route path="/upgrade"      element={<Private><Layout><Upgrade /></Layout></Private>} />
         </Routes>
