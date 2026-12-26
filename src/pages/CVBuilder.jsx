@@ -717,6 +717,7 @@ export default function CVBuilder() {
                       <Fld label="Issuing body" half><input style={inp} value={c.issuer} onChange={ev=>u('certifications',i,'issuer',ev.target.value)} placeholder="Coursera / Google" /></Fld>
                       <Fld label="Year" half><input style={inp} value={c.year} onChange={ev=>u('certifications',i,'year',ev.target.value)} placeholder="2024" /></Fld>
                     </div>
+                    <Fld label="Credential / verification link"><input style={inp} value={c.link || ''} onChange={ev=>u('certifications',i,'link',ev.target.value)} placeholder="https://credential.example.com/verify/..." /></Fld>
                   </Blk>
                 ))}
               </>}
@@ -899,6 +900,7 @@ export function CVPreview({ cv }) {
                 <div>
                   <div style={{fontWeight:700,fontSize:11.5,color:isDark?'#eee':'#1a1a1a'}}>{c.title}</div>
                   {c.issuer&&<div style={{fontSize:10,color:isDark?'#aaa':'#777'}}>{c.issuer}</div>}
+                  {c.link&&<div style={{fontSize:9,color:isDark?'#888':'#777',overflowWrap:'anywhere'}}>Credential: {c.link}</div>}
                 </div>
                 <div style={{fontSize:10,color:isDark?'#888':'#888',flexShrink:0,marginLeft:8}}>{c.year}</div>
               </div>
