@@ -111,7 +111,10 @@ export default function Applications() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY)
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState(() => {
+    const requested = searchParams.get('status')
+    return STATUSES.includes(requested) ? requested : 'all'
+  })
   const [viewMode, setViewMode] = useState('board')
   const [search, setSearch] = useState('')
   const [loadError, setLoadError] = useState(false)
@@ -182,13 +185,7 @@ export default function Applications() {
 
   useEffect(() => {
     const createRequested = searchParams.get('new') === '1'
-    const requestedStatus = searchParams.get('status')
     const requestedId = searchParams.get('open')
-    if (requestedStatus && STATUSES.includes(requestedStatus)) {
-      setFilter(requestedStatus)
-      setSearchParams({}, { replace: true })
-      return
-    }
     if (createRequested) {
       setForm({ ...EMPTY, applied_date: new Date().toISOString().slice(0, 10) })
       setEditing(null)
