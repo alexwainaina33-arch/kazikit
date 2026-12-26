@@ -99,3 +99,13 @@ test('dashboard intelligence safely ignores null and primitive records', () => {
   assert.equal(metrics.awaitingResponse, 1)
   assert.equal(getNextAction([null, { status: 'applied', created: 'invalid' }], now), null)
 })
+
+
+test('fetchAllPages discards malformed records returned by any page', async () => {
+  const pages = [
+    { items: [null, { id: 'valid-1' }, 'bad'], totalPages: 2 },
+    { items: [{ id: 'valid-2' }, undefined, 7], totalPages: 2 },
+  ]
+  const result = await fetchAllPages(async page => pages[page - 1])
+  assert.deepEqual(result.map(item => item.id), ['valid-1', 'valid-2'])
+})

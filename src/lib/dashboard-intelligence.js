@@ -52,11 +52,11 @@ export function getNextAction(applications = [], now = new Date()) {
 
 export async function fetchAllPages(getPage, perPage = 200) {
   const firstPage = await getPage(1, perPage)
-  const items = [...(firstPage.items || [])]
+  const items = Array.isArray(firstPage.items) ? firstPage.items.filter(item => item && typeof item === 'object') : []
   const totalPages = Math.max(1, Number(firstPage.totalPages) || 1)
   for (let page = 2; page <= totalPages; page += 1) {
     const result = await getPage(page, perPage)
-    items.push(...(result.items || []))
+    if (Array.isArray(result.items)) items.push(...result.items.filter(item => item && typeof item === 'object'))
   }
   return items
 }
