@@ -70,3 +70,37 @@ test('moves CV sections up and down without mutating the original order', async 
   assert.deepEqual(moveCvSection(order, 0, -1), order)
   assert.deepEqual(moveCvSection(order, 2, 1), order)
 })
+
+
+test('sanitizes malformed nested records and duplicate or non-string skills', () => {
+  const result = mergeCvProfile({
+    experience: [null, 'not an object', { company: 'Valid employer' }],
+    education: [false, { school: 'Valid school' }],
+    skills: [' Excel ', null, 'excel', 42, 'Payroll'],
+  }, null, defaults)
+  assert.deepEqual(result.experience, [{ company: 'Valid employer' }])
+  assert.deepEqual(result.education, [{ school: 'Valid school' }])
+  assert.deepEqual(result.skills, ['Excel', 'Payroll'])
+})
+
+test('repairs invalid template, accent colour, photo and contact field types', () => {
+  const result = mergeCvProfile({
+    template: 'unknown',
+    accentColor: 'url(javascript:alert(1))',
+    photo: { data: 'not a data URL' },
+    full_name: null,
+    email: 123,
+  }, null, { ...defaults, template: 'modern', accentColor: null, photo: null })
+  assert.equal(result.template, 'modern')
+  assert.equal(result.accentColor, null)
+  assert.equal(result.photo, null)
+  assert.equal(result.full_name, '')
+  assert.equal(result.email, '123')
+})
+
+test('removes invalid and duplicate hidden section identifiers', () => {
+  const result = mergeCvProfile({
+    hiddenSections: ['referees', 'unknown', 'referees', null],
+  }, null, defaults)
+  assert.deepEqual(result.hiddenSections, ['referees'])
+})
