@@ -33,7 +33,7 @@ export function mergeCvProfile(savedRecord = {}, workingCopyContent = null, defa
   if (typeof merged.accentColor !== 'string' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(merged.accentColor)) {
     merged.accentColor = null
   }
-  if (typeof merged.photo !== 'string' || merged.photo.length > 700000) merged.photo = null
+  if (typeof merged.photo !== 'string' || merged.photo.length > 700000 || !/^data:image\\/(?:jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(merged.photo)) merged.photo = null
 
   const canonicalOrder = Array.isArray(defaults.sectionOrder) && defaults.sectionOrder.length
     ? defaults.sectionOrder
