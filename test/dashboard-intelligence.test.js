@@ -36,6 +36,7 @@ test('last-seven-days activity excludes old, future and invalid dates', () => {
   const applications = [
     { status: 'applied', created: '2026-12-19T11:59:59.999Z' },
     { status: 'applied', created: '2026-12-19T12:00:00.000Z' },
+    { status: 'applied', created: '2026-12-19T12:00:00.001Z' },
     { status: 'applied', created: '2026-12-27T12:00:00.000Z' },
     { status: 'applied', created: 'not-a-date' },
   ]
