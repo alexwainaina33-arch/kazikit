@@ -13,7 +13,12 @@ export function mergeCvProfile(savedRecord = {}, workingCopyContent = null, defa
     const source = Array.isArray(copy[field]) ? copy[field]
       : Array.isArray(saved[field]) ? saved[field]
         : Array.isArray(defaults[field]) ? defaults[field] : []
-    merged[field] = source.filter(isRecord)
+    merged[field] = source.filter(isRecord).map(entry => Object.fromEntries(
+      Object.entries(entry).map(([key, value]) => [
+        key,
+        typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : '',
+      ])
+    ))
   }
 
   const skillSource = Array.isArray(copy.skills) ? copy.skills
@@ -26,8 +31,7 @@ export function mergeCvProfile(savedRecord = {}, workingCopyContent = null, defa
   ).values()]
 
   for (const field of TEXT_FIELDS) {
-    if (merged[field] == null) merged[field] = ''
-    else if (typeof merged[field] !== 'string') merged[field] = String(merged[field])
+    if (typeof merged[field] !== 'string') merged[field] = ''
   }
   if (!TEMPLATES.has(merged.template)) merged.template = defaults.template || 'modern'
   if (typeof merged.accentColor !== 'string' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(merged.accentColor)) {
