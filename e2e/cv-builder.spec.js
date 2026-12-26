@@ -54,7 +54,7 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
   });
 
   await page.goto('/cv');
-  await expect(page.getByText('CV Builder', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText('CV Builder', { exact: true })).toBeVisible();
   await expect(page.getByText('Your saved CV is still loading…')).toHaveCount(0);
 
   await page.getByPlaceholder('Jane Wanjiku Kamau').fill('Amina Njeri');
