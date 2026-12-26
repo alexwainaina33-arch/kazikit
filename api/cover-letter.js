@@ -3,6 +3,7 @@ import { requireUser, sendError, methodNotAllowed } from '../lib/server-auth.js'
 import { validateCoverLetterInput } from '../lib/cover-letter-validation.js'
 import { generateRuleBasedCoverLetter } from '../lib/career-intelligence/cover-letter.js'
 import { sealCoverLetter } from '../lib/cover-letter-token.js'
+import { loadCandidateProfile } from '../src/lib/candidate-profile.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
@@ -20,14 +21,9 @@ export default async function handler(req, res) {
 
     const pocketBase = new PocketBase(process.env.POCKETBASE_URL || 'https://fieldtrack-kenya.fly.dev')
     pocketBase.authStore.save(user.token)
-    let cv
-    try {
-      cv = await pocketBase.collection('kk_cvs').getFirstListItem(`user = "${user.id}"`)
-    } catch (error) {
-      if (error?.status === 404) {
-        return res.status(400).json({ error: 'Complete your CV before generating a cover letter.' })
-      }
-      throw error
+    const cv = await loadCandidateProfile(pocketBase.collection('kk_cvs'), user.id)
+    if (!cv) {
+      return res.status(400).json({ error: 'Complete your CV before generating a cover letter.' })
     }
 
     if (!cv.full_name) {
