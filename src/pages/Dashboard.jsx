@@ -172,7 +172,7 @@ export default function Dashboard() {
         </div>
         {/* Application activity */}
         <div style={{ background: health.bg, border: `1px solid ${health.color}40`, borderRadius: 'var(--radius)', padding: '14px 18px' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: health.color, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>Job hunt health</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: health.color, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>Application activity</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
             <div style={{ fontFamily: 'Fraunces,serif', fontSize: 22, fontWeight: 700, color: health.color }}>{health.score}</div>
             <div style={{ fontSize: 12, color: 'var(--text3)' }}>{counts.thisWeek} applications in the last 7 days</div>
@@ -218,7 +218,7 @@ export default function Dashboard() {
         <div className="card">
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>⚡ Quick actions</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button onClick={() => navigate('/applications')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--green-light)', border: '1px solid #D5DEDA', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+            <button onClick={() => navigate('/applications?new=1')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--green-light)', border: '1px solid #D5DEDA', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
               <span style={{ fontSize: 20, flexShrink: 0 }}>➕</span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--green)' }}>Log a new application</div>
@@ -280,9 +280,10 @@ export default function Dashboard() {
             <tbody>
               {apps.slice(0, 6).map(a => {
                 const sc = SC[a.status] || SC.applied
-                let daysAgo = '—'
-                try { daysAgo = differenceInDays(new Date(), new Date(a.applied_date || a.created)) } catch { daysAgo = '—' }
-                const needsFollowUp = a.status === 'applied' && typeof daysAgo === 'number' && daysAgo >= 5
+                const appliedAt = new Date(a.applied_date || a.created)
+                const hasValidAppliedAt = Number.isFinite(appliedAt.getTime())
+                const daysAgo = hasValidAppliedAt ? differenceInDays(new Date(), appliedAt) : null
+                const needsFollowUp = a.status === 'applied' && daysAgo !== null && daysAgo >= 5
                 return (
                   <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '11px 0', fontSize: 14, fontWeight: 600 }}>
@@ -303,7 +304,7 @@ export default function Dashboard() {
                       </span>
                     </td>
                     <td style={{ padding: '11px 0 11px 8px', fontSize: 12, whiteSpace: 'nowrap' }}>
-                      {typeof daysAgo === 'number' ? (
+                      {daysAgo !== null ? (
                         <span style={{ color: needsFollowUp ? 'var(--amber)' : 'var(--text3)', fontWeight: needsFollowUp ? 700 : 400 }}>
                           {daysAgo === 0 ? 'Today' : `${daysAgo}d`}
                           {needsFollowUp && ' ⚡'}
@@ -319,7 +320,7 @@ export default function Dashboard() {
       </div>
 
       {/* ── UPSELL STRIP (only if not purchased) ───────────── */}
-      {purchases && !hasInterviewPrep && apps.length >= 3 && (
+      {purchases && !hasInterviewPrep && counts.interviews > 0 && (
         <div style={{ marginTop: 16, background: 'var(--amber-light)', border: '1px solid #E3B462', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>🎯</span>
           <div style={{ flex: 1 }}>

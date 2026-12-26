@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
@@ -103,6 +103,7 @@ function Metric({ label, value, detail }) {
 export default function Applications() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [apps, setApps] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -177,6 +178,23 @@ export default function Applications() {
     setEditing(null)
     setShowForm(true)
   }
+
+  useEffect(() => {
+    const createRequested = searchParams.get('new') === '1'
+    const requestedId = searchParams.get('open')
+    if (createRequested) {
+      openNew()
+      setSearchParams({}, { replace: true })
+      return
+    }
+    if (requestedId && !loading) {
+      const requestedApplication = apps.find(app => app.id === requestedId)
+      if (requestedApplication) {
+        openEdit(requestedApplication)
+        setSearchParams({}, { replace: true })
+      }
+    }
+  }, [searchParams, setSearchParams, apps, loading])
 
   const openEdit = app => {
     const intelligence = readApplicationIntelligence(app.notes)
