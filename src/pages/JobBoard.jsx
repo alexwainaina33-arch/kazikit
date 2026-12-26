@@ -10,6 +10,7 @@ import {
 } from '../lib/job-board';
 import { findCvSkillMatches } from '../lib/job-match';
 import { loadCandidateProfile } from '../lib/candidate-profile.js';
+import { createOpportunityIdentity } from '../lib/opportunity-identity.js';
 import { normalizeHimalayasJobs } from '../lib/himalayas';
 import { createJobAlert, getJobAlertStorageKey, getJobAlertSeenStorageKey, getNewJobAlertMatches } from '../lib/job-alerts';
 import { analyzeJobSafety } from '../lib/job-safety';
@@ -99,7 +100,7 @@ export default function JobBoard() {
       if (!deduplicated.length) throw new Error('All job sources are unavailable or returned no usable listings.');
       if (sourceFailures + partialProviderFailures) setError(`${sourceFailures + partialProviderFailures} job source request(s) temporarily unavailable; showing listings from the source(s) that responded.`);
       const fetchedAt = new Date().toISOString();
-      const checkedJobs = deduplicated.map(job => ({ ...job, sourceCheckedAt: fetchedAt }));
+      const checkedJobs = deduplicated.map(job => ({ ...createOpportunityIdentity(job), sourceCheckedAt: fetchedAt }));
       const cache = { jobs: checkedJobs, fetchedAt, expiresAt: getJobCacheExpiry() };
       try { window.localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* Continue without persistent cache. */ }
       setJobs(checkedJobs);
@@ -192,7 +193,7 @@ export default function JobBoard() {
         toast('This job is already in your application tracker');
         return;
       }
-      await pb.collection('kk_applications').create({ company: job.company, role: job.title, applied_date: new Date().toISOString().slice(0, 10), status: 'applied', salary_offered: '', contact_name: '', contact_phone: '', next_action: 'Review the application and plan a follow-up', notes: writeApplicationIntelligence({ notes: `Job listing saved from ${job.source}: ${job.url}`, job_url: job.url, job_description: job.description, job_source: job.source }), user: user.id });
+      await pb.collection('kk_applications').create({ company: job.company, role: job.title, applied_date: new Date().toISOString().slice(0, 10), status: 'applied', salary_offered: '', contact_name: '', contact_phone: '', next_action: 'Review the application and plan a follow-up', notes: writeApplicationIntelligence({ notes: `Job listing saved from ${job.source}: ${job.url}`, job_url: job.url, job_description: job.description, job_source: job.source, opportunity_id: job.opportunityId, canonical_job_url: job.canonicalUrl }), user: user.id });
       setTrackedIds(current => [...current, job.id]);
       toast.success('Added to your application tracker');
     } catch {
