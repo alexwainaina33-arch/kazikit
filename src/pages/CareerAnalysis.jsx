@@ -3,6 +3,7 @@ import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { analyseCareerFit, extractJobRequirements } from '../../lib/career-intelligence/cover-letter.js'
+import { loadCandidateProfile } from '../lib/candidate-profile.js'
 
 const panel = { background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, padding:18 }
 const field = { width:'100%', border:'1px solid var(--border)', borderRadius:8, padding:11, background:'var(--surface)', color:'var(--text)', font:'inherit', fontSize:14, boxSizing:'border-box' }
@@ -29,9 +30,9 @@ export default function CareerAnalysis() {
 
   useEffect(() => {
     let cancelled = false
-    pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
+    loadCandidateProfile(pb.collection('kk_cvs'), user.id)
       .then(record => { if (!cancelled) setCv(record) })
-      .catch(() => { if (!cancelled) setCv(null) })
+      .catch(error => { if (!cancelled) { setCv(null); toast.error(error.message || 'Could not load your candidate profile.') } })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [user.id])
