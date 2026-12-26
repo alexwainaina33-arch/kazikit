@@ -279,3 +279,10 @@ Added `src/lib/opportunity-application-match.js` to match a new listing against 
 JobBoard now retrieves the user's complete paginated application history for this check rather than inspecting only the first 200 rows. New tracked applications retain the opportunity ID and canonical URL in their existing application-intelligence metadata. Added five unit tests for exact identity, legacy URL fallback, same-role/different-opening separation and manual application behaviour.
 
 This improves client-side duplicate detection but does not provide a database uniqueness constraint or eliminate simultaneous concurrent create races. A durable canonical `kk_opportunities` collection and server-side transaction/idempotency boundary remain part of the foundation backlog and require verified PocketBase schema/API access.
+
+
+### 10.4 CV Builder audit — first hardening slice
+
+The first CV Builder review found that the stored profile included a `website` field but the editor and preview did not expose it. Added a Portfolio / Website field and included it in both CV header variants. Also improved keyboard access for accent-colour choices, photo upload and section selection/reordering controls, and made the two-column editor collapse to one column on narrower screens.
+
+Hardened CV restoration in `src/lib/cv-profile-state.js` so malformed nested arrays, duplicate/non-string skills, invalid template names, accent values, hidden section IDs and unsafe photo payloads are repaired rather than passed directly into the editor. CV photo uploads now accept JPG, PNG and WebP only; restored photo data must be a bounded raster data URL. Added defensive restoration tests. This is a first audit slice; the full CV Builder module is not complete until the full editing/export/ATS/working-copy flows, accessibility, responsive behaviour and persistence journeys are tested end to end.
