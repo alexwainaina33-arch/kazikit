@@ -3,6 +3,7 @@ import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { mergeCvSkillsIntoPlan, normalizeDevelopmentGoal, summarizeDevelopmentPlan } from '../lib/career-development-plan'
+import { loadCandidateProfile } from '../lib/candidate-profile.js'
 
 const panel = { background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, padding:18 }
 const field = { width:'100%', border:'1px solid var(--border)', borderRadius:8, padding:10, background:'var(--surface)', color:'var(--text)', font:'inherit', fontSize:13, boxSizing:'border-box' }
@@ -30,14 +31,14 @@ export default function CareerDevelopment() {
 
   useEffect(() => {
     let cancelled = false
-    pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
+    loadCandidateProfile(pb.collection('kk_cvs'), user.id)
       .then(record => {
         if (!cancelled) {
           setCvSkills(Array.isArray(record.skills) ? record.skills : [])
           setTargetRole(record.job_title || '')
         }
       })
-      .catch(() => { if (!cancelled) setCvSkills([]) })
+      .catch(error => { if (!cancelled) { setCvSkills([]); toast.error(error.message || 'Could not load your candidate profile.') } })
       .finally(() => { if (!cancelled) setCvLoading(false) })
     return () => { cancelled = true }
   }, [user.id])
