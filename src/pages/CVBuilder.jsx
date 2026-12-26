@@ -367,7 +367,7 @@ export default function CVBuilder() {
               <Lbl style={{marginTop:0}}>Template</Lbl>
               <div style={{display:'flex',gap:6,marginBottom:10}}>
                 {Object.entries(TEMPLATES).map(([k,t]) => (
-                  <button key={k} onClick={()=>s('template',k)} style={{
+                  <button key={k} type="button" aria-pressed={cv.template===k} onClick={()=>s('template',k)} style={{
                     flex:1, padding:'8px 4px', borderRadius:8, fontSize:11, fontWeight:700,
                     cursor:'pointer', fontFamily:'inherit',
                     border:`2px solid ${cv.template===k ? t.accent : 'var(--border)'}`,
@@ -389,9 +389,9 @@ export default function CVBuilder() {
                       transition:'all .15s',padding:0,
                     }} />
                 ))}
-                <input type="color" value={cv.accentColor || TEMPLATES[cv.template]?.accent} onChange={e=>s('accentColor',e.target.value)}
+                <input type="color" aria-label="Choose custom CV accent colour" value={cv.accentColor || TEMPLATES[cv.template]?.accent} onChange={e=>s('accentColor',e.target.value)}
                   style={{width:28,height:28,borderRadius:6,border:'1px solid var(--border)',cursor:'pointer',padding:2}} />
-                {cv.accentColor && <button onClick={()=>s('accentColor',null)} style={{fontSize:11,color:'var(--text3)',background:'none',border:'none',cursor:'pointer'}}>Reset</button>}
+                {cv.accentColor && <button type="button" aria-label="Reset CV accent colour" onClick={()=>s('accentColor',null)} style={{fontSize:11,color:'var(--text3)',background:'none',border:'none',cursor:'pointer'}}>Reset</button>}
               </div>
             </div>
 
@@ -400,7 +400,7 @@ export default function CVBuilder() {
               <Lbl style={{marginTop:0}}>📸 Photo & Contact</Lbl>
               {/* Photo upload */}
               <div style={{display:'flex',gap:12,alignItems:'flex-start',marginBottom:12}}>
-                <button type="button" aria-label="Upload CV photo" onClick={()=>fileRef.current?.click()}
+                <button type="button" aria-label={cv.photo ? 'Change CV photo' : 'Upload CV photo'} onClick={()=>fileRef.current?.click()}
                   style={{width:72,height:72,borderRadius:'50%',border:'2px dashed var(--border)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0,background:'var(--surface2)',transition:'border-color .15s',padding:0,color:'inherit'}}
                   onMouseEnter={e=>e.currentTarget.style.borderColor='var(--green)'}
                   onMouseLeave={e=>e.currentTarget.style.borderColor='var(--border)'}
