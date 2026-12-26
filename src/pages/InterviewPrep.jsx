@@ -6,6 +6,7 @@ import { analyseInterviewTarget, buildAnswerFramework, scorePracticeAnswer } fro
 import { parseInterviewJobPrefill } from '../lib/interview-prefill'
 import { recordInterviewPractice } from '../lib/application-intelligence'
 import { coachInterviewAnswer } from '../lib/interview-answer-coach'
+import { assessInterviewCompetency } from '../lib/interview-competency-assessment'
 import { formatInterviewClock, summarizeTimedInterview, clampInterviewMinutes } from '../lib/timed-interview'
 
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18 }
@@ -90,6 +91,8 @@ export default function InterviewPrep() {
   const answer = answers[question?.id] || {}
   const evaluation = scorePracticeAnswer(answer)
   const coaching = useMemo(() => question ? coachInterviewAnswer({ answer, question: question.question, evidence: question.evidence }) : null, [answer, question])
+  const competencyId = question?.id === 'motivation' ? 'motivation' : question?.id?.split('-')[0]
+  const competencyAssessment = useMemo(() => question ? assessInterviewCompetency({ competencyId, answer }) : null, [competencyId, answer, question])
 
   const updateAnswer = (key, value) => setAnswers(current => ({
     ...current,
@@ -279,6 +282,23 @@ export default function InterviewPrep() {
               </ul>
             </div>}
             <div style={{ marginTop:9, fontSize:10, color:'var(--text3)' }}>{coaching.evidenceContext}</div>
+          </div>}
+          {competencyAssessment && <div style={{ marginTop:14, padding:14, border:'1px solid var(--border)', borderRadius:9 }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, flexWrap:'wrap' }}>
+              <strong style={{ fontSize:13 }}>Competency-specific assessment · {competencyAssessment.label}</strong>
+              <span style={{ fontSize:13, fontWeight:800 }}>{competencyAssessment.score}% signals present</span>
+            </div>
+            <p style={{ color:'var(--text2)', fontSize:11, margin:'5px 0 10px' }}>A separate checklist for the skill this question tests. It looks for useful details in your written example, not whether you are competent.</p>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))', gap:7 }}>
+              {competencyAssessment.checks.map(check => <div key={check.id} style={{ display:'flex', alignItems:'flex-start', gap:7, fontSize:11, color:'var(--text2)' }}>
+                <span aria-hidden="true" style={{ color:check.passed?'var(--green)':'var(--amber)', fontWeight:800 }}>{check.passed?'✓':'○'}</span>
+                <span>{check.label}</span>
+              </div>)}
+            </div>
+            {competencyAssessment.guidance.length > 0 && <ul style={{ margin:'9px 0 0', paddingLeft:18, color:'var(--text2)', fontSize:11, lineHeight:1.6 }}>
+              {competencyAssessment.guidance.map(item => <li key={item.id}>{item.text}</li>)}
+            </ul>}
+            <div style={{ marginTop:9, fontSize:10, color:'var(--text3)' }}>{competencyAssessment.note}</div>
           </div>}
         </section>
 
