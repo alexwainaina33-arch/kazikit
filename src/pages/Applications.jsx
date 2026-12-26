@@ -13,6 +13,7 @@ import { getApplicationJourney } from '../lib/application-journey'
 import { APPLICATION_OUTCOMES, getApplicationOutcomeInsights, recordApplicationOutcome } from '../lib/application-outcomes'
 import { parseApplicationCsv } from '../lib/application-import'
 import { fetchAllPages } from '../lib/dashboard-intelligence.js'
+import { loadCandidateProfile } from '../lib/candidate-profile.js'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -363,7 +364,7 @@ export default function Applications() {
     if (!application || snapshotSaving) return
     setSnapshotSaving(true)
     try {
-      const cv = await pb.collection('kk_cvs').getFirstListItem('user = "' + user.id + '"')
+      const cv = await loadCandidateProfile(pb.collection('kk_cvs'), user.id)
       const intelligence = readApplicationIntelligence(application.notes)
       const notes = createApplicationCvSnapshot(application.notes, cv, new Date().toISOString(), {
         role: application.role,
