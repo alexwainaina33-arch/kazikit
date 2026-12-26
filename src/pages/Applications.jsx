@@ -183,14 +183,19 @@ export default function Applications() {
     const createRequested = searchParams.get('new') === '1'
     const requestedId = searchParams.get('open')
     if (createRequested) {
-      openNew()
+      setForm({ ...EMPTY, applied_date: new Date().toISOString().slice(0, 10) })
+      setEditing(null)
+      setShowForm(true)
       setSearchParams({}, { replace: true })
       return
     }
     if (requestedId && !loading) {
       const requestedApplication = apps.find(app => app.id === requestedId)
       if (requestedApplication) {
-        openEdit(requestedApplication)
+        const intelligence = readApplicationIntelligence(requestedApplication.notes)
+        setForm({ ...EMPTY, ...requestedApplication, notes: intelligence.notes, contact_email: intelligence.contact_email, follow_up_date: intelligence.follow_up_date, activity_note: '' })
+        setEditing(requestedApplication.id)
+        setShowForm(true)
         setSearchParams({}, { replace: true })
       }
     }
