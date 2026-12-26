@@ -244,7 +244,7 @@ The repository confirms that `kk_cvs` is the current candidate profile collectio
 Added `src/lib/candidate-profile.js` as the shared adapter boundary:
 
 - Reads at most two records for the authenticated owner so duplicate profiles are detected rather than silently hidden.
-- Fails closed on duplicate records or an owner mismatch.
+- Fails closed on duplicate records or an owner mismatch; duplicate-integrity errors carry HTTP 409 when surfaced through the server-side API.
 - Creates or updates only after the canonical record check succeeds.
 - Forces the owner field from the authenticated session and strips PocketBase system fields from writes.
 - Requires a non-empty candidate name, matching the existing CV Builder's save requirement.
