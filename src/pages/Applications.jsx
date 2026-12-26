@@ -12,6 +12,7 @@ import { createApplicationInterviewPrefill } from '../lib/application-interview'
 import { getApplicationJourney } from '../lib/application-journey'
 import { APPLICATION_OUTCOMES, getApplicationOutcomeInsights, recordApplicationOutcome } from '../lib/application-outcomes'
 import { parseApplicationCsv } from '../lib/application-import'
+import { fetchAllPages } from '../lib/dashboard-intelligence.js'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'ghosted']
 const STATUS_LABELS = { applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', ghosted: 'Ghosted' }
@@ -127,9 +128,9 @@ export default function Applications() {
 
   useEffect(() => {
     let active = true
-    pb.collection('kk_applications')
-      .getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' })
-      .then(result => { if (active) setApps(result.items) })
+    fetchAllPages((page, perPage) => pb.collection('kk_applications')
+      .getList(page, perPage, { filter: `user = "${user.id}"`, sort: '-created' }))
+      .then(items => { if (active) setApps(items) })
       .catch(() => { if (active) setLoadError(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -137,9 +138,9 @@ export default function Applications() {
 
   const reload = async () => {
     try {
-      const result = await pb.collection('kk_applications')
-        .getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' })
-      setApps(result.items)
+      const items = await fetchAllPages((page, perPage) => pb.collection('kk_applications')
+        .getList(page, perPage, { filter: `user = "${user.id}"`, sort: '-created' }))
+      setApps(items)
       setLoadError(false)
     } catch {
       toast.error('Could not refresh your applications')
