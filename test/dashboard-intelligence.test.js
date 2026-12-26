@@ -91,3 +91,11 @@ test('fetchAllPages handles an empty result without requesting extra pages', asy
   assert.deepEqual(result, [])
   assert.equal(calls, 1)
 })
+
+test('dashboard intelligence safely ignores null and primitive records', () => {
+  const apps = [null, undefined, 'bad-record', 42, { status: 'applied', created: '2026-12-26T10:00:00.000Z' }]
+  const metrics = getDashboardMetrics(apps, now)
+  assert.equal(metrics.total, 1)
+  assert.equal(metrics.awaitingResponse, 1)
+  assert.equal(getNextAction([null, { status: 'applied', created: 'invalid' }], now), null)
+})

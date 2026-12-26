@@ -7,7 +7,7 @@ function validDate(value) {
 }
 
 export function getDashboardMetrics(applications = [], now = new Date()) {
-  const items = Array.isArray(applications) ? applications : []
+  const items = Array.isArray(applications) ? applications.filter(item => item && typeof item === 'object') : []
   const nowMs = now.getTime()
   const inLastSevenDays = items.filter(item => {
     const created = validDate(item.created)
@@ -36,7 +36,7 @@ export function getApplicationHealth(applications = [], recentCount) {
 }
 
 export function getNextAction(applications = [], now = new Date()) {
-  const items = Array.isArray(applications) ? applications : []
+  const items = Array.isArray(applications) ? applications.filter(item => item && typeof item === 'object') : []
   const nowMs = now.getTime()
   const overdue = items
     .filter(item => item.status === 'applied')
