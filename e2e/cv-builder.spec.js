@@ -61,6 +61,11 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
 
   await page.getByPlaceholder('Jane Wanjiku Kamau').fill('Amina Njeri');
   await page.getByLabel('Portfolio / Website').fill('amina.example.com');
+  await page.getByRole('button', { name: /Certifications/ }).click();
+  await page.getByPlaceholder('Google Project Management Certificate').fill('Google Project Management Certificate');
+  await page.getByPlaceholder('Coursera / Google').fill('Google');
+  await page.getByPlaceholder('2024').fill('2025');
+  await page.getByPlaceholder('https://credential.example.com/verify/...').fill('https://credentials.example.com/verify/123');
   await page.getByRole('button', { name: /Save CV/ }).click();
 
   await expect(page.getByText('CV saved!')).toBeVisible();
@@ -68,10 +73,12 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
     user: 'candidate_user_123',
     full_name: 'Amina Njeri',
     website: 'amina.example.com',
+    certifications: [{ title: 'Google Project Management Certificate', issuer: 'Google', year: '2025', link: 'https://credentials.example.com/verify/123' }],
   });
 
   await page.getByRole('button', { name: /Full preview/ }).click();
   await expect(page.getByText('amina.example.com')).toBeVisible();
+  await expect(page.getByText('Credential: https://credentials.example.com/verify/123')).toBeVisible();
   const columnCount = await page.locator('.cv-builder-layout').evaluate(element =>
     getComputedStyle(element).gridTemplateColumns.trim().split(/\\s+/).length,
   );
@@ -80,6 +87,7 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
   await page.reload();
   await expect(page.getByPlaceholder('Jane Wanjiku Kamau')).toHaveValue('Amina Njeri');
   await expect(page.getByLabel('Portfolio / Website')).toHaveValue('amina.example.com');
+  await expect(page.getByPlaceholder('https://credential.example.com/verify/...')).toHaveValue('https://credentials.example.com/verify/123');
 });
 
 
