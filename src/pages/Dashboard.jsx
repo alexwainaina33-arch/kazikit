@@ -2,7 +2,8 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
-import { format, differenceInDays, isThisWeek } from 'date-fns'
+import { format, differenceInDays } from 'date-fns'
+import { getDashboardMetrics } from '../lib/dashboard-intelligence.js'
 
 const SC = {
   applied:   { label: 'Applied',   bg: '#E4EEEA', tc: '#072A24' },
@@ -14,20 +15,20 @@ const SC = {
 
 // Rotating Kenya-specific tips — 14 so each day of the fortnight is unique
 const TIPS = [
-  { icon: '📅', tip: 'Follow up exactly 5 working days after applying. Email is better than calling the first time.' },
-  { icon: '🎯', tip: 'Tailor your CV summary for every application. A one-line change doubles your callback rate.' },
-  { icon: '💼', tip: 'LinkedIn is the #1 hiring tool in Kenya right now. Update your headline to match the job you want — not the job you have.' },
-  { icon: '👥', tip: 'Referrals get hired 4× faster in Kenya. Tell every contact you\'re job hunting. Shame is the enemy of employment.' },
-  { icon: '⏰', tip: 'Apply before 9am on the day a job posts. Early applicants get read first — most jobs are decided in the first 48 hours.' },
-  { icon: '📧', tip: 'Use firstname.lastname@gmail.com as your email. HR managers in Kenya have quietly rejected applications for unprofessional email addresses.' },
-  { icon: '💰', tip: 'Research salary before every interview. Safaricom, KCB, and Equity salaries are on KaziKit\'s interview prep page.' },
-  { icon: '📝', tip: 'Write a cover letter even when it\'s optional. Less than 20% of Kenyan applicants do — it\'s your biggest edge.' },
-  { icon: '🏢', tip: 'Corporate Staffing Kenya and Summit Recruitment post hundreds of jobs weekly. Check them every Monday morning.' },
-  { icon: '🤝', tip: 'After an interview, send a thank-you email within 24 hours. Almost no Kenyan candidate does this. It will be remembered.' },
-  { icon: '📊', tip: 'Your response rate tells you if your CV is working. Below 10%? Rewrite your summary. Above 25%? Your CV is strong.' },
-  { icon: '🌐', tip: 'Internationalised roles at USAID, UN, FAO pay 3–5× local market rates. Apply even if you think you\'re underqualified.' },
-  { icon: '📱', tip: 'Most Kenyan job postings are filled within 2 weeks. If you haven\'t heard back in 3 weeks, move on and apply for similar roles.' },
-  { icon: '✍️', tip: 'Use bullet points starting with action verbs on your CV: "Grew", "Managed", "Built", "Led", "Reduced". Recruiter attention spans are 6 seconds.' },
+  { icon: '📅', tip: 'Record the date, role, source and next action for every application so nothing gets lost.' },
+  { icon: '🎯', tip: 'Compare each vacancy with your CV and prioritise the requirements you can support with real evidence.' },
+  { icon: '💼', tip: 'Keep your CV headline and professional summary aligned with the roles you are actively targeting.' },
+  { icon: '👥', tip: 'Build professional relationships gradually. Keep a record of useful conversations and agreed follow-ups.' },
+  { icon: '⏰', tip: 'Check the application deadline and source date before spending time tailoring an application.' },
+  { icon: '📧', tip: 'Use a professional email address and check your inbox and spam folder for employer replies.' },
+  { icon: '💰', tip: 'Record the advertised salary range and whether it is gross, net, monthly or annual before comparing roles.' },
+  { icon: '📝', tip: 'Use a short, vacancy-specific cover letter that explains relevant experience without repeating your entire CV.' },
+  { icon: '🤝', tip: 'After a meaningful professional conversation, record the next step and follow up when you said you would.' },
+  { icon: '📊', tip: 'Review your application outcomes regularly. Look for patterns by role, source and CV version before changing strategy.' },
+  { icon: '🌐', tip: 'Check location, work authorisation, language and relocation requirements before applying internationally.' },
+  { icon: '📱', tip: 'Keep a copy of the vacancy and the exact CV version you submitted so you can prepare consistently for interviews.' },
+  { icon: '✍️', tip: 'Use specific action verbs and evidence in your CV. Include numbers only when you can substantiate them.' },
+  { icon: '🧭', tip: 'Set a realistic weekly target for applications, networking and interview practice, then review your progress.' },
 ]
 
 // What a healthy job hunt looks like — based on activity in the last 7 days
@@ -62,6 +63,8 @@ export default function Dashboard() {
   const [apps, setApps] = useState([])
   const [loading, setLoading] = useState(true)
   const [purchases, setPurchases] = useState([])
+  const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
 
   const tipIdx = new Date().getDate() % TIPS.length
   const tip = TIPS[tipIdx]
@@ -71,24 +74,31 @@ export default function Dashboard() {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
   useEffect(() => {
-    Promise.all([
-      pb.collection('kk_applications').getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' }),
-      pb.collection('kk_subscriptions').getList(1, 50, { filter: `user = "${user.id}"`, sort: '-created' }).catch(() => ({ items: [] })),
-    ]).then(([appsRes, subsRes]) => {
-      setApps(appsRes.items)
-      setPurchases(subsRes.items)
-    }).catch(() => {}).finally(() => setLoading(false))
-  }, [user.id])
+    let active = true
 
-  const counts = {
-    total:      apps.length,
-    thisWeek:   apps.filter(a => { try { return isThisWeek(new Date(a.created)) } catch { return false } }).length,
-    interviews: apps.filter(a => a.status === 'interview').length,
-    offers:     apps.filter(a => a.status === 'offer').length,
-    rejected:   apps.filter(a => a.status === 'rejected').length,
-    ghosted:    apps.filter(a => a.status === 'ghosted').length,
-    rate:       apps.length ? Math.round(apps.filter(a => !['applied','ghosted'].includes(a.status)).length / apps.length * 100) : 0,
-  }
+    async function loadDashboard() {
+      setLoading(true)
+      setLoadError('')
+      try {
+        const [appsRes, subsRes] = await Promise.all([
+          pb.collection('kk_applications').getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' }),
+          pb.collection('kk_subscriptions').getList(1, 50, { filter: `user = "${user.id}"`, sort: '-created' }).catch(() => ({ items: [] })),
+        ])
+        if (!active) return
+        setApps(appsRes.items)
+        setPurchases(subsRes.items)
+      } catch {
+        if (active) setLoadError('We could not load your application data. Check your connection and try again.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadDashboard()
+    return () => { active = false }
+  }, [user.id, reloadKey])
+
+  const counts = getDashboardMetrics(apps)
 
   const health = getHealthScore(apps)
   const nextAction = getNextAction(apps)
@@ -105,12 +115,23 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 300, color: 'var(--text2)' }}>
+      <div role="status" aria-live="polite" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 300, color: 'var(--text2)' }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: 32, marginBottom: 12 }}>⏳</div>
           <div style={{ fontSize: 14 }}>Loading your dashboard...</div>
         </div>
       </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <section role="alert" className="card" style={{ maxWidth: 620, margin: '48px auto', textAlign: 'center', padding: 32 }}>
+        <div style={{ fontSize: 32, marginBottom: 12 }}>⚠️</div>
+        <h2 style={{ fontSize: 22, marginBottom: 8 }}>Your dashboard could not load</h2>
+        <p style={{ color: 'var(--text2)', marginBottom: 20 }}>{loadError}</p>
+        <button type="button" className="btn-primary" onClick={() => setReloadKey(key => key + 1)}>Try again</button>
+      </section>
     )
   }
 
@@ -150,7 +171,7 @@ export default function Dashboard() {
           { label: 'Total applied', value: counts.total,        color: '#072A24', bg: '#E4EEEA', icon: '📋', to: '/applications' },
           { label: 'Interviews',    value: counts.interviews,   color: 'var(--amber)', bg: 'var(--amber-light)', icon: '🎤', to: '/applications' },
           { label: 'Offers',        value: counts.offers,       color: 'var(--green)', bg: 'var(--green-light)', icon: '🎉', to: '/applications' },
-          { label: 'Response rate', value: counts.rate + '%',   color: 'var(--text)', bg: 'var(--surface2)', icon: '📊', to: '/applications' },
+          { label: 'Awaiting response', value: counts.awaitingResponse, color: 'var(--text)', bg: 'var(--surface2)', icon: '📨', to: '/applications' },
         ].map(s => (
           <Link key={s.label} to={s.to} style={{ background: s.bg, borderRadius: 'var(--radius)', padding: '18px 16px', textDecoration: 'none', display: 'block', transition: 'transform 0.1s' }}
             onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
@@ -175,12 +196,12 @@ export default function Dashboard() {
             <div style={{ fontSize: 13, color: '#0B3B32', lineHeight: 1.65 }}>{tip.tip}</div>
           </div>
         </div>
-        {/* Job hunt health */}
+        {/* Application activity */}
         <div style={{ background: health.bg, border: `1px solid ${health.color}40`, borderRadius: 'var(--radius)', padding: '14px 18px' }}>
           <div style={{ fontSize: 10, fontWeight: 700, color: health.color, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>Job hunt health</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
             <div style={{ fontFamily: 'Fraunces,serif', fontSize: 22, fontWeight: 700, color: health.color }}>{health.score}</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)' }}>{counts.thisWeek} apps this week</div>
+            <div style={{ fontSize: 12, color: 'var(--text3)' }}>{counts.thisWeek} applications in the last 7 days</div>
           </div>
           <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>{health.msg}</div>
         </div>
