@@ -155,7 +155,7 @@ export default function Dashboard() {
                 : 'Use interview prep to practise before your next interview.'}
             </div>
           </div>
-          <Link to={nextAction.type === 'followup' && nextAction.app?.id ? `/applications?open=${encodeURIComponent(nextAction.app.id)}` : nextAction.type === 'followup' ? '/applications?status=applied' : '/applications?status=interview'} style={{ background: nextAction.type === 'followup' ? 'var(--amber)' : 'var(--green)', color: 'white', padding: '8px 16px', borderRadius: 7, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
+          <Link to={nextAction.type === 'followup' && nextAction.app?.id ? `/applications?open=${encodeURIComponent(nextAction.app.id)}` : nextAction.type === 'followup' ? '/applications?status=applied' : '/interview'} style={{ background: nextAction.type === 'followup' ? 'var(--amber)' : 'var(--green)', color: 'white', padding: '8px 16px', borderRadius: 7, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
             {nextAction.type === 'followup' ? 'View applications →' : 'Go to prep →'}
           </Link>
         </div>
@@ -251,9 +251,9 @@ export default function Dashboard() {
               {Object.entries(SC).map(([key, s]) => {
                 const c = apps.filter(a => a.status === key).length
                 return c > 0 ? (
-                  <span key={key} style={{ background: s.bg, color: s.tc, fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 20 }}>
-                    {s.label} {c}
-                  </span>
+                  <Link key={key} to={'/applications?status=' + key} style={{ background: s.bg, color: s.tc, fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 20, textDecoration: 'none' }}>
+                    {s.label} {c} ↗
+                  </Link>
                 ) : null
               })}
             </div>
