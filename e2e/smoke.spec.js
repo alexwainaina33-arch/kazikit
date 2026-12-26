@@ -65,3 +65,27 @@ test('private document vault redirects signed-out visitors to login', async ({ p
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
 })
+
+
+test('all twelve private navigation destinations resolve to protected routes', async ({ page }) => {
+  const destinations = [
+    '/dashboard',
+    '/cv',
+    '/career-analysis',
+    '/career-development',
+    '/network',
+    '/cover-letter',
+    '/applications',
+    '/documents',
+    '/job-search-plan',
+    '/jobs',
+    '/interview',
+    '/upgrade',
+  ]
+
+  for (const destination of destinations) {
+    await page.goto(destination)
+    await expect(page).toHaveURL(/\\/login$/)
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  }
+})
