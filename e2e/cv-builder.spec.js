@@ -87,6 +87,7 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
   await page.reload();
   await expect(page.getByPlaceholder('Jane Wanjiku Kamau')).toHaveValue('Amina Njeri');
   await expect(page.getByLabel('Portfolio / Website')).toHaveValue('amina.example.com');
+  await page.getByRole('button', { name: /Certifications/ }).click();
   await expect(page.getByPlaceholder('https://credential.example.com/verify/...')).toHaveValue('https://credentials.example.com/verify/123');
 });
 
