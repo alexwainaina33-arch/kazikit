@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext'
 import { format, differenceInDays } from 'date-fns'
 import { getDashboardMetrics, getApplicationHealth, getNextAction, fetchAllPages } from '../lib/dashboard-intelligence.js'
 import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
+import { getContactFollowUpQueue, summarizeContactNetwork } from '../lib/professional-contacts.js'
+import { getWeekKey, getPlanProgress, normalizePlan, createDefaultPlan } from '../lib/job-search-planner.js'
 
 const SC = {
   applied:   { label: 'Applied',   bg: '#E4EEEA', tc: '#072A24' },
@@ -40,6 +42,25 @@ export default function Dashboard() {
   const [purchases, setPurchases] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [networkSignals] = useState(() => {
+    try {
+      const contacts = JSON.parse(window.localStorage.getItem('kazikit-professional-contacts:' + (user?.id || 'guest')) || '[]')
+      const safeContacts = Array.isArray(contacts) ? contacts : []
+      const today = new Date().toISOString().slice(0, 10)
+      return { summary: summarizeContactNetwork(safeContacts, today), due: getContactFollowUpQueue(safeContacts, today).slice(0, 3) }
+    } catch {
+      return { summary: { total: 0, followUpsDue: 0 }, due: [] }
+    }
+  })
+  const [weeklyProgress] = useState(() => {
+    try {
+      const week = getWeekKey()
+      const saved = JSON.parse(window.localStorage.getItem('kazikit-job-plan:' + (user?.id || 'guest') + ':' + week) || 'null')
+      return getPlanProgress(normalizePlan(saved || createDefaultPlan(week), week))
+    } catch {
+      return getPlanProgress(createDefaultPlan())
+    }
+  })
 
   const tipIdx = (new Date().getDate() - 1) % TIPS.length
   const tip = TIPS[tipIdx]
@@ -180,6 +201,31 @@ export default function Dashboard() {
           </div>
           <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>{health.msg}</div>
         </div>
+      </div>
+
+
+      {/* ── CONNECTED WORKFLOWS ───────────────────────────── */}
+      <div className="dashboard-insight-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
+        <section className="card" aria-label="Network follow-up summary">
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>👥 Network follow-ups</div>
+            <Link to="/network" style={{ color: 'var(--green)', fontSize: 11, fontWeight: 650 }}>Open CRM →</Link>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginBottom: 8 }}>
+            <strong style={{ fontSize: 25, color: networkSignals.summary.followUpsDue ? 'var(--amber)' : 'var(--green)' }}>{networkSignals.summary.followUpsDue}</strong>
+            <span style={{ fontSize: 11, color: 'var(--text2)' }}>due or overdue · {networkSignals.summary.total} saved contacts</span>
+          </div>
+          {networkSignals.due.length ? <div style={{ display: 'grid', gap: 7 }}>{networkSignals.due.map(contact => <Link key={contact.id} to={'/network?contact=' + encodeURIComponent(contact.id)} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, color: 'var(--text)', textDecoration: 'none', borderTop: '1px solid var(--border)', paddingTop: 7, fontSize: 11 }}><span><strong>{contact.name}</strong>{contact.company ? ' · ' + contact.company : ''}</span><span style={{ color: 'var(--amber)', whiteSpace: 'nowrap' }}>{contact.nextReminder}</span></Link>)}</div> : <p style={{ color: 'var(--text2)', fontSize: 11, margin: 0 }}>No network reminders are due. Add contacts and follow-up dates in the CRM to keep relationships moving.</p>}
+        </section>
+        <section className="card" aria-label="Weekly job plan progress">
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>🗓️ Weekly job plan</div>
+            <Link to="/job-search-plan" style={{ color: 'var(--green)', fontSize: 11, fontWeight: 650 }}>Open plan →</Link>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginBottom: 9 }}><strong style={{ fontSize: 25 }}>{weeklyProgress.percentage}%</strong><span style={{ fontSize: 11, color: 'var(--text2)' }}>{weeklyProgress.completed} of {weeklyProgress.target} actions completed</span></div>
+          <div role="progressbar" aria-label="Weekly job plan progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={weeklyProgress.percentage} style={{ height: 8, background: 'var(--surface2)', borderRadius: 6, overflow: 'hidden' }}><div style={{ height: '100%', width: weeklyProgress.percentage + '%', background: 'var(--green)', borderRadius: 6, transition: 'width .2s ease' }} /></div>
+          <p style={{ color: 'var(--text2)', fontSize: 11, margin: '8px 0 0' }}>Progress is read from this device's private weekly plan. Update tasks in the planner.</p>
+        </section>
       </div>
 
       {/* ── MAIN CONTENT: funnel + quick actions + recent ─── */}

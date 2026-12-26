@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { addContactInteraction, getContactFollowUpQueue, normalizeProfessionalContact, summarizeContactNetwork } from '../lib/professional-contacts'
@@ -20,6 +21,7 @@ function loadContacts(key) {
 
 export default function ProfessionalContacts() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
   const storageKey = useMemo(() => `kazikit-professional-contacts:${user?.id || 'guest'}`, [user?.id])
   const [contacts, setContacts] = useState(() => loadContacts(`kazikit-professional-contacts:${user?.id || 'guest'}`))
   const [form, setForm] = useState(empty)
@@ -27,7 +29,7 @@ export default function ProfessionalContacts() {
   const [showForm, setShowForm] = useState(false)
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All')
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedId, setSelectedId] = useState(() => searchParams.get('contact') || null)
   const [interaction, setInteraction] = useState('')
   const [channel, setChannel] = useState('Email')
   const [saving, setSaving] = useState(false)
