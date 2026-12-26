@@ -6,6 +6,7 @@ import { analyseInterviewTarget, buildAnswerFramework, scorePracticeAnswer } fro
 import { parseInterviewJobPrefill } from '../lib/interview-prefill'
 import { recordInterviewPractice } from '../lib/application-intelligence'
 import { coachInterviewAnswer } from '../lib/interview-answer-coach'
+import { formatInterviewClock, summarizeTimedInterview, clampInterviewMinutes } from '../lib/timed-interview'
 
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18 }
 const field = { width: '100%', border: '1px solid var(--border)', borderRadius: 8, padding: 11, background: 'var(--surface)', color: 'var(--text)', font: 'inherit', fontSize: 14, boxSizing: 'border-box' }
@@ -34,8 +35,24 @@ export default function InterviewPrep() {
     } catch { return [] }
   })
   const [showHistory, setShowHistory] = useState(false)
+  const [timedMinutes, setTimedMinutes] = useState(15)
+  const [timedMode, setTimedMode] = useState(false)
+  const [timerRunning, setTimerRunning] = useState(false)
+  const [remainingSeconds, setRemainingSeconds] = useState(15 * 60)
 
   const storageKey = useMemo(() => `kazikit-interview-practice:${user?.id || 'guest'}`, [user?.id])
+
+  useEffect(() => {
+    if (!timerRunning) return undefined
+    const interval = window.setInterval(() => {
+      setRemainingSeconds(current => Math.max(0, current - 1))
+    }, 1000)
+    return () => window.clearInterval(interval)
+  }, [timerRunning])
+
+  useEffect(() => {
+    if (remainingSeconds === 0) setTimerRunning(false)
+  }, [remainingSeconds])
 
   useEffect(() => {
     if (prefillJob) {
@@ -79,7 +96,11 @@ export default function InterviewPrep() {
       const response = answers[item.id] || {}
       return { id: item.id, question: item.question, answer: response, score: scorePracticeAnswer(response).score }
     })
-    const entry = { id: Date.now(), savedAt: new Date().toISOString(), role: report.role, company: report.company, completed }
+    const timedSummary = timedMode ? summarizeTimedInterview({
+      durationSeconds: timedMinutes * 60, remainingSeconds,
+      questionIds: report.questions.map(item => item.id), answers,
+    }) : null
+    const entry = { id: Date.now(), savedAt: new Date().toISOString(), role: report.role, company: report.company, completed, timedSummary }
     const next = [entry, ...history].slice(0, 20)
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(next))
@@ -174,6 +195,45 @@ export default function InterviewPrep() {
         </section>
 
         <section style={{ ...panel, marginBottom:18 }}>
+          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, flexWrap:'wrap' }}>
+            <div>
+              <h3 style={{ margin:'0 0 5px' }}>Timed mock interview</h3>
+              <p style={{ margin:0, color:'var(--text2)', fontSize:12 }}>Practise under a single overall time limit. Your answers stay on this device until you save the session.</p>
+            </div>
+            <div style={{ fontSize:30, fontWeight:800, fontVariantNumeric:'tabular-nums', color:remainingSeconds <= 60 ? 'var(--amber)' : 'var(--text)' }} role="timer" aria-live="off">{formatInterviewClock(remainingSeconds)}</div>
+          </div>
+          <div style={{ display:'flex', alignItems:'center', gap:9, flexWrap:'wrap', marginTop:13 }}>
+            <label style={{ fontSize:12, fontWeight:700 }}>Duration
+              <select aria-label="Mock interview duration" value={timedMinutes} disabled={timerRunning || timedMode} onChange={event => {
+                const minutes = clampInterviewMinutes(event.target.value)
+                setTimedMinutes(minutes)
+                setRemainingSeconds(minutes * 60)
+              }} style={{ ...field, display:'block', marginTop:5, width:110 }}>
+                <option value={10}>10 minutes</option><option value={15}>15 minutes</option><option value={20}>20 minutes</option>
+              </select>
+            </label>
+            {!timedMode && <button type="button" style={button} onClick={() => {
+              setRemainingSeconds(timedMinutes * 60)
+              setTimedMode(true)
+              setTimerRunning(true)
+            }}>Start timed interview</button>}
+            {timedMode && remainingSeconds > 0 && <button type="button" style={secondary} onClick={() => setTimerRunning(value => !value)}>{timerRunning ? 'Pause timer' : 'Resume timer'}</button>}
+            {timedMode && <button type="button" style={secondary} onClick={() => setTimerRunning(false)}>End timed interview</button>}
+            {timedMode && <button type="button" style={secondary} onClick={() => {
+              setTimerRunning(false)
+              setTimedMode(false)
+              setRemainingSeconds(timedMinutes * 60)
+            }}>Reset</button>}
+            <span style={{ fontSize:11, color:'var(--text2)' }}>{!timedMode ? 'Timer has not started.' : remainingSeconds === 0 ? 'Time is up.' : timerRunning ? 'Interview in progress.' : 'Timer paused or ended.'}</span>
+          </div>
+          {timedMode && <div style={{ marginTop:12, padding:11, borderRadius:8, background:'var(--surface2)' }}>
+            <strong style={{ fontSize:12 }}>Live progress</strong>
+            <span style={{ fontSize:12, color:'var(--text2)', marginLeft:8 }}>{summarizeTimedInterview({ durationSeconds:timedMinutes*60, remainingSeconds, questionIds:report.questions.map(item=>item.id), answers }).attemptedQuestions} of {report.questions.length} questions attempted</span>
+            <div style={{ height:5, background:'var(--border)', borderRadius:8, marginTop:8 }}><div style={{ height:5, width:`${summarizeTimedInterview({ durationSeconds:timedMinutes*60, remainingSeconds, questionIds:report.questions.map(item=>item.id), answers }).completionPercent}%`, background:'var(--green)', borderRadius:8 }} /></div>
+          </div>}
+        </section>
+
+        <section style={{ ...panel, marginBottom:18 }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, flexWrap:'wrap' }}>
             <div><h3 style={{ margin:'0 0 4px' }}>3. Practise your answers</h3><p style={{ margin:0, color:'var(--text2)', fontSize:12 }}>Use STAR-L: Situation, Task, Action, Result and Learning.</p></div>
             <span style={{ fontSize:12, color:'var(--text2)' }}>Question {active + 1} of {report.questions.length}</span>
@@ -219,6 +279,7 @@ export default function InterviewPrep() {
         <div style={{ display:'flex', gap:9, flexWrap:'wrap' }}>
           <button type="button" style={button} onClick={saveSession}>Save practice session</button>
           <button type="button" style={secondary} onClick={downloadSession}>Download my answers</button>
+          {timedMode && <span style={{ fontSize:11, color:'var(--text2)', alignSelf:'center' }}>Timed summary will be included when you save this session.</span>}
           <button type="button" style={secondary} onClick={() => { setReport(null); setAnswers({}) }}>Start a new analysis</button>
         </div>
       </>}
