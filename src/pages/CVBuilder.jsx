@@ -57,7 +57,7 @@ const EMPTY = {
 // ── Tiny helpers ─────────────────────────────────────────────────
 const inp = { width:'100%', padding:'7px 10px', border:'1px solid var(--border)', borderRadius:6, fontSize:13, background:'var(--surface)', color:'var(--text)', fontFamily:'inherit', outline:'none' }
 const Lbl = ({children, style}) => <div style={{fontSize:10,fontWeight:700,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.6px',marginBottom:6,marginTop:14,...style}}>{children}</div>
-const Fld = ({label, children, half}) => <div style={{marginBottom:8,flex:half?'1':'unset'}}><label style={{fontSize:11,fontWeight:600,color:'var(--text2)',marginBottom:3,display:'block'}}>{label}</label>{children}</div>
+const Fld = ({label, children, half}) => <div style={{marginBottom:8,flex:half?'1':'unset'}}><label style={{fontSize:11,fontWeight:600,color:'var(--text2)',marginBottom:3,display:'block'}}>{label}{children}</label></div>
 const Blk = ({children, dragging}) => <div style={{border:`1.5px solid ${dragging?'var(--green)':'var(--border)'}`,borderRadius:8,padding:10,marginBottom:8,background:'var(--surface2)',transition:'border-color .15s'}}>{children}</div>
 const Abtn = ({onClick,label='+ Add entry'}) => <button onClick={onClick} style={{fontSize:12,color:'var(--green)',background:'var(--green-light)',border:'1px solid #D5DEDA',borderRadius:6,padding:'5px 12px',cursor:'pointer',fontFamily:'inherit',fontWeight:600}}>{label}</button>
 const Rbtn = ({onClick}) => <div style={{display:'flex',justifyContent:'flex-end',marginBottom:4}}><button onClick={onClick} style={{fontSize:11,color:'var(--red)',background:'#FDEAEA',border:'none',borderRadius:5,padding:'3px 8px',cursor:'pointer',fontFamily:'inherit',fontWeight:600}}>✕ Remove</button></div>
