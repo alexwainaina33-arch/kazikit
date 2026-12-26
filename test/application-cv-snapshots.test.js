@@ -14,6 +14,7 @@ const cv = (name = 'Amina Njeri') => ({
   full_name: name,
   job_title: 'Accounts Assistant',
   email: 'amina@example.com',
+  website: 'amina.example.com',
   experience: [{ company: 'Example Ltd', role: 'Accounts Assistant', description: 'Reconciliations and reporting' }],
   education: [{ school: 'College', degree: 'Diploma', year: '2022' }],
   skills: ['Excel', 'QuickBooks'],
@@ -36,7 +37,8 @@ test('application CV snapshots preserve a bounded, versioned CV copy and existin
   assert.equal(details.contact_email, 'hr@example.com');
   assert.equal(details.job_url, 'https://example.com/role');
   assert.deepEqual(details.cv_versions.map(item => item.version), [1, 2]);
-  assert.equal(details.cv_versions[0].content.full_name, 'Amina Njeri');
+  assert.equal(details.cv_versions[0].content.full_name, 'Amina Njeri')
+  assert.equal(details.cv_versions[0].content.website, 'amina.example.com');
   assert.equal(details.cv_versions[0].label, 'Accounts Assistant — Example Ltd');
   assert.equal(details.cv_versions[0].job_url, 'https://example.com/role');
   assert.equal(details.cv_versions[1].label, 'Senior Accountant — Acme Group');
@@ -77,7 +79,8 @@ test('application CV versions can be opened as safe editable working copies', ()
   const workingCopy = prepareApplicationCvWorkingCopy(snapshot);
   assert.equal(workingCopy.version, 1);
   assert.equal(workingCopy.content.full_name, 'Amina Njeri');
-  assert.equal(workingCopy.content.job_title, 'Accounts Assistant');
+  assert.equal(workingCopy.content.job_title, 'Accounts Assistant')
+  assert.equal(workingCopy.content.website, 'amina.example.com');
   assert.equal('photo' in workingCopy.content, false);
   assert.equal('user' in workingCopy.content, false);
   assert.equal('id' in workingCopy.content, false);
