@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { analyseInterviewTarget, buildAnswerFramework, scorePracticeAnswer } from '../../lib/career-intelligence/interview.js'
 import { parseInterviewJobPrefill } from '../lib/interview-prefill'
+import { loadCandidateProfile } from '../lib/candidate-profile.js'
 import { recordInterviewPractice } from '../lib/application-intelligence'
 import { coachInterviewAnswer } from '../lib/interview-answer-coach'
 import { assessInterviewCompetency } from '../lib/interview-competency-assessment'
@@ -66,9 +67,9 @@ export default function InterviewPrep() {
 
   useEffect(() => {
     let cancelled = false
-    pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`)
+    loadCandidateProfile(pb.collection('kk_cvs'), user.id)
       .then(record => { if (!cancelled) setCv(record) })
-      .catch(() => { if (!cancelled) setCv(null) })
+      .catch(error => { if (!cancelled) { setCv(null); toast.error(error.message || 'Could not load your candidate profile.') } })
       .finally(() => { if (!cancelled) setCvLoading(false) })
     return () => { cancelled = true }
   }, [user.id])
