@@ -9,6 +9,7 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
       token: 'test-session-token',
       model: { id: 'candidate_user_123', email: 'candidate@example.com' },
     }));
+    window.print = () => { window.__printed = true; };
   });
 
   await page.route('https://fieldtrack-kenya.fly.dev/api/collections/kk_users/auth-refresh', route =>
@@ -26,7 +27,10 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ page: 1, perPage: 100, totalItems: 0, totalPages: 0, items: [] }),
+      body: JSON.stringify({
+        page: 1, perPage: 100, totalItems: 1, totalPages: 1,
+        items: [{ id: 'purchase_1', plan: 'cv_download', active: true, expires_at: '2027-12-27T00:00:00.000Z' }],
+      }),
     }),
   );
 
@@ -121,6 +125,8 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
   await page.getByRole('button', { name: /Full preview/ }).click();
   await expect(page.getByText('amina.example.com')).toBeVisible();
   await expect(page.getByText('Credential: https://credentials.example.com/verify/123')).toBeVisible();
+  await page.getByRole('button', { name: /Print \/ PDF/ }).click();
+  await page.waitForFunction(() => window.__printed === true);
   const columnCount = await page.locator('.cv-builder-layout').evaluate(element =>
     getComputedStyle(element).gridTemplateColumns.trim().split(/\\s+/).length,
   );
