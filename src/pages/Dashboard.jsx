@@ -140,7 +140,7 @@ export default function Dashboard() {
       )}
 
       {/* ── STAT CARDS ─────────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 20 }}>
+      <div className="dashboard-stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 20 }}>
         {[
           { label: 'Total applied', value: counts.total,        color: '#072A24', bg: '#E4EEEA', icon: '📋', to: '/applications' },
           { label: 'Interviews',    value: counts.interviews,   color: 'var(--amber)', bg: 'var(--amber-light)', icon: '🎤', to: '/applications?status=interview' },
@@ -161,7 +161,7 @@ export default function Dashboard() {
       </div>
 
       {/* ── TIP + HEALTH ROW ───────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
+      <div className="dashboard-insight-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
         {/* Daily tip */}
         <div style={{ background: 'var(--green-light)', border: '1px solid #D5DEDA', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12 }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>{tip.icon}</span>
@@ -182,7 +182,7 @@ export default function Dashboard() {
       </div>
 
       {/* ── MAIN CONTENT: funnel + quick actions + recent ─── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+      <div className="dashboard-main-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
 
         {/* Application funnel */}
         <div className="card">

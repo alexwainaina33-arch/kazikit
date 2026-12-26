@@ -620,3 +620,16 @@ main pre, main code {
   .app-sidebar { transition: none; }
   html { scroll-behavior: auto; }
 }
+
+
+/* Dashboard responsive layout */
+@media (max-width: 900px) {
+  .dashboard-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .dashboard-insight-grid, .dashboard-main-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 480px) {
+  .dashboard-stat-grid { gap: 8px !important; }
+  .dashboard-stat-grid > a { padding: 13px 11px !important; }
+  .dashboard-stat-grid > a > div:first-child > div:first-child { font-size: 26px !important; }
+  .dashboard-main-grid table { min-width: 540px; }
+}
