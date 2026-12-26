@@ -161,8 +161,6 @@ export default function CVBuilder() {
     let cancelled = false
     const restore = workingCopyRef.current
     window.sessionStorage.removeItem('kazikit:cv-working-copy')
-    setCvLoading(true)
-    setCvLoadError(false)
     pb.collection('kk_cvs').getList(1, 1, {
       filter: `user = "${user.id}"`,
       sort: '-updated',
@@ -324,7 +322,7 @@ export default function CVBuilder() {
         <section role="alert" style={{ padding: 14, marginBottom: 12, border: '1px solid var(--red)', borderRadius: 9, background: 'var(--surface)', color: 'var(--text2)' }}>
           <strong style={{ display: 'block', color: 'var(--red)', fontSize: 13 }}>Your saved CV could not be loaded.</strong>
           <p style={{ margin: '5px 0 10px', fontSize: 12 }}>Your existing CV has not been replaced. Check your connection, then retry before editing, saving or exporting.</p>
-          <button type="button" className="btn-outline" onClick={() => setCvReloadKey(key => key + 1)}>Retry loading CV</button>
+          <button type="button" className="btn-outline" onClick={() => { setCvLoading(true); setCvLoadError(false); setCvReloadKey(key => key + 1) }}>Retry loading CV</button>
         </section>
       )}
 
