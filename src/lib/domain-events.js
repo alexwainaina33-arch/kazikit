@@ -50,6 +50,14 @@ function validatePayloadValue(value, path, depth) {
   }
 }
 
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 function requireId(value, field) {
   const normalized = String(value ?? '').trim();
   if (!ID_PATTERN.test(normalized)) throw new TypeError(`${field} must be a non-empty identifier of at most 128 safe characters`);
@@ -90,7 +98,7 @@ export function createDomainEvent(input = {}) {
     aggregateType: requireId(input.aggregateType, 'aggregateType'),
     aggregateId: requireId(input.aggregateId, 'aggregateId'),
     correlationId: requireId(input.correlationId, 'correlationId'),
-    payload: Object.freeze({ ...input.payload }),
+    payload: deepFreeze({ ...input.payload }),
   });
 }
 
