@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { pb } from '../api/pocketbase'
 import { writeApplicationIntelligence } from '../lib/application-intelligence';
+import { fetchAllPages } from '../lib/dashboard-intelligence.js';
+import { findExistingOpportunityApplication } from '../lib/opportunity-application-match.js';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -186,8 +188,9 @@ export default function JobBoard() {
     if (!user?.id || trackingId) return;
     setTrackingId(job.id);
     try {
-      const existing = await pb.collection('kk_applications').getList(1, 200, { filter: `user = "${user.id}"` });
-      const alreadyTracked = existing.items.some(item => String(item.company).toLocaleLowerCase() === job.company.toLocaleLowerCase() && String(item.role).toLocaleLowerCase() === job.title.toLocaleLowerCase());
+      const existing = await fetchAllPages((page, perPage) => pb.collection('kk_applications')
+        .getList(page, perPage, { filter: `user = "${user.id}"`, fields: 'id,company,role,notes' }));
+      const alreadyTracked = findExistingOpportunityApplication(existing, job);
       if (alreadyTracked) {
         setTrackedIds(current => current.includes(job.id) ? current : [...current, job.id]);
         toast('This job is already in your application tracker');
