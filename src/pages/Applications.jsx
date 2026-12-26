@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
@@ -105,12 +105,13 @@ export default function Applications() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const initialCreateRequested = searchParams.get('new') === '1'
   const [apps, setApps] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [showForm, setShowForm] = useState(false)
+  const [showForm, setShowForm] = useState(initialCreateRequested)
   const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState(EMPTY)
+  const [form, setForm] = useState(() => initialCreateRequested ? { ...EMPTY, applied_date: new Date().toISOString().slice(0, 10) } : EMPTY)
   const [filter, setFilter] = useState(() => {
     const requested = searchParams.get('status')
     return STATUSES.includes(requested) ? requested : 'all'
@@ -187,11 +188,6 @@ export default function Applications() {
     const createRequested = searchParams.get('new') === '1'
     const requestedId = searchParams.get('open')
     if (createRequested) {
-      startTransition(() => {
-        setForm({ ...EMPTY, applied_date: new Date().toISOString().slice(0, 10) })
-        setEditing(null)
-        setShowForm(true)
-      })
       setSearchParams({}, { replace: true })
       return
     }
