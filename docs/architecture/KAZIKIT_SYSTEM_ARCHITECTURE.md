@@ -251,6 +251,22 @@ Added `src/lib/candidate-profile.js` as the shared adapter boundary:
 
 Added `test/candidate-profile.test.js` with nine test cases for the contract, owner-filtered reads, empty state, duplicates, owner mismatch, spoofed ownership, create/update behaviour and invalid input.
 
-**Important remaining constraint:** the adapter is a client-side integrity boundary, not a server authorization mechanism. It cannot prevent concurrent first-save races. A server-side unique constraint on the owner relation and verified PocketBase collection API rules are still required. The live PocketBase schema and rules have not been inspected, so no migration or security claim is made. The adapter is not yet wired into page consumers; integration and compatibility tests are the next foundation step.
+**Important remaining constraint:** the adapter is a client-side integrity boundary, not a server authorization mechanism. It cannot prevent concurrent first-save races. A server-side unique constraint on the owner relation and verified PocketBase collection API rules are still required. The live PocketBase schema and rules have not been inspected, so no migration or security claim is made. The adapter is now wired into CV Builder (load and save), Career Fit Analysis, Career Development, Find Jobs and Applications (snapshot save and comparison). These pages no longer use their previous first-record CV lookup paths. The application-specific CV snapshots remain separate immutable-in-practice copies in application metadata; they are not replaced by the live profile.
 
-CI was triggered for the service and test commits; their runs were still in progress at the time this note was written. No test result is claimed until the latest branch head has a completed successful run.
+The first service-only CI run completed successfully after a React lint correction: unit tests, browser smoke tests, lint and production build all passed. Subsequent consumer-integration and opportunity-identity commits have their own CI runs; their latest results must be checked before declaring this slice verified.
+
+
+### 10.2 Opportunity identity — provider-scoped first implementation
+
+The existing job feed normalizes Jobicy, Remote OK and Himalayas listings into a shared display shape containing provider `id`, `sourceId`, `source`, `title`, `company` and `url`. Existing cross-source duplicate detection intentionally labels possible duplicates without merging listings, because two openings can share the same employer and role.
+
+Added `src/lib/opportunity-identity.js`:
+
+- Produces a stable provider-scoped `opportunityId` from provider + provider ID, with a canonical secure URL fallback when the provider ID is absent.
+- Canonicalizes HTTPS URLs by lowercasing hostnames, removing fragments and common tracking parameters, sorting remaining query parameters and trimming trailing path slashes.
+- Keeps provider listings separate across sources; it does not auto-merge possible cross-provider duplicates.
+- Rejects incomplete listings and non-HTTPS application URLs.
+
+Integrated identity metadata into the normalized JobBoard feed before caching and into new application metadata. `application-intelligence.js` now round-trips `opportunity_id` and `canonical_job_url`, preserving the source listing reference with the application. This is a stable identity contract, not yet a durable PocketBase opportunity table or a server-enforced one-application-per-opportunity constraint.
+
+Added ten opportunity identity tests covering URL canonicalization, tracking parameters, HTTPS validation, provider scoping, source ID fallback and source-field preservation.
