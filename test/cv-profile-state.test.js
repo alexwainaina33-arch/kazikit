@@ -95,7 +95,7 @@ test('repairs invalid template, accent colour, photo and contact field types', (
   assert.equal(result.accentColor, null)
   assert.equal(result.photo, null)
   assert.equal(result.full_name, '')
-  assert.equal(result.email, '123')
+  assert.equal(result.email, '')
 })
 
 test('removes invalid and duplicate hidden section identifiers', () => {
@@ -111,4 +111,12 @@ test('rejects SVG and non-data photo payloads during profile restoration', () =>
   const remote = mergeCvProfile({ photo: 'https://example.com/photo.jpg' }, null, defaults)
   assert.equal(svg.photo, null)
   assert.equal(remote.photo, null)
+})
+
+
+test('normalizes malformed nested CV field values before rendering', () => {
+  const result = mergeCvProfile({
+    experience: [{ company: { name: 'Injected object' }, role: 42, duration: null }],
+  }, null, defaults)
+  assert.deepEqual(result.experience, [{ company: '', role: '42', duration: '' }])
 })
