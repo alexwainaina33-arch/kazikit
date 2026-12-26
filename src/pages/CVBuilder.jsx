@@ -211,13 +211,13 @@ export default function CVBuilder() {
   const save = async () => {
     if (cvLoading) return toast('Your saved CV is still loading…')
     if (cvLoadError) return toast.error('Reload your saved CV before saving. This prevents accidentally replacing it with a blank profile.')
-    if (!cv.full_name) return toast.error('Enter your full name first')
+    if (!String(cv.full_name || '').trim()) return toast.error('Enter your full name first')
     setSaving(true)
     try {
       await saveCandidateProfile(pb.collection('kk_cvs'), user.id, cv)
       toast.success(workingCopy ? 'Working copy saved to your main CV profile. The application snapshot remains unchanged.' : 'CV saved!')
       if (workingCopy) setWorkingCopy(null)
-    } catch { toast.error('Could not save') } finally { setSaving(false) }
+    } catch (error) { toast.error(error.message || 'Could not save') } finally { setSaving(false) }
   }
 
   const sectionOrder = cv.sectionOrder || DEFAULT_ORDER
@@ -228,7 +228,7 @@ export default function CVBuilder() {
     if (cvLoadError) return toast.error('Reload your saved CV before printing.')
     if (purchaseLoading) return toast('Checking your purchase access…')
     if (purchaseError) return toast.error('Could not check your purchase history. Refresh the page and try again.')
-    if (!cv.full_name) return toast.error('Enter your full name before printing your CV.')
+    if (!String(cv.full_name || '').trim()) return toast.error('Enter your full name before printing your CV.')
     setPreview(true)
     window.setTimeout(() => window.print(), 400)
   }
@@ -240,6 +240,7 @@ export default function CVBuilder() {
     if (purchaseLoading || purchaseError) {
       return toast.error('Your purchase access could not be confirmed. Refresh the page before trying again.')
     }
+    if (!String(cv.full_name || '').trim()) return toast.error('Complete your CV with your full name before purchasing the PDF export.')
     if (cvDownloadUnlocked) return printCv()
     if (!PAYSTACK_PUBLIC_KEY || !window.PaystackPop?.setup) {
       return toast.error('The payment service is unavailable. Please try again later.')
