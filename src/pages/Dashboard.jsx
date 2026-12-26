@@ -236,7 +236,7 @@ export default function Dashboard() {
               <span style={{ fontSize: 20, flexShrink: 0 }}>🎯</span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--amber)' }}>Practise interview questions</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)' }}>Safaricom, KCB, NGO — real questions</div>
+                <div style={{ fontSize: 11, color: 'var(--text3)' }}>Role-specific questions based on your CV and vacancy</div>
               </div>
             </button>
             {purchases && !hasPurchasedCV && apps.length > 0 && (
@@ -295,7 +295,7 @@ export default function Dashboard() {
                     </td>
                     <td style={{ padding: '11px 0 11px 8px', fontSize: 13, color: 'var(--text2)' }}>{a.role}</td>
                     <td style={{ padding: '11px 0 11px 8px', fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
-                      {a.applied_date ? format(new Date(a.applied_date), 'dd MMM') : '—'}
+                      {a.applied_date && Number.isFinite(new Date(a.applied_date).getTime()) ? format(new Date(a.applied_date), 'dd MMM') : '—'}
                     </td>
                     <td style={{ padding: '11px 0 11px 8px' }}>
                       <span style={{ background: sc.bg, color: sc.tc, fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 20, textTransform: 'capitalize' }}>
@@ -324,7 +324,7 @@ export default function Dashboard() {
           <span style={{ fontSize: 22, flexShrink: 0 }}>🎯</span>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--amber)' }}>You have {counts.interviews} interview{counts.interviews !== 1 ? 's' : ''} — are you prepared?</div>
-            <div style={{ fontSize: 13, color: '#072A24' }}>Unlock full interview prep with real Safaricom, KCB, and NGO questions. One-time Ksh 79.</div>
+            <div style={{ fontSize: 13, color: '#072A24' }}>Practise structured, role-specific questions and improve your answers. One-time Ksh 79.</div>
           </div>
           <Link to="/upgrade" style={{ background: 'var(--amber)', color: 'white', padding: '9px 18px', borderRadius: 8, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
             Unlock for Ksh 79 →
