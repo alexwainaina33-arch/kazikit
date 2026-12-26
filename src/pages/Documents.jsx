@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import { decryptVaultDocument, encryptVaultDocument } from '../lib/document-vault'
 import { pb } from '../api/pocketbase'
 import { createApplicationDocumentLink, filterApplicationDocuments, updateApplicationDocumentLink } from '../lib/application-document-links'
+import { summarizeVaultStorage } from '../lib/document-vault-management'
 
 const DB_NAME = 'kazikit-private-document-vault'
 const STORE_NAME = 'documents'
@@ -38,6 +39,27 @@ async function vaultRequest(mode, operation) {
   })
 }
 
+async function deleteOwnedVaultDocuments(ownerId) {
+  const database = await openVaultDatabase()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(STORE_NAME, 'readwrite')
+    const index = transaction.objectStore(STORE_NAME).index('ownerId')
+    const request = index.openCursor(IDBKeyRange.only(ownerId))
+    let deletedCount = 0
+    request.onsuccess = () => {
+      const cursor = request.result
+      if (!cursor) return
+      cursor.delete()
+      deletedCount += 1
+      cursor.continue()
+    }
+    request.onerror = () => { database.close(); reject(request.error || new Error('Could not clear your local vault')) }
+    transaction.oncomplete = () => { database.close(); resolve(deletedCount) }
+    transaction.onerror = () => { database.close(); reject(transaction.error || new Error('Could not clear your local vault')) }
+    transaction.onabort = () => { database.close(); reject(transaction.error || new Error('Vault deletion was cancelled')) }
+  })
+}
+
 function formatBytes(bytes) {
   return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' KB' : (bytes / (1024 * 1024)).toFixed(1) + ' MB'
 }
@@ -45,6 +67,7 @@ function formatBytes(bytes) {
 export default function Documents() {
   const { user } = useAuth()
   const [documents, setDocuments] = useState([])
+  const [storageSummary, setStorageSummary] = useState(null)
   const [applications, setApplications] = useState([])
   const [selectedApplicationId, setSelectedApplicationId] = useState('')
   const [filterApplicationId, setFilterApplicationId] = useState('all')
@@ -60,6 +83,8 @@ export default function Documents() {
     try {
       const records = await vaultRequest('readonly', store => store.index('ownerId').getAll(user.id))
       setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
+      const estimate = await navigator.storage?.estimate?.()
+      setStorageSummary(summarizeVaultStorage(records, estimate?.quota))
     } catch (cause) {
       setError(cause.message || 'Could not read your local vault')
     } finally {
@@ -74,7 +99,14 @@ export default function Documents() {
       .catch(() => { if (active) setApplications([]) })
     vaultRequest('readonly', store => store.index('ownerId').getAll(user.id))
       .then(records => {
-        if (active) setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
+        if (active) {
+          setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
+          navigator.storage?.estimate?.().then(estimate => {
+            if (active) setStorageSummary(summarizeVaultStorage(records, estimate?.quota))
+          }).catch(() => {
+            if (active) setStorageSummary(summarizeVaultStorage(records))
+          })
+        }
       })
       .catch(cause => {
         if (active) setError(cause.message || 'Could not read your local vault')
@@ -131,6 +163,18 @@ export default function Documents() {
       toast.success(application ? 'Document linked to ' + application.company : 'Application link removed')
     } catch (cause) {
       toast.error(cause.message || 'Could not update this document link')
+    }
+  }
+
+  const clearVault = async () => {
+    if (!documents.length) return
+    if (!window.confirm('Permanently delete all ' + documents.length + ' encrypted documents belonging to this account from this browser? This cannot be undone.')) return
+    try {
+      const deletedCount = await deleteOwnedVaultDocuments(user.id)
+      await refresh()
+      toast.success(deletedCount + ' encrypted document(s) permanently deleted')
+    } catch (cause) {
+      toast.error(cause.message || 'Could not clear your local vault')
     }
   }
 
@@ -196,6 +240,7 @@ export default function Documents() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Encrypted documents ({filterApplicationDocuments(documents, filterApplicationId).length})</div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            {documents.length > 0 && <button type="button" className="btn-outline" onClick={clearVault} disabled={loading} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--red)' }}>Clear my vault</button>}
             <select aria-label="Filter documents by application" value={filterApplicationId} onChange={event => setFilterApplicationId(event.target.value)} style={{ padding: '7px 9px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)', font: 'inherit', fontSize: 11 }}>
               <option value="all">All documents</option><option value="unlinked">Not linked</option>
               {applications.map(application => <option key={application.id} value={application.id}>{application.role} · {application.company}</option>)}
@@ -203,6 +248,11 @@ export default function Documents() {
             <button type="button" className="btn-outline" onClick={refresh} disabled={loading} style={{ padding: '7px 10px', fontSize: 11 }}>Refresh</button>
           </div>
         </div>
+        {storageSummary && <div aria-live="polite" style={{ marginBottom: 12, padding: 10, borderRadius: 7, background: 'var(--surface2)', color: 'var(--text3)', fontSize: 11 }}>
+          <strong style={{ color: 'var(--text)' }}>This account's local storage:</strong> {storageSummary.documentCount} document(s) · {formatBytes(storageSummary.usedBytes)} encrypted file data
+          {storageSummary.quotaBytes ? ' · ' + storageSummary.usagePercent + '% of browser storage quota' : ' · browser quota estimate unavailable'}
+          {storageSummary.nearQuota && <div role="status" style={{ color: 'var(--red)', marginTop: 5 }}>Storage is nearly full. Download a secure backup and remove documents you no longer need.</div>}
+        </div>}
         {loading ? <div role="status" style={{ color: 'var(--text3)', fontSize: 13 }}>Reading this browser's vault…</div>
           : error ? <div role="alert" style={{ color: 'var(--red)', fontSize: 13 }}>{error}</div>
             : filterApplicationDocuments(documents, filterApplicationId).length === 0 ? <div style={{ color: 'var(--text3)', fontSize: 13 }}>{documents.length ? 'No documents match this application filter.' : 'No documents saved yet. Your first encrypted document will appear here.'}</div>
