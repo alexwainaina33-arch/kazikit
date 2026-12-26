@@ -305,6 +305,11 @@ export default function CVBuilder() {
         .drag-item { cursor: grab; }
         .drag-item:active { cursor: grabbing; }
         .sec-btn:hover { background: var(--green-light) !important; }
+        .cv-builder-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+        @media (max-width: 820px) {
+          .cv-builder-layout { grid-template-columns: 1fr !important; }
+          .cv-builder-editor { max-height: none !important; overflow: visible !important; padding-right: 0 !important; }
+        }
       `}</style>
 
       {cvLoading && (
@@ -350,11 +355,11 @@ export default function CVBuilder() {
         </section>
       )}
 
-      <div style={{display:'grid', gridTemplateColumns: preview ? '1fr' : '1fr 1.2fr', gap:16, alignItems:'start'}}>
+      <div className="cv-builder-layout" style={{display:'grid', gridTemplateColumns: preview ? '1fr' : '1fr 1.2fr', gap:16, alignItems:'start'}}>
 
         {/* ── LEFT PANEL ───────────────────────────────── */}
         {!preview && (
-          <div style={{display:'flex',flexDirection:'column',gap:10,maxHeight:'calc(100vh - 160px)',overflowY:'auto',paddingRight:4}}>
+          <div className="cv-builder-editor" style={{display:'flex',flexDirection:'column',gap:10,maxHeight:'calc(100vh - 160px)',overflowY:'auto',paddingRight:4}}>
 
             {/* Template + colour */}
             <div style={{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:12,padding:14}}>
@@ -375,12 +380,13 @@ export default function CVBuilder() {
               <Lbl style={{marginTop:4}}>Custom accent colour</Lbl>
               <div style={{display:'flex',gap:8,alignItems:'center'}}>
                 {['#0B3B32','#072A24','#C8963E','#E3B462','#52635E','#10201C'].map(col=>(
-                  <div key={col} onClick={()=>s('accentColor',col)} style={{
-                    width:24,height:24,borderRadius:'50%',background:col,cursor:'pointer',
-                    border:`3px solid ${cv.accentColor===col?'white':'transparent'}`,
-                    outline:`2px solid ${cv.accentColor===col?col:'transparent'}`,
-                    transition:'all .15s',
-                  }} />
+                  <button key={col} type="button" aria-label={`Use ${col} accent colour`} aria-pressed={cv.accentColor===col}
+                    onClick={()=>s('accentColor',col)} style={{
+                      width:24,height:24,borderRadius:'50%',background:col,cursor:'pointer',
+                      border:`3px solid ${cv.accentColor===col?'white':'transparent'}`,
+                      outline:`2px solid ${cv.accentColor===col?col:'transparent'}`,
+                      transition:'all .15s',padding:0,
+                    }} />
                 ))}
                 <input type="color" value={cv.accentColor || TEMPLATES[cv.template]?.accent} onChange={e=>s('accentColor',e.target.value)}
                   style={{width:28,height:28,borderRadius:6,border:'1px solid var(--border)',cursor:'pointer',padding:2}} />
@@ -393,9 +399,8 @@ export default function CVBuilder() {
               <Lbl style={{marginTop:0}}>📸 Photo & Contact</Lbl>
               {/* Photo upload */}
               <div style={{display:'flex',gap:12,alignItems:'flex-start',marginBottom:12}}>
-                <div
-                  onClick={()=>fileRef.current?.click()}
-                  style={{width:72,height:72,borderRadius:'50%',border:'2px dashed var(--border)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0,background:'var(--surface2)',transition:'border-color .15s'}}
+                <button type="button" aria-label="Upload CV photo" onClick={()=>fileRef.current?.click()}
+                  style={{width:72,height:72,borderRadius:'50%',border:'2px dashed var(--border)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0,background:'var(--surface2)',transition:'border-color .15s',padding:0,color:'inherit'}}
                   onMouseEnter={e=>e.currentTarget.style.borderColor='var(--green)'}
                   onMouseLeave={e=>e.currentTarget.style.borderColor='var(--border)'}
                 >
@@ -550,28 +555,32 @@ export default function CVBuilder() {
                 return (
                   <div
                     key={id}
+                    role="group"
+                    aria-label={`${def.label} section controls`}
                     className="drag-item"
                     draggable
                     onDragStart={() => onDragStart(i)}
                     onDragOver={e => onDragOver(e, i)}
                     onDrop={e => onDrop(e, i)}
                     onDragEnd={onDragEnd}
-                    onClick={() => { setActiveSection(id) }}
                     style={{
                       display:'flex', alignItems:'center', gap:8,
                       padding:'8px 10px', borderRadius:8, marginBottom:4,
                       background: isActive ? def.color : isOver ? 'var(--green-light)' : 'var(--surface2)',
                       border:`1.5px solid ${isActive ? def.tc : isOver ? 'var(--green)' : 'var(--border)'}`,
-                      cursor:'pointer', opacity: hidden ? 0.45 : 1,
+                      opacity: hidden ? 0.45 : 1,
                       transition:'all .15s',
                     }}
                   >
-                    <span style={{fontSize:16,color:'var(--text3)',cursor:'grab',flexShrink:0}}>⠿</span>
-                    <span style={{fontSize:16,flexShrink:0}}>{def.icon}</span>
-                    <span style={{flex:1,fontSize:13,fontWeight:isActive?700:500,color:isActive?def.tc:'var(--text)'}}>{def.label}</span>
-                    <button type="button" aria-label={`Move ${def.label} up`} title="Move up" disabled={i===0} onClick={e=>{e.stopPropagation();shiftSection(i,-1)}} style={{background:'none',border:'none',cursor:i===0?'not-allowed':'pointer',opacity:i===0?.35:1,color:'var(--text2)',fontSize:15,padding:'0 3px'}}>↑</button>
-                    <button type="button" aria-label={`Move ${def.label} down`} title="Move down" disabled={i===sectionOrder.length-1} onClick={e=>{e.stopPropagation();shiftSection(i,1)}} style={{background:'none',border:'none',cursor:i===sectionOrder.length-1?'not-allowed':'pointer',opacity:i===sectionOrder.length-1?.35:1,color:'var(--text2)',fontSize:15,padding:'0 3px'}}>↓</button>
-                    <button onClick={e=>{e.stopPropagation();toggleHide(id)}} style={{background:'none',border:'none',cursor:'pointer',fontSize:15,color:hidden?'var(--text3)':'var(--green)',padding:'0 2px',flexShrink:0}} title={hidden?'Show section':'Hide section'}>
+                    <button type="button" aria-pressed={isActive} onClick={() => setActiveSection(id)}
+                      style={{display:'flex',alignItems:'center',gap:8,flex:1,minWidth:0,textAlign:'left',background:'transparent',border:0,padding:0,cursor:'pointer',font:'inherit'}}>
+                      <span aria-hidden="true" style={{fontSize:16,color:'var(--text3)',cursor:'grab',flexShrink:0}}>⠿</span>
+                      <span aria-hidden="true" style={{fontSize:16,flexShrink:0}}>{def.icon}</span>
+                      <span style={{flex:1,fontSize:13,fontWeight:isActive?700:500,color:isActive?def.tc:'var(--text)'}}>{def.label}</span>
+                    </button>
+                    <button type="button" aria-label={`Move ${def.label} up`} title="Move up" disabled={i===0} onClick={()=>shiftSection(i,-1)} style={{background:'none',border:'none',cursor:i===0?'not-allowed':'pointer',opacity:i===0?.35:1,color:'var(--text2)',fontSize:15,padding:'0 3px'}}>↑</button>
+                    <button type="button" aria-label={`Move ${def.label} down`} title="Move down" disabled={i===sectionOrder.length-1} onClick={()=>shiftSection(i,1)} style={{background:'none',border:'none',cursor:i===sectionOrder.length-1?'not-allowed':'pointer',opacity:i===sectionOrder.length-1?.35:1,color:'var(--text2)',fontSize:15,padding:'0 3px'}}>↓</button>
+                    <button type="button" aria-label={hidden ? `Show ${def.label} section` : `Hide ${def.label} section`} aria-pressed={!hidden} onClick={()=>toggleHide(id)} style={{background:'none',border:'none',cursor:'pointer',fontSize:15,color:hidden?'var(--text3)':'var(--green)',padding:'0 2px',flexShrink:0}}>
                       {hidden ? '🙈' : '👁'}
                     </button>
                   </div>
