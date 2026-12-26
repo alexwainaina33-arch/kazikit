@@ -2,68 +2,73 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
-import { format, differenceInDays, isToday, isThisWeek } from 'date-fns'
+import { format, differenceInDays } from 'date-fns'
+import { getDashboardMetrics, getApplicationHealth, getNextAction, fetchAllPages } from '../lib/dashboard-intelligence.js'
+import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
+import { getContactFollowUpQueue, summarizeContactNetwork } from '../lib/professional-contacts.js'
+import { getWeekKey, getPlanProgress, normalizePlan, createDefaultPlan } from '../lib/job-search-planner.js'
 
 const SC = {
-  applied:   { label: 'Applied',   bg: '#E8F0FB', tc: '#1A4F8A' },
-  interview: { label: 'Interview', bg: '#FEF3E2', tc: '#C17B2A' },
-  offer:     { label: 'Offer',     bg: '#E8F5ED', tc: '#1D6A3A' },
+  applied:   { label: 'Applied',   bg: '#E4EEEA', tc: '#072A24' },
+  interview: { label: 'Interview', bg: '#F7F0E4', tc: '#C8963E' },
+  offer:     { label: 'Offer',     bg: '#E4EEEA', tc: '#0B3B32' },
   rejected:  { label: 'Rejected',  bg: '#FDEAEA', tc: '#B83232' },
-  ghosted:   { label: 'Ghosted',   bg: '#F0EDE6', tc: '#6B6560' },
+  ghosted:   { label: 'Ghosted',   bg: '#E4EEEA', tc: '#52635E' },
 }
 
 // Rotating Kenya-specific tips — 14 so each day of the fortnight is unique
 const TIPS = [
-  { icon: '📅', tip: 'Follow up exactly 5 working days after applying. Email is better than calling the first time.' },
-  { icon: '🎯', tip: 'Tailor your CV summary for every application. A one-line change doubles your callback rate.' },
-  { icon: '💼', tip: 'LinkedIn is the #1 hiring tool in Kenya right now. Update your headline to match the job you want — not the job you have.' },
-  { icon: '👥', tip: 'Referrals get hired 4× faster in Kenya. Tell every contact you\'re job hunting. Shame is the enemy of employment.' },
-  { icon: '⏰', tip: 'Apply before 9am on the day a job posts. Early applicants get read first — most jobs are decided in the first 48 hours.' },
-  { icon: '📧', tip: 'Use firstname.lastname@gmail.com as your email. HR managers in Kenya have quietly rejected applications for unprofessional email addresses.' },
-  { icon: '💰', tip: 'Research salary before every interview. Safaricom, KCB, and Equity salaries are on KaziKit\'s interview prep page.' },
-  { icon: '📝', tip: 'Write a cover letter even when it\'s optional. Less than 20% of Kenyan applicants do — it\'s your biggest edge.' },
-  { icon: '🏢', tip: 'Corporate Staffing Kenya and Summit Recruitment post hundreds of jobs weekly. Check them every Monday morning.' },
-  { icon: '🤝', tip: 'After an interview, send a thank-you email within 24 hours. Almost no Kenyan candidate does this. It will be remembered.' },
-  { icon: '📊', tip: 'Your response rate tells you if your CV is working. Below 10%? Rewrite your summary. Above 25%? Your CV is strong.' },
-  { icon: '🌐', tip: 'Internationalised roles at USAID, UN, FAO pay 3–5× local market rates. Apply even if you think you\'re underqualified.' },
-  { icon: '📱', tip: 'Most Kenyan job postings are filled within 2 weeks. If you haven\'t heard back in 3 weeks, move on and apply for similar roles.' },
-  { icon: '✍️', tip: 'Use bullet points starting with action verbs on your CV: "Grew", "Managed", "Built", "Led", "Reduced". Recruiter attention spans are 6 seconds.' },
+  { icon: '📅', tip: 'Record the date, role, source and next action for every application so nothing gets lost.' },
+  { icon: '🎯', tip: 'Compare each vacancy with your CV and prioritise the requirements you can support with real evidence.' },
+  { icon: '💼', tip: 'Keep your CV headline and professional summary aligned with the roles you are actively targeting.' },
+  { icon: '👥', tip: 'Build professional relationships gradually. Keep a record of useful conversations and agreed follow-ups.' },
+  { icon: '⏰', tip: 'Check the application deadline and source date before spending time tailoring an application.' },
+  { icon: '📧', tip: 'Use a professional email address and check your inbox and spam folder for employer replies.' },
+  { icon: '💰', tip: 'Record the advertised salary range and whether it is gross, net, monthly or annual before comparing roles.' },
+  { icon: '📝', tip: 'Use a short, vacancy-specific cover letter that explains relevant experience without repeating your entire CV.' },
+  { icon: '🤝', tip: 'After a meaningful professional conversation, record the next step and follow up when you said you would.' },
+  { icon: '📊', tip: 'Review your application outcomes regularly. Look for patterns by role, source and CV version before changing strategy.' },
+  { icon: '🌐', tip: 'Check location, work authorisation, language and relocation requirements before applying internationally.' },
+  { icon: '📱', tip: 'Keep a copy of the vacancy and the exact CV version you submitted so you can prepare consistently for interviews.' },
+  { icon: '✍️', tip: 'Use specific action verbs and evidence in your CV. Include numbers only when you can substantiate them.' },
+  { icon: '🧭', tip: 'Set a realistic weekly target for applications, networking and interview practice, then review your progress.' },
 ]
-
-// What a healthy job hunt looks like — based on activity in the last 7 days
-function getHealthScore(apps) {
-  const recent = apps.filter(a => {
-    try { return differenceInDays(new Date(), new Date(a.created)) <= 7 } catch { return false }
-  })
-  if (recent.length >= 5) return { score: 'Strong', color: 'var(--green)', bg: 'var(--green-light)', msg: 'You\'re applying consistently. Keep the momentum going.' }
-  if (recent.length >= 2) return { score: 'Active', color: 'var(--amber)', bg: 'var(--amber-light)', msg: 'Good start. Try to log 5+ applications per week.' }
-  return { score: 'Getting started', color: '#1A4F8A', bg: '#E8F0FB', msg: 'Log your applications here so you can track your progress.' }
-}
-
-function getNextAction(apps) {
-  // Find the oldest "applied" with no follow-up in 5+ days
-  const needsFollowUp = apps.filter(a => {
-    if (a.status !== 'applied') return false
-    try { return differenceInDays(new Date(), new Date(a.applied_date || a.created)) >= 5 } catch { return false }
-  })
-  if (needsFollowUp.length > 0) {
-    return { type: 'followup', count: needsFollowUp.length, app: needsFollowUp[0] }
-  }
-  const interviews = apps.filter(a => a.status === 'interview')
-  if (interviews.length > 0) {
-    return { type: 'interview', count: interviews.length }
-  }
-  return null
-}
 
 export default function Dashboard() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [apps, setApps] = useState([])
   const [loading, setLoading] = useState(true)
-  const [purchases, setPurchases] = useState([])
+  const [purchases, setPurchases] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+  const [networkSignals] = useState(() => {
+    try {
+      const contacts = JSON.parse(window.localStorage.getItem('kazikit-professional-contacts:' + (user?.id || 'guest')) || '[]')
+      const safeContacts = Array.isArray(contacts) ? contacts : []
+      const today = new Date().toISOString().slice(0, 10)
+      return { summary: summarizeContactNetwork(safeContacts, today), due: getContactFollowUpQueue(safeContacts, today).slice(0, 3) }
+    } catch {
+      return { summary: { total: 0, followUpsDue: 0 }, due: [] }
+    }
+  })
+  const [savedJobCount] = useState(() => {
+    try {
+      const ids = JSON.parse(window.localStorage.getItem('kazikit:saved-jobs:' + (user?.id || 'guest')) || '[]')
+      return Array.isArray(ids) ? ids.filter(id => typeof id === 'string').length : 0
+    } catch { return 0 }
+  })
+  const [weeklyProgress] = useState(() => {
+    try {
+      const week = getWeekKey()
+      const saved = JSON.parse(window.localStorage.getItem('kazikit-job-plan:' + (user?.id || 'guest') + ':' + week) || 'null')
+      return getPlanProgress(normalizePlan(saved || createDefaultPlan(week), week))
+    } catch {
+      return getPlanProgress(createDefaultPlan())
+    }
+  })
 
-  const tipIdx = new Date().getDate() % TIPS.length
+  const tipIdx = (new Date().getDate() - 1) % TIPS.length
   const tip = TIPS[tipIdx]
 
   const firstName = user?.name?.split(' ')[0] || 'there'
@@ -71,29 +76,36 @@ export default function Dashboard() {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
   useEffect(() => {
-    Promise.all([
-      pb.collection('kk_applications').getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' }),
-      pb.collection('kk_subscriptions').getList(1, 50, { filter: `user = "${user.id}"`, sort: '-created' }).catch(() => ({ items: [] })),
-    ]).then(([appsRes, subsRes]) => {
-      setApps(appsRes.items)
-      setPurchases(subsRes.items)
-    }).catch(() => {}).finally(() => setLoading(false))
-  }, [user.id])
+    let active = true
 
-  const counts = {
-    total:      apps.length,
-    thisWeek:   apps.filter(a => { try { return isThisWeek(new Date(a.created)) } catch { return false } }).length,
-    interviews: apps.filter(a => a.status === 'interview').length,
-    offers:     apps.filter(a => a.status === 'offer').length,
-    rejected:   apps.filter(a => a.status === 'rejected').length,
-    ghosted:    apps.filter(a => a.status === 'ghosted').length,
-    rate:       apps.length ? Math.round(apps.filter(a => !['applied','ghosted'].includes(a.status)).length / apps.length * 100) : 0,
-  }
+    async function loadDashboard() {
+      setLoading(true)
+      setLoadError('')
+      try {
+        const [applicationItems, subscriptionItems] = await Promise.all([
+          fetchAllPages((page, perPage) => pb.collection('kk_applications').getList(page, perPage, { filter: `user = "${user.id}"`, sort: '-created' })),
+          fetchAllPages((page, perPage) => pb.collection('kk_subscriptions').getList(page, perPage, { filter: `user = "${user.id}"`, sort: '-created' })).catch(() => null),
+        ])
+        if (!active) return
+        setApps(applicationItems)
+        setPurchases(subscriptionItems)
+      } catch {
+        if (active) setLoadError('We could not load your application data. Check your connection and try again.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
 
-  const health = getHealthScore(apps)
+    loadDashboard()
+    return () => { active = false }
+  }, [user.id, reloadKey])
+
+  const counts = getDashboardMetrics(apps)
+
+  const health = getApplicationHealth(apps, counts.thisWeek)
   const nextAction = getNextAction(apps)
-  const hasPurchasedCV = purchases.some(p => ['cv_download','bundle','full_kit'].includes(p.plan))
-  const hasInterviewPrep = purchases.some(p => ['interview_prep','full_kit'].includes(p.plan))
+  const hasPurchasedCV = hasActiveEntitlement(purchases, 'cv_download')
+  const hasInterviewPrep = hasActiveEntitlement(purchases, 'interview_prep')
 
   // Stage funnel data
   const funnelData = [
@@ -105,12 +117,23 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 300, color: 'var(--text2)' }}>
+      <div role="status" aria-live="polite" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 300, color: 'var(--text2)' }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: 32, marginBottom: 12 }}>⏳</div>
           <div style={{ fontSize: 14 }}>Loading your dashboard...</div>
         </div>
       </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <section role="alert" className="card" style={{ maxWidth: 620, margin: '48px auto', textAlign: 'center', padding: 32 }}>
+        <div style={{ fontSize: 32, marginBottom: 12 }}>⚠️</div>
+        <h2 style={{ fontSize: 22, marginBottom: 8 }}>Your dashboard could not load</h2>
+        <p style={{ color: 'var(--text2)', marginBottom: 20 }}>{loadError}</p>
+        <button type="button" className="btn-primary" onClick={() => setReloadKey(key => key + 1)}>Try again</button>
+      </section>
     )
   }
 
@@ -124,7 +147,7 @@ export default function Dashboard() {
 
       {/* ── NEXT ACTION ALERT ──────────────────────────────── */}
       {nextAction && (
-        <div style={{ background: nextAction.type === 'followup' ? 'var(--amber-light)' : 'var(--green-light)', border: `1px solid ${nextAction.type === 'followup' ? '#E8C080' : '#A8D5B8'}`, borderRadius: 'var(--radius)', padding: '14px 18px', marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ background: nextAction.type === 'followup' ? 'var(--amber-light)' : 'var(--green-light)', border: `1px solid ${nextAction.type === 'followup' ? '#E3B462' : '#D5DEDA'}`, borderRadius: 'var(--radius)', padding: '14px 18px', marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>{nextAction.type === 'followup' ? '⚡' : '🎯'}</span>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: nextAction.type === 'followup' ? 'var(--amber)' : 'var(--green)', marginBottom: 2 }}>
@@ -138,19 +161,19 @@ export default function Dashboard() {
                 : 'Use interview prep to practise before your next interview.'}
             </div>
           </div>
-          <Link to={nextAction.type === 'followup' ? '/applications' : '/interview'} style={{ background: nextAction.type === 'followup' ? 'var(--amber)' : 'var(--green)', color: 'white', padding: '8px 16px', borderRadius: 7, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
+          <Link to={nextAction.type === 'followup' && nextAction.app?.id ? `/applications?open=${encodeURIComponent(nextAction.app.id)}` : nextAction.type === 'followup' ? '/applications?status=applied' : '/interview'} style={{ background: nextAction.type === 'followup' ? 'var(--amber)' : 'var(--green)', color: 'white', padding: '8px 16px', borderRadius: 7, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
             {nextAction.type === 'followup' ? 'View applications →' : 'Go to prep →'}
           </Link>
         </div>
       )}
 
       {/* ── STAT CARDS ─────────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 20 }}>
+      <div className="dashboard-stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 20 }}>
         {[
-          { label: 'Total applied', value: counts.total,        color: '#1A4F8A', bg: '#E8F0FB', icon: '📋', to: '/applications' },
-          { label: 'Interviews',    value: counts.interviews,   color: 'var(--amber)', bg: 'var(--amber-light)', icon: '🎤', to: '/applications' },
-          { label: 'Offers',        value: counts.offers,       color: 'var(--green)', bg: 'var(--green-light)', icon: '🎉', to: '/applications' },
-          { label: 'Response rate', value: counts.rate + '%',   color: 'var(--text)', bg: 'var(--surface2)', icon: '📊', to: '/applications' },
+          { label: 'Applications tracked', value: counts.total,        color: '#072A24', bg: '#E4EEEA', icon: '📋', to: '/applications' },
+          { label: 'Interviews',    value: counts.interviews,   color: 'var(--amber)', bg: 'var(--amber-light)', icon: '🎤', to: '/applications?status=interview' },
+          { label: 'Offers',        value: counts.offers,       color: 'var(--green)', bg: 'var(--green-light)', icon: '🎉', to: '/applications?status=offer' },
+          { label: 'Awaiting response', value: counts.awaitingResponse, color: 'var(--text)', bg: 'var(--surface2)', icon: '📨', to: '/applications?status=applied' },
         ].map(s => (
           <Link key={s.label} to={s.to} style={{ background: s.bg, borderRadius: 'var(--radius)', padding: '18px 16px', textDecoration: 'none', display: 'block', transition: 'transform 0.1s' }}
             onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
@@ -166,28 +189,65 @@ export default function Dashboard() {
       </div>
 
       {/* ── TIP + HEALTH ROW ───────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
+      <div className="dashboard-insight-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
         {/* Daily tip */}
-        <div style={{ background: 'var(--green-light)', border: '1px solid #A8D5B8', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12 }}>
+        <div style={{ background: 'var(--green-light)', border: '1px solid #D5DEDA', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12 }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>{tip.icon}</span>
           <div>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--green)', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 4 }}>Tip of the day</div>
-            <div style={{ fontSize: 13, color: '#1D4A2B', lineHeight: 1.65 }}>{tip.tip}</div>
+            <div style={{ fontSize: 13, color: '#0B3B32', lineHeight: 1.65 }}>{tip.tip}</div>
           </div>
         </div>
-        {/* Job hunt health */}
+        {/* Application activity */}
         <div style={{ background: health.bg, border: `1px solid ${health.color}40`, borderRadius: 'var(--radius)', padding: '14px 18px' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: health.color, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>Job hunt health</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: health.color, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>Application activity</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
             <div style={{ fontFamily: 'Fraunces,serif', fontSize: 22, fontWeight: 700, color: health.color }}>{health.score}</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)' }}>{counts.thisWeek} apps this week</div>
+            <div style={{ fontSize: 12, color: 'var(--text3)' }}>{counts.thisWeek} applications in the last 7 days</div>
           </div>
           <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>{health.msg}</div>
         </div>
       </div>
 
+
+      {/* ── CONNECTED WORKFLOWS ───────────────────────────── */}
+      <div className="dashboard-connected-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginBottom: 20 }}>
+        <section className="card" aria-label="Network follow-up summary">
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>👥 Network follow-ups</div>
+            <Link to="/network" style={{ color: 'var(--green)', fontSize: 11, fontWeight: 650 }}>Open CRM →</Link>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginBottom: 8 }}>
+            <strong style={{ fontSize: 25, color: networkSignals.summary.followUpsDue ? 'var(--amber)' : 'var(--green)' }}>{networkSignals.summary.followUpsDue}</strong>
+            <span style={{ fontSize: 11, color: 'var(--text2)' }}>due or overdue · {networkSignals.summary.total} saved contacts</span>
+          </div>
+          {networkSignals.due.length ? <div style={{ display: 'grid', gap: 7 }}>{networkSignals.due.map(contact => <Link key={contact.id} to={'/network?contact=' + encodeURIComponent(contact.id)} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, color: 'var(--text)', textDecoration: 'none', borderTop: '1px solid var(--border)', paddingTop: 7, fontSize: 11 }}><span><strong>{contact.name}</strong>{contact.company ? ' · ' + contact.company : ''}</span><span style={{ color: 'var(--amber)', whiteSpace: 'nowrap' }}>{contact.nextReminder}</span></Link>)}</div> : <p style={{ color: 'var(--text2)', fontSize: 11, margin: 0 }}>No network reminders are due. Add contacts and follow-up dates in the CRM to keep relationships moving.</p>}
+        </section>
+        <section className="card" aria-label="Weekly job plan progress">
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>🗓️ Weekly job plan</div>
+            <Link to="/job-search-plan" style={{ color: 'var(--green)', fontSize: 11, fontWeight: 650 }}>Open plan →</Link>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginBottom: 9 }}><strong style={{ fontSize: 25 }}>{weeklyProgress.percentage}%</strong><span style={{ fontSize: 11, color: 'var(--text2)' }}>{weeklyProgress.completed} of {weeklyProgress.target} actions completed</span></div>
+          <div role="progressbar" aria-label="Weekly job plan progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={weeklyProgress.percentage} style={{ height: 8, background: 'var(--surface2)', borderRadius: 6, overflow: 'hidden' }}><div style={{ height: '100%', width: weeklyProgress.percentage + '%', background: 'var(--green)', borderRadius: 6, transition: 'width .2s ease' }} /></div>
+          <p style={{ color: 'var(--text2)', fontSize: 11, margin: '8px 0 0' }}>Progress is read from this device's private weekly plan. Update tasks in the planner.</p>
+        </section>
+
+        <section className="card" aria-label="Saved job opportunities">
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>★ Saved opportunities</div>
+            <Link to="/jobs?saved=1" style={{ color: 'var(--green)', fontSize: 11, fontWeight: 650 }}>Review saved →</Link>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginBottom: 8 }}>
+            <strong style={{ fontSize: 25 }}>{savedJobCount}</strong>
+            <span style={{ fontSize: 11, color: 'var(--text2)' }}>saved roles on this device</span>
+          </div>
+          <p style={{ color: 'var(--text2)', fontSize: 11, margin: 0 }}>{savedJobCount ? 'Review these opportunities, tailor your CV, or add an application to your tracker.' : 'Save interesting vacancies in Find Jobs and they will appear here.'}</p>
+        </section>
+      </div>
+
       {/* ── MAIN CONTENT: funnel + quick actions + recent ─── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+      <div className="dashboard-main-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
 
         {/* Application funnel */}
         <div className="card">
@@ -209,9 +269,9 @@ export default function Dashboard() {
               {Object.entries(SC).map(([key, s]) => {
                 const c = apps.filter(a => a.status === key).length
                 return c > 0 ? (
-                  <span key={key} style={{ background: s.bg, color: s.tc, fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 20 }}>
-                    {s.label} {c}
-                  </span>
+                  <Link key={key} to={'/applications?status=' + key} style={{ background: s.bg, color: s.tc, fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 20, textDecoration: 'none' }}>
+                    {s.label} {c} ↗
+                  </Link>
                 ) : null
               })}
             </div>
@@ -223,28 +283,28 @@ export default function Dashboard() {
         <div className="card">
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>⚡ Quick actions</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button onClick={() => navigate('/applications')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--green-light)', border: '1px solid #A8D5B8', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+            <button onClick={() => navigate('/applications?new=1')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--green-light)', border: '1px solid #D5DEDA', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
               <span style={{ fontSize: 20, flexShrink: 0 }}>➕</span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--green)' }}>Log a new application</div>
                 <div style={{ fontSize: 11, color: 'var(--text3)' }}>Track a company you just applied to</div>
               </div>
             </button>
-            <button onClick={() => navigate('/cv')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: '#E8F0FB', border: '1px solid #B8CBF0', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+            <button onClick={() => navigate('/cv')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: '#E4EEEA', border: '1px solid #D5DEDA', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
               <span style={{ fontSize: 20, flexShrink: 0 }}>📄</span>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#1A4F8A' }}>Update my CV</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#072A24' }}>Update my CV</div>
                 <div style={{ fontSize: 11, color: 'var(--text3)' }}>Edit sections, reorder, download PDF</div>
               </div>
             </button>
-            <button onClick={() => navigate('/interview')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--amber-light)', border: '1px solid #E8C080', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+            <button onClick={() => navigate('/interview')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--amber-light)', border: '1px solid #E3B462', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
               <span style={{ fontSize: 20, flexShrink: 0 }}>🎯</span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--amber)' }}>Practise interview questions</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)' }}>Safaricom, KCB, NGO — real questions</div>
+                <div style={{ fontSize: 11, color: 'var(--text3)' }}>Role-specific questions based on your CV and vacancy</div>
               </div>
             </button>
-            {!hasPurchasedCV && apps.length > 0 && (
+            {purchases && !hasPurchasedCV && apps.length > 0 && (
               <button onClick={() => navigate('/upgrade')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--green)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
                 <span style={{ fontSize: 20, flexShrink: 0 }}>🖨️</span>
                 <div>
@@ -274,6 +334,7 @@ export default function Dashboard() {
             </Link>
           </div>
         ) : (
+          <div style={{ width: '100%', overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -285,9 +346,10 @@ export default function Dashboard() {
             <tbody>
               {apps.slice(0, 6).map(a => {
                 const sc = SC[a.status] || SC.applied
-                let daysAgo = '—'
-                try { daysAgo = differenceInDays(new Date(), new Date(a.applied_date || a.created)) } catch {}
-                const needsFollowUp = a.status === 'applied' && typeof daysAgo === 'number' && daysAgo >= 5
+                const appliedAt = new Date(a.applied_date || a.created)
+                const hasValidAppliedAt = Number.isFinite(appliedAt.getTime())
+                const daysAgo = hasValidAppliedAt ? differenceInDays(new Date(), appliedAt) : null
+                const needsFollowUp = a.status === 'applied' && daysAgo !== null && daysAgo >= 5
                 return (
                   <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '11px 0', fontSize: 14, fontWeight: 600 }}>
@@ -295,12 +357,12 @@ export default function Dashboard() {
                         <div style={{ width: 28, height: 28, borderRadius: 6, background: 'var(--green-light)', color: 'var(--green)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13, fontFamily: 'Fraunces,serif', flexShrink: 0 }}>
                           {a.company?.charAt(0)?.toUpperCase()}
                         </div>
-                        {a.company}
+                        <Link to={`/applications?open=${encodeURIComponent(a.id)}`} style={{ color: 'inherit', textDecoration: 'none' }}>{a.company}</Link>
                       </div>
                     </td>
                     <td style={{ padding: '11px 0 11px 8px', fontSize: 13, color: 'var(--text2)' }}>{a.role}</td>
                     <td style={{ padding: '11px 0 11px 8px', fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
-                      {a.applied_date ? format(new Date(a.applied_date), 'dd MMM') : '—'}
+                      {a.applied_date && Number.isFinite(new Date(a.applied_date).getTime()) ? format(new Date(a.applied_date), 'dd MMM') : '—'}
                     </td>
                     <td style={{ padding: '11px 0 11px 8px' }}>
                       <span style={{ background: sc.bg, color: sc.tc, fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 20, textTransform: 'capitalize' }}>
@@ -308,7 +370,7 @@ export default function Dashboard() {
                       </span>
                     </td>
                     <td style={{ padding: '11px 0 11px 8px', fontSize: 12, whiteSpace: 'nowrap' }}>
-                      {typeof daysAgo === 'number' ? (
+                      {daysAgo !== null ? (
                         <span style={{ color: needsFollowUp ? 'var(--amber)' : 'var(--text3)', fontWeight: needsFollowUp ? 700 : 400 }}>
                           {daysAgo === 0 ? 'Today' : `${daysAgo}d`}
                           {needsFollowUp && ' ⚡'}
@@ -320,16 +382,17 @@ export default function Dashboard() {
               })}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 
       {/* ── UPSELL STRIP (only if not purchased) ───────────── */}
-      {!hasInterviewPrep && apps.length >= 3 && (
-        <div style={{ marginTop: 16, background: 'var(--amber-light)', border: '1px solid #E8C080', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      {purchases && !hasInterviewPrep && counts.interviews > 0 && (
+        <div style={{ marginTop: 16, background: 'var(--amber-light)', border: '1px solid #E3B462', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>🎯</span>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--amber)' }}>You have {counts.interviews} interview{counts.interviews !== 1 ? 's' : ''} — are you prepared?</div>
-            <div style={{ fontSize: 13, color: '#7A5020' }}>Unlock full interview prep with real Safaricom, KCB, and NGO questions. One-time Ksh 79.</div>
+            <div style={{ fontSize: 13, color: '#072A24' }}>Practise structured, role-specific questions and improve your answers. One-time Ksh 79.</div>
           </div>
           <Link to="/upgrade" style={{ background: 'var(--amber)', color: 'white', padding: '9px 18px', borderRadius: 8, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
             Unlock for Ksh 79 →

@@ -1,34 +1,43 @@
-﻿import { useState, useEffect, useRef, useCallback } from 'react'
-import { pb } from '../api/pocketbase'
+﻿import { useState, useEffect, useRef } from 'react'
+import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
+import { verifyPurchase } from '../api/server'
+import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
+import { analyseCvReadiness } from '../lib/cv-readiness.js'
+import { analyseExperienceEvidence } from '../lib/cv-experience-intelligence.js'
+import { analyseCvExportStructure } from '../lib/cv-ats-intelligence.js'
+import { analyseCvAtsContent } from '../lib/cv-ats-content.js'
+import { analyseCvTailoring } from '../lib/cv-tailoring.js'
+import { mergeCvProfile, moveCvSection } from '../lib/cv-profile-state.js'
+import { loadCandidateProfile, saveCandidateProfile } from '../lib/candidate-profile.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
 // ── Templates ────────────────────────────────────────────────────
 const TEMPLATES = {
-  modern:  { label: 'Modern',  accent: '#1D6A3A', hbg: '#1D6A3A', dark: false },
-  classic: { label: 'Classic', accent: '#1A4F8A', hbg: '#ffffff', dark: false },
-  bold:    { label: 'Bold',    accent: '#C17B2A', hbg: '#1A1814', dark: true  },
-  executive:{ label: 'Executive', accent: '#2C2C2C', hbg: '#2C2C2C', dark: true },
+  modern:  { label: 'Modern',  accent: '#0B3B32', hbg: '#0B3B32', dark: false },
+  classic: { label: 'Classic', accent: '#072A24', hbg: '#ffffff', dark: false },
+  bold:    { label: 'Bold',    accent: '#C8963E', hbg: '#072A24', dark: true  },
+  executive:{ label: 'Executive', accent: '#10201C', hbg: '#10201C', dark: true },
 }
 
 // ── Section definitions ───────────────────────────────────────────
 const SECTION_DEFS = {
-  summary:        { label: 'Profile Summary',      icon: '👤', color: '#E8F5ED', tc: '#1D6A3A' },
-  experience:     { label: 'Work Experience',      icon: '💼', color: '#E8F0FB', tc: '#1A4F8A' },
-  education:      { label: 'Education',            icon: '🎓', color: '#FEF3E2', tc: '#C17B2A' },
-  skills:         { label: 'Skills',               icon: '⚡', color: '#E8F5ED', tc: '#1D6A3A' },
-  certifications: { label: 'Certifications',       icon: '📜', color: '#E8F0FB', tc: '#1A4F8A' },
-  languages:      { label: 'Languages',            icon: '🌐', color: '#FEF3E2', tc: '#C17B2A' },
-  achievements:   { label: 'Achievements & Awards',icon: '🏆', color: '#FEF3E2', tc: '#C17B2A' },
-  referees:       { label: 'Referees',             icon: '👥', color: '#E8F5ED', tc: '#1D6A3A' },
+  summary:        { label: 'Profile Summary',      icon: '👤', color: '#E4EEEA', tc: '#0B3B32' },
+  experience:     { label: 'Work Experience',      icon: '💼', color: '#E4EEEA', tc: '#072A24' },
+  education:      { label: 'Education',            icon: '🎓', color: '#F7F0E4', tc: '#C8963E' },
+  skills:         { label: 'Skills',               icon: '⚡', color: '#E4EEEA', tc: '#0B3B32' },
+  certifications: { label: 'Certifications',       icon: '📜', color: '#E4EEEA', tc: '#072A24' },
+  languages:      { label: 'Languages',            icon: '🌐', color: '#F7F0E4', tc: '#C8963E' },
+  achievements:   { label: 'Achievements & Awards',icon: '🏆', color: '#F7F0E4', tc: '#C8963E' },
+  referees:       { label: 'Referees',             icon: '👥', color: '#E4EEEA', tc: '#0B3B32' },
 }
 
 const DEFAULT_ORDER   = ['summary','experience','education','skills','certifications','languages','achievements','referees']
-const DEFAULT_VISIBLE = new Set(['summary','experience','education','skills','referees'])
 
+// Merge a saved profile with an application working copy without losing stored sections.
 const EMPTY = {
   full_name: '', job_title: '', email: '', phone: '',
-  location: 'Nairobi, Kenya', linkedin: '', website: '',
+  location: '', linkedin: '', website: '',
   photo: null, // base64 string
   summary: '',
   experience:     [{ company:'', role:'', duration:'', description:'' }],
@@ -48,9 +57,9 @@ const EMPTY = {
 // ── Tiny helpers ─────────────────────────────────────────────────
 const inp = { width:'100%', padding:'7px 10px', border:'1px solid var(--border)', borderRadius:6, fontSize:13, background:'var(--surface)', color:'var(--text)', fontFamily:'inherit', outline:'none' }
 const Lbl = ({children, style}) => <div style={{fontSize:10,fontWeight:700,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.6px',marginBottom:6,marginTop:14,...style}}>{children}</div>
-const Fld = ({label, children, half}) => <div style={{marginBottom:8,flex:half?'1':'unset'}}><label style={{fontSize:11,fontWeight:600,color:'var(--text2)',marginBottom:3,display:'block'}}>{label}</label>{children}</div>
+const Fld = ({label, children, half}) => <div style={{marginBottom:8,flex:half?'1':'unset'}}><label style={{fontSize:11,fontWeight:600,color:'var(--text2)',marginBottom:3,display:'block'}}>{label}{children}</label></div>
 const Blk = ({children, dragging}) => <div style={{border:`1.5px solid ${dragging?'var(--green)':'var(--border)'}`,borderRadius:8,padding:10,marginBottom:8,background:'var(--surface2)',transition:'border-color .15s'}}>{children}</div>
-const Abtn = ({onClick,label='+ Add entry'}) => <button onClick={onClick} style={{fontSize:12,color:'var(--green)',background:'var(--green-light)',border:'1px solid #A8D5B8',borderRadius:6,padding:'5px 12px',cursor:'pointer',fontFamily:'inherit',fontWeight:600}}>{label}</button>
+const Abtn = ({onClick,label='+ Add entry'}) => <button onClick={onClick} style={{fontSize:12,color:'var(--green)',background:'var(--green-light)',border:'1px solid #D5DEDA',borderRadius:6,padding:'5px 12px',cursor:'pointer',fontFamily:'inherit',fontWeight:600}}>{label}</button>
 const Rbtn = ({onClick}) => <div style={{display:'flex',justifyContent:'flex-end',marginBottom:4}}><button onClick={onClick} style={{fontSize:11,color:'var(--red)',background:'#FDEAEA',border:'none',borderRadius:5,padding:'3px 8px',cursor:'pointer',fontFamily:'inherit',fontWeight:600}}>✕ Remove</button></div>
 
 // ── Drag-to-reorder hook ─────────────────────────────────────────
@@ -78,31 +87,92 @@ function useDragSort(items, onReorder) {
 export default function CVBuilder() {
   const { user } = useAuth()
   const [cv, setCv]         = useState(EMPTY)
-  const [cvId, setCvId]     = useState(null)
+  const [cvLoading, setCvLoading] = useState(true)
+  const [cvLoadError, setCvLoadError] = useState(false)
+  const [cvReloadKey, setCvReloadKey] = useState(0)
+  const [workingCopy, setWorkingCopy] = useState(() => {
+    try {
+      const restore = JSON.parse(window.sessionStorage.getItem('kazikit:cv-working-copy') || 'null');
+      return restore?.content && typeof restore.content === 'object' && restore.content.full_name ? restore : null;
+    } catch {
+      return null;
+    }
+  })
+  const workingCopyRef = useRef(workingCopy)
   const [preview, setPreview] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState('summary')
   const [ski, setSki]       = useState('')
+  const [targetJobDescription, setTargetJobDescription] = useState(() => {
+    try {
+      const job = JSON.parse(window.sessionStorage.getItem('kazikit:cv-target-job') || 'null');
+      return job
+        ? [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\n\n').slice(0, 12000)
+        : '';
+    } catch {
+      return '';
+    }
+  })
+
+  useEffect(() => {
+    const raw = window.sessionStorage.getItem('kazikit:cv-target-job');
+    if (!raw) return;
+    window.sessionStorage.removeItem('kazikit:cv-target-job');
+    try {
+      const job = JSON.parse(raw);
+      const context = [job.title && `Target role: ${job.title}`, job.company && `Employer: ${job.company}`, job.description].filter(Boolean).join('\n\n');
+      if (context) toast.success('Job details loaded into your CV comparison');
+    } catch {
+      toast.error('Could not load the selected job details');
+    }
+  }, []);
+
+  const readiness = analyseCvReadiness(cv, targetJobDescription)
+  const exportStructure = analyseCvExportStructure(cv)
+  const atsContent = analyseCvAtsContent(cv)
+  const cvTailoring = analyseCvTailoring(cv, targetJobDescription)
+  const [purchases, setPurchases] = useState([])
+  const [purchaseLoading, setPurchaseLoading] = useState(true)
+  const [purchaseError, setPurchaseError] = useState(false)
+  const [paying, setPaying] = useState(false)
   const fileRef             = useRef(null)
 
-  // Load saved CV
+  // Load verified purchase records before allowing a paid PDF export.
   useEffect(() => {
-    pb.collection('kk_cvs').getFirstListItem(`user="${user.id}"`).then(r => {
-      setCvId(r.id)
-      setCv({
-        ...EMPTY, ...r,
-        experience:     r.experience?.length     ? r.experience     : EMPTY.experience,
-        education:      r.education?.length      ? r.education      : EMPTY.education,
-        skills:         r.skills?.length         ? r.skills         : [],
-        certifications: r.certifications?.length ? r.certifications : EMPTY.certifications,
-        languages:      r.languages?.length      ? r.languages      : EMPTY.languages,
-        achievements:   r.achievements?.length   ? r.achievements   : EMPTY.achievements,
-        referees:       r.referees?.length       ? r.referees       : EMPTY.referees,
-        sectionOrder:   r.sectionOrder?.length   ? r.sectionOrder   : [...DEFAULT_ORDER],
-        hiddenSections: r.hiddenSections         ? r.hiddenSections : [],
-      })
-    }).catch(() => {})
+    let cancelled = false
+    pb.collection('kk_subscriptions').getList(1, 100, {
+      filter: `user = "${user.id}"`, sort: '-created',
+    }).then(result => {
+      if (!cancelled) {
+        setPurchases(result.items)
+        setPurchaseError(false)
+      }
+    }).catch(() => {
+      if (!cancelled) setPurchaseError(true)
+    }).finally(() => {
+      if (!cancelled) setPurchaseLoading(false)
+    })
+    return () => { cancelled = true }
   }, [user.id])
+
+  // Load the saved profile, or open a selected application snapshot as a working copy.
+  // A successful empty result means "new CV"; a rejected request means "do not overwrite".
+  useEffect(() => {
+    let cancelled = false
+    const restore = workingCopyRef.current
+    window.sessionStorage.removeItem('kazikit:cv-working-copy')
+    loadCandidateProfile(pb.collection('kk_cvs'), user.id).then(record => {
+      if (cancelled) return
+      setCv(mergeCvProfile(record || {}, restore?.content, EMPTY))
+      setCvLoading(false)
+    }).catch(error => {
+      if (cancelled) return
+      setCvLoadError(true)
+      toast.error(error.message || 'Could not load your candidate profile.')
+      setCvLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [user.id, cvReloadKey])
 
   // Helpers
   const s   = (k, v) => setCv(c => ({...c, [k]: v}))
@@ -110,6 +180,7 @@ export default function CVBuilder() {
   const add = (key, blank) => setCv(c => ({...c, [key]: [...c[key], blank]}))
   const rem = (key, i)     => setCv(c => ({...c, [key]: c[key].filter((_,j)=>j!==i)}))
   const addSkill = () => { const v=ski.trim(); if(v&&!cv.skills.includes(v)) setCv(c=>({...c,skills:[...c.skills,v]})); setSki('') }
+  const shiftSection = (index, offset) => s('sectionOrder', moveCvSection(sectionOrder, index, offset))
 
   const isHidden  = id => (cv.hiddenSections||[]).includes(id)
   const toggleHide = id => setCv(c => ({
@@ -121,10 +192,13 @@ export default function CVBuilder() {
   // Photo upload — convert to base64
   const handlePhoto = e => {
     const file = e.target.files[0]
+    e.target.value = ''
     if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast.error('Choose a JPG, PNG or WebP photo.')
     if (file.size > 500000) return toast.error('Photo must be under 500KB')
     const reader = new FileReader()
     reader.onload = ev => s('photo', ev.target.result)
+    reader.onerror = () => toast.error('Could not read this photo. Try another image.')
     reader.readAsDataURL(file)
   }
 
@@ -136,29 +210,122 @@ export default function CVBuilder() {
 
   // Save
   const save = async () => {
-    if (!cv.full_name) return toast.error('Enter your full name first')
+    if (cvLoading) return toast('Your saved CV is still loading…')
+    if (cvLoadError) return toast.error('Reload your saved CV before saving. This prevents accidentally replacing it with a blank profile.')
+    if (!String(cv.full_name || '').trim()) return toast.error('Enter your full name first')
     setSaving(true)
     try {
-      const d = {...cv, user: user.id}
-      if (cvId) await pb.collection('kk_cvs').update(cvId, d)
-      else { const r = await pb.collection('kk_cvs').create(d); setCvId(r.id) }
-      toast.success('CV saved!')
-    } catch { toast.error('Could not save') } finally { setSaving(false) }
+      await saveCandidateProfile(pb.collection('kk_cvs'), user.id, cv)
+      toast.success(workingCopy ? 'Working copy saved to your main CV profile. The application snapshot remains unchanged.' : 'CV saved!')
+      if (workingCopy) setWorkingCopy(null)
+    } catch (error) { toast.error(error.message || 'Could not save') } finally { setSaving(false) }
   }
 
   const sectionOrder = cv.sectionOrder || DEFAULT_ORDER
+  const cvDownloadUnlocked = hasActiveEntitlement(purchases, 'cv_download')
+
+  const printCv = () => {
+    if (cvLoading) return toast('Your saved CV is still loading…')
+    if (cvLoadError) return toast.error('Reload your saved CV before printing.')
+    if (purchaseLoading) return toast('Checking your purchase access…')
+    if (purchaseError) return toast.error('Could not check your purchase history. Refresh the page and try again.')
+    if (!String(cv.full_name || '').trim()) return toast.error('Enter your full name before printing your CV.')
+    setPreview(true)
+    window.setTimeout(() => window.print(), 400)
+  }
+
+  const payAndPrint = () => {
+    if (cvLoading || cvLoadError) {
+      return toast.error('Your saved CV could not be loaded. Reload it before exporting.')
+    }
+    if (purchaseLoading || purchaseError) {
+      return toast.error('Your purchase access could not be confirmed. Refresh the page before trying again.')
+    }
+    if (!String(cv.full_name || '').trim()) return toast.error('Complete your CV with your full name before purchasing the PDF export.')
+    if (cvDownloadUnlocked) return printCv()
+    if (!PAYSTACK_PUBLIC_KEY || !window.PaystackPop?.setup) {
+      return toast.error('The payment service is unavailable. Please try again later.')
+    }
+
+    setPaying(true)
+    const handler = window.PaystackPop.setup({
+      key: PAYSTACK_PUBLIC_KEY,
+      email: user.email,
+      amount: PRODUCTS.cv_download.amount,
+      currency: 'KES',
+      ref: `kk_cv_download_${user.id}_${Date.now()}`,
+      callback: async response => {
+        try {
+          await verifyPurchase(response.reference, 'cv_download')
+          const now = Date.now()
+          setPurchases(previous => [...previous, {
+            plan: 'cv_download',
+            active: true,
+            expires_at: new Date(now + 365 * 24 * 60 * 60 * 1000).toISOString(),
+          }])
+          toast.success('Payment verified. Your CV PDF is unlocked.')
+          setPreview(true)
+          window.setTimeout(() => window.print(), 700)
+        } catch (error) {
+          toast.error(error.message || 'Payment verification is pending. If you were charged, contact support with your payment reference.')
+        } finally {
+          setPaying(false)
+        }
+      },
+      onClose: () => {
+        toast('Payment cancelled')
+        setPaying(false)
+      },
+    })
+    if (!handler) {
+      setPaying(false)
+      toast.error('Could not open the payment window. Please try again.')
+      return
+    }
+    handler.openIframe()
+  }
 
   return (
     <div>
       <style>{`
         @media print {
-          body > * { display: none !important }
-          #cvprint { display: block !important; position: fixed; inset: 0; z-index: 9999; background: white; overflow: auto; }
+          @page { size: A4; margin: 12mm; }
+          body * { visibility: hidden !important; }
+          #cvprint, #cvprint * { visibility: visible !important; }
+          #cvprint {
+            display: block !important;
+            position: absolute !important;
+            inset: 0 auto auto 0 !important;
+            width: 100% !important;
+            max-width: 720px !important;
+            margin: 0 !important;
+            overflow: visible !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+          }
         }
         .drag-item { cursor: grab; }
         .drag-item:active { cursor: grabbing; }
         .sec-btn:hover { background: var(--green-light) !important; }
+        .cv-builder-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+        @media (max-width: 820px) {
+          .cv-builder-layout { grid-template-columns: 1fr !important; }
+          .cv-builder-editor { max-height: none !important; overflow: visible !important; padding-right: 0 !important; }
+        }
       `}</style>
+
+      {cvLoading && (
+        <div role="status" aria-live="polite" style={{ padding: 12, marginBottom: 12, borderRadius: 9, background: 'var(--surface2)', color: 'var(--text2)', fontSize: 13 }}>
+          Loading your saved CV…
+        </div>
+      )}
+      {cvLoadError && (
+        <section role="alert" style={{ padding: 14, marginBottom: 12, border: '1px solid var(--red)', borderRadius: 9, background: 'var(--surface)', color: 'var(--text2)' }}>
+          <strong style={{ display: 'block', color: 'var(--red)', fontSize: 13 }}>Your saved CV could not be loaded.</strong>
+          <p style={{ margin: '5px 0 10px', fontSize: 12 }}>Your existing CV has not been replaced. Check your connection, then retry before editing, saving or exporting.</p>
+          <button type="button" className="btn-outline" onClick={() => { setCvLoading(true); setCvLoadError(false); setCvReloadKey(key => key + 1) }}>Retry loading CV</button>
+        </section>
+      )}
 
       {/* ── TOOLBAR ──────────────────────────────────────── */}
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:16,flexWrap:'wrap',gap:10}}>
@@ -172,27 +339,36 @@ export default function CVBuilder() {
           <button onClick={()=>setPreview(p=>!p)} className="btn-outline" style={{fontSize:13,padding:'8px 14px'}}>
             {preview ? '✏️ Back to editor' : '👁 Full preview'}
           </button>
-          <button onClick={save} className="btn-primary" style={{fontSize:13,padding:'8px 14px'}} disabled={saving}>
+          <button onClick={save} className="btn-primary" style={{fontSize:13,padding:'8px 14px'}} disabled={saving || cvLoading || cvLoadError}>
             {saving ? 'Saving…' : '💾 Save CV'}
           </button>
-          <button onClick={()=>{setPreview(true);setTimeout(()=>window.print(),400)}} className="btn-amber" style={{fontSize:13,padding:'8px 14px'}}>
-            🖨️ Print / PDF  <span style={{fontSize:11,opacity:.7,marginLeft:4}}>Ksh 70</span>
+          <button onClick={payAndPrint} className="btn-amber" style={{fontSize:13,padding:'8px 14px'}} disabled={cvLoading || cvLoadError || purchaseLoading || paying || purchaseError}>
+            {purchaseLoading ? 'Checking access…' : paying ? 'Verifying payment…' : cvDownloadUnlocked ? '🖨️ Print / PDF' : <>🖨️ Print / PDF <span style={{fontSize:11,opacity:.7,marginLeft:4}}>Ksh {PRODUCTS.cv_download.price}</span></>}
           </button>
         </div>
       </div>
 
-      <div style={{display:'grid', gridTemplateColumns: preview ? '1fr' : '1fr 1.2fr', gap:16, alignItems:'start'}}>
+      {workingCopy && (
+        <section role="status" aria-label="Application CV working copy" style={{ border: '1px solid var(--ochre)', background: 'var(--surface2)', borderRadius: 9, padding: 12, marginBottom: 14 }}>
+          <strong style={{ fontSize: 13 }}>Editing a copy of application CV v{workingCopy.version || 'saved'}</strong>
+          <p style={{ fontSize: 12, color: 'var(--text2)', margin: '5px 0 0' }}>
+            {workingCopy.application?.role || 'This role'}{workingCopy.application?.company ? ` at ${workingCopy.application.company}` : ''}. Saving here updates your main CV profile; the original application snapshot stays unchanged. Return to Applications and save a new snapshot to preserve this edited version.
+          </p>
+        </section>
+      )}
+
+      <div className="cv-builder-layout" style={{display:'grid', gridTemplateColumns: preview ? '1fr' : '1fr 1.2fr', gap:16, alignItems:'start'}}>
 
         {/* ── LEFT PANEL ───────────────────────────────── */}
         {!preview && (
-          <div style={{display:'flex',flexDirection:'column',gap:10,maxHeight:'calc(100vh - 160px)',overflowY:'auto',paddingRight:4}}>
+          <div className="cv-builder-editor" style={{display:'flex',flexDirection:'column',gap:10,maxHeight:'calc(100vh - 160px)',overflowY:'auto',paddingRight:4}}>
 
             {/* Template + colour */}
             <div style={{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:12,padding:14}}>
               <Lbl style={{marginTop:0}}>Template</Lbl>
               <div style={{display:'flex',gap:6,marginBottom:10}}>
                 {Object.entries(TEMPLATES).map(([k,t]) => (
-                  <button key={k} onClick={()=>s('template',k)} style={{
+                  <button key={k} type="button" aria-pressed={cv.template===k} onClick={()=>s('template',k)} style={{
                     flex:1, padding:'8px 4px', borderRadius:8, fontSize:11, fontWeight:700,
                     cursor:'pointer', fontFamily:'inherit',
                     border:`2px solid ${cv.template===k ? t.accent : 'var(--border)'}`,
@@ -205,17 +381,18 @@ export default function CVBuilder() {
               </div>
               <Lbl style={{marginTop:4}}>Custom accent colour</Lbl>
               <div style={{display:'flex',gap:8,alignItems:'center'}}>
-                {['#1D6A3A','#1A4F8A','#C17B2A','#B83232','#6B4EBF','#0D7A8A','#2C2C2C'].map(col=>(
-                  <div key={col} onClick={()=>s('accentColor',col)} style={{
-                    width:24,height:24,borderRadius:'50%',background:col,cursor:'pointer',
-                    border:`3px solid ${cv.accentColor===col?'white':'transparent'}`,
-                    outline:`2px solid ${cv.accentColor===col?col:'transparent'}`,
-                    transition:'all .15s',
-                  }} />
+                {['#0B3B32','#072A24','#C8963E','#E3B462','#52635E','#10201C'].map(col=>(
+                  <button key={col} type="button" aria-label={`Use ${col} accent colour`} aria-pressed={cv.accentColor===col}
+                    onClick={()=>s('accentColor',col)} style={{
+                      width:24,height:24,borderRadius:'50%',background:col,cursor:'pointer',
+                      border:`3px solid ${cv.accentColor===col?'white':'transparent'}`,
+                      outline:`2px solid ${cv.accentColor===col?col:'transparent'}`,
+                      transition:'all .15s',padding:0,
+                    }} />
                 ))}
-                <input type="color" value={cv.accentColor || TEMPLATES[cv.template]?.accent} onChange={e=>s('accentColor',e.target.value)}
+                <input type="color" aria-label="Choose custom CV accent colour" value={cv.accentColor || TEMPLATES[cv.template]?.accent} onChange={e=>s('accentColor',e.target.value)}
                   style={{width:28,height:28,borderRadius:6,border:'1px solid var(--border)',cursor:'pointer',padding:2}} />
-                {cv.accentColor && <button onClick={()=>s('accentColor',null)} style={{fontSize:11,color:'var(--text3)',background:'none',border:'none',cursor:'pointer'}}>Reset</button>}
+                {cv.accentColor && <button type="button" aria-label="Reset CV accent colour" onClick={()=>s('accentColor',null)} style={{fontSize:11,color:'var(--text3)',background:'none',border:'none',cursor:'pointer'}}>Reset</button>}
               </div>
             </div>
 
@@ -224,24 +401,23 @@ export default function CVBuilder() {
               <Lbl style={{marginTop:0}}>📸 Photo & Contact</Lbl>
               {/* Photo upload */}
               <div style={{display:'flex',gap:12,alignItems:'flex-start',marginBottom:12}}>
-                <div
-                  onClick={()=>fileRef.current?.click()}
-                  style={{width:72,height:72,borderRadius:'50%',border:'2px dashed var(--border)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0,background:'var(--surface2)',transition:'border-color .15s'}}
+                <button type="button" aria-label={cv.photo ? 'Change CV photo' : 'Upload CV photo'} onClick={()=>fileRef.current?.click()}
+                  style={{width:72,height:72,borderRadius:'50%',border:'2px dashed var(--border)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0,background:'var(--surface2)',transition:'border-color .15s',padding:0,color:'inherit'}}
                   onMouseEnter={e=>e.currentTarget.style.borderColor='var(--green)'}
                   onMouseLeave={e=>e.currentTarget.style.borderColor='var(--border)'}
                 >
                   {cv.photo
-                    ? <img src={cv.photo} alt="CV" style={{width:'100%',height:'100%',objectFit:'cover'}} />
+                    ? <img src={cv.photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}} />
                     : <div style={{textAlign:'center',padding:4}}><div style={{fontSize:20}}>📷</div><div style={{fontSize:9,color:'var(--text3)',marginTop:2}}>Click to upload</div></div>
                   }
-                </div>
+                </button>
                 <div style={{flex:1}}>
                   <div style={{fontSize:12,fontWeight:600,color:'var(--text2)',marginBottom:4}}>Passport/ID photo</div>
                   <div style={{fontSize:11,color:'var(--text3)',lineHeight:1.5,marginBottom:6}}>Square photo recommended. Under 500KB. Shows in Modern & Executive templates.</div>
                   {cv.photo && <button onClick={()=>s('photo',null)} style={{fontSize:11,color:'var(--red)',background:'none',border:'none',cursor:'pointer',padding:0}}>✕ Remove photo</button>}
                 </div>
               </div>
-              <input ref={fileRef} type="file" accept="image/*" onChange={handlePhoto} style={{display:'none'}} />
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhoto} style={{display:'none'}} />
 
               {/* Contact fields */}
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
@@ -251,7 +427,123 @@ export default function CVBuilder() {
                 <Fld label="Phone"><input style={inp} value={cv.phone} onChange={e=>s('phone',e.target.value)} placeholder="+254 7XX XXX XXX" /></Fld>
                 <Fld label="Location"><input style={inp} value={cv.location} onChange={e=>s('location',e.target.value)} placeholder="Nairobi, Kenya" /></Fld>
                 <Fld label="LinkedIn"><input style={inp} value={cv.linkedin} onChange={e=>s('linkedin',e.target.value)} placeholder="linkedin.com/in/jane" /></Fld>
+                <div style={{gridColumn:'1/-1'}}><Fld label="Portfolio / Website"><input style={inp} value={cv.website} onChange={e=>s('website',e.target.value)} placeholder="yourportfolio.com" /></Fld></div>
               </div>
+            </div>
+
+            {/* CV READINESS COACH */}
+            <div style={{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:12,padding:14}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:8}}>
+                <div>
+                  <div style={{fontSize:13,fontWeight:800}}>🎯 CV Readiness Coach</div>
+                  <div style={{fontSize:11,color:'var(--text3)',marginTop:3}}>Practical checks based on the information you provide.</div>
+                </div>
+                <div style={{textAlign:'right',flexShrink:0}}>
+                  <div style={{fontSize:24,fontWeight:800,color:readiness.score>=85?'var(--green)':readiness.score>=65?'var(--amber)':'var(--text)'}}>{readiness.score}/100</div>
+                  <div style={{fontSize:10,color:'var(--text3)'}}>{readiness.grade}</div>
+                </div>
+              </div>
+              <div style={{height:8,background:'var(--surface2)',borderRadius:8,overflow:'hidden',marginBottom:10}}>
+                <div role="progressbar" aria-label="CV readiness score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={readiness.score} style={{height:'100%',width:`${readiness.score}%`,background:'var(--green)',borderRadius:8,transition:'width .2s'}} />
+              </div>
+              <div style={{fontSize:11,fontWeight:700,marginBottom:6}}>Priority improvements ({readiness.missing.length})</div>
+              {readiness.missing.length ? (
+                <div style={{display:'grid',gap:6,marginBottom:12}}>
+                  {readiness.missing.slice(0,5).map(item=>(
+                    <div key={item.id} style={{display:'flex',gap:7,alignItems:'flex-start',fontSize:11,color:'var(--text2)',lineHeight:1.45}}>
+                      <span style={{color:'var(--amber)',fontWeight:800}}>•</span><span><strong>{item.label} (+{item.points} pts):</strong> {item.advice}</span>
+                    </div>
+                  ))}
+                  {readiness.missing.length>5&&<div style={{fontSize:10,color:'var(--text3)'}}>Plus {readiness.missing.length-5} more improvement areas.</div>}
+                </div>
+              ) : <div style={{fontSize:11,color:'var(--green)',marginBottom:12}}>All core checks passed. Keep your details accurate and tailored.</div>}
+              <div style={{borderTop:'1px solid var(--border)',paddingTop:10}}>
+                <label style={{fontSize:11,fontWeight:700,display:'block',marginBottom:5}}>Compare with a target job description (optional)</label>
+                <textarea value={targetJobDescription} onChange={e=>setTargetJobDescription(e.target.value)} rows={4} maxLength={12000} placeholder="Paste the job description here to see which important terms already appear in your CV." style={{...inp,resize:'vertical',lineHeight:1.5}} />
+                {readiness.keywordMatch===null ? (
+                  <div style={{fontSize:10,color:'var(--text3)',marginTop:5}}>Keyword comparison is separate from the readiness score. Paste a job description to begin.</div>
+                ) : (
+                  <div style={{marginTop:8,padding:9,borderRadius:8,background:'var(--surface2)'}}>
+                    <div style={{fontSize:12,fontWeight:700,marginBottom:4}}>Keyword coverage: {readiness.keywordMatch}%</div>
+                    <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5}}>Found {readiness.matchedKeywords.length} of {readiness.keywordCount} distinct terms in your CV text. Add only terms that truthfully describe your experience.</div>
+                    {readiness.missingKeywords.length>0&&<div style={{fontSize:10,color:'var(--text2)',marginTop:5}}><strong>Not found:</strong> {readiness.missingKeywords.slice(0,12).join(', ')}</div>}
+                    {cvTailoring.requirements.length>0&&(
+                      <div style={{borderTop:'1px solid var(--border)',marginTop:9,paddingTop:8}}>
+                        <div style={{fontSize:11,fontWeight:700,marginBottom:5}}>Job-specific tailoring priorities</div>
+                        <div style={{fontSize:10,color:'var(--text3)',marginBottom:6}}>Extracted from requirement-style sentences. Check each item against your real experience before editing.</div>
+                        {cvTailoring.requirements.slice(0,6).map(item=>(
+                          <div key={item.id} style={{fontSize:10,lineHeight:1.5,marginBottom:5,color:'var(--text2)'}}>
+                            <strong style={{color:item.status==='matched'?'var(--green)':'var(--amber)'}}>{item.status==='matched'?'Evidence found':'Evidence not found'} · {item.priority}</strong>
+                            <div>{item.text}</div>
+                            {item.status==='matched'&&<div style={{color:'var(--text3)'}}>Matching CV terms: {item.matchedTerms.join(', ')}</div>}
+                            {item.status!=='matched'&&<div style={{color:'var(--text3)'}}>Do not add this unless you can support it with genuine experience or training.</div>}
+                          </div>
+                        ))}
+                        {cvTailoring.requirements.length>6&&<div style={{fontSize:10,color:'var(--text3)'}}>Showing 6 of {cvTailoring.requirements.length} extracted requirements.</div>}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:9}}>This is a guidance checklist, not an ATS score or a guarantee of shortlisting. It does not invent qualifications or measure how an employer's software ranks CVs.</div>
+            </div>
+
+            {/* ATS-FRIENDLY DOCUMENT STRUCTURE REVIEW */}
+            <div style={{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:12,padding:14,marginTop:10}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:8}}>
+                <div>
+                  <div style={{fontSize:13,fontWeight:800}}>📋 ATS-friendly Structure Review</div>
+                  <div style={{fontSize:11,color:'var(--text3)',marginTop:3}}>Checks the CV content structure before export.</div>
+                </div>
+                <div style={{textAlign:'right',flexShrink:0}}>
+                  <div style={{fontSize:24,fontWeight:800,color:exportStructure.score>=85?'var(--green)':exportStructure.score>=65?'var(--amber)':'var(--text)'}}>{exportStructure.score}/100</div>
+                  <div style={{fontSize:10,color:'var(--text3)'}}>{exportStructure.grade}</div>
+                </div>
+              </div>
+              <div style={{height:7,background:'var(--surface2)',borderRadius:8,overflow:'hidden',marginBottom:10}}>
+                <div role="progressbar" aria-label="CV document structure checks" aria-valuemin={0} aria-valuemax={100} aria-valuenow={exportStructure.score} style={{height:'100%',width:`${exportStructure.score}%`,background:'var(--green)',borderRadius:8}} />
+              </div>
+              <div style={{display:'grid',gap:6}}>
+                {exportStructure.checks.map(check=>(
+                  <div key={check.id} style={{display:'flex',gap:7,alignItems:'flex-start',fontSize:11,lineHeight:1.45,color:'var(--text2)'}}>
+                    <span aria-label={check.passed?'Passed':'Needs attention'} style={{fontWeight:800,color:check.passed?'var(--green)':'var(--amber)'}}>{check.passed?'✓':'!'}</span>
+                    <span><strong>{check.label}:</strong> {check.passed?'Looks good':check.advice}</span>
+                  </div>
+                ))}
+              </div>
+              {exportStructure.warnings.length>0&&<div style={{borderTop:'1px solid var(--border)',marginTop:10,paddingTop:8}}>
+                {exportStructure.warnings.map((warning,index)=><div key={index} style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:4}}>• {warning}</div>)}
+              </div>}
+              <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:9}}>This reviews the structured CV data and section layout in KaziKit. It is not a test against a specific employer's ATS, does not inspect every exported PDF parser, and cannot guarantee ranking or shortlisting.</div>
+            </div>
+
+            {/* ADVANCED ATS CONTENT AND FORMATTING REVIEW */}
+            <div style={{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:12,padding:14,marginTop:10}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:8}}>
+                <div>
+                  <div style={{fontSize:13,fontWeight:800}}>🧭 ATS Content & Formatting Review</div>
+                  <div style={{fontSize:11,color:'var(--text3)',marginTop:3}}>Checks work-history wording, evidence, dates and layout choices.</div>
+                </div>
+                <div style={{textAlign:'right',flexShrink:0}}>
+                  <div style={{fontSize:24,fontWeight:800,color:atsContent.score>=85?'var(--green)':atsContent.score>=65?'var(--amber)':'var(--text)'}}>{atsContent.score}/100</div>
+                  <div style={{fontSize:10,color:'var(--text3)'}}>{atsContent.grade}</div>
+                </div>
+              </div>
+              <div style={{height:7,background:'var(--surface2)',borderRadius:8,overflow:'hidden',marginBottom:10}}>
+                <div role="progressbar" aria-label="CV ATS content and formatting checks" aria-valuemin={0} aria-valuemax={100} aria-valuenow={atsContent.score} style={{height:'100%',width:`${atsContent.score}%`,background:'var(--green)',borderRadius:8}} />
+              </div>
+              <div style={{display:'grid',gap:6}}>
+                {atsContent.checks.map(check=>(
+                  <div key={check.id} style={{display:'flex',gap:7,alignItems:'flex-start',fontSize:11,lineHeight:1.45,color:'var(--text2)'}}>
+                    <span aria-label={check.passed?'Passed':'Needs attention'} style={{fontWeight:800,color:check.passed?'var(--green)':'var(--amber)'}}>{check.passed?'✓':'!'}</span>
+                    <span><strong>{check.label}:</strong> {check.passed?'Looks good':check.advice}</span>
+                  </div>
+                ))}
+              </div>
+              {atsContent.warnings.length>0&&<div style={{borderTop:'1px solid var(--border)',marginTop:10,paddingTop:8}}>
+                {atsContent.warnings.map((warning,index)=><div key={index} style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:4}}>• {warning}</div>)}
+              </div>}
+              <div style={{fontSize:10,color:'var(--text3)',lineHeight:1.5,marginTop:9}}>This is deterministic CV-writing guidance, not a live employer ATS scan. Date parsing is limited to years in your date fields; always review the exported PDF or document before applying.</div>
             </div>
 
             {/* Section manager — DRAG TO REORDER */}
@@ -266,26 +558,32 @@ export default function CVBuilder() {
                 return (
                   <div
                     key={id}
+                    role="group"
+                    aria-label={`${def.label} section controls`}
                     className="drag-item"
                     draggable
                     onDragStart={() => onDragStart(i)}
                     onDragOver={e => onDragOver(e, i)}
                     onDrop={e => onDrop(e, i)}
                     onDragEnd={onDragEnd}
-                    onClick={() => { setActiveSection(id) }}
                     style={{
                       display:'flex', alignItems:'center', gap:8,
                       padding:'8px 10px', borderRadius:8, marginBottom:4,
                       background: isActive ? def.color : isOver ? 'var(--green-light)' : 'var(--surface2)',
                       border:`1.5px solid ${isActive ? def.tc : isOver ? 'var(--green)' : 'var(--border)'}`,
-                      cursor:'pointer', opacity: hidden ? 0.45 : 1,
+                      opacity: hidden ? 0.45 : 1,
                       transition:'all .15s',
                     }}
                   >
-                    <span style={{fontSize:16,color:'var(--text3)',cursor:'grab',flexShrink:0}}>⠿</span>
-                    <span style={{fontSize:16,flexShrink:0}}>{def.icon}</span>
-                    <span style={{flex:1,fontSize:13,fontWeight:isActive?700:500,color:isActive?def.tc:'var(--text)'}}>{def.label}</span>
-                    <button onClick={e=>{e.stopPropagation();toggleHide(id)}} style={{background:'none',border:'none',cursor:'pointer',fontSize:15,color:hidden?'var(--text3)':'var(--green)',padding:'0 2px',flexShrink:0}} title={hidden?'Show section':'Hide section'}>
+                    <button type="button" aria-pressed={isActive} onClick={() => setActiveSection(id)}
+                      style={{display:'flex',alignItems:'center',gap:8,flex:1,minWidth:0,textAlign:'left',background:'transparent',border:0,padding:0,cursor:'pointer',font:'inherit'}}>
+                      <span aria-hidden="true" style={{fontSize:16,color:'var(--text3)',cursor:'grab',flexShrink:0}}>⠿</span>
+                      <span aria-hidden="true" style={{fontSize:16,flexShrink:0}}>{def.icon}</span>
+                      <span style={{flex:1,fontSize:13,fontWeight:isActive?700:500,color:isActive?def.tc:'var(--text)'}}>{def.label}</span>
+                    </button>
+                    <button type="button" aria-label={`Move ${def.label} up`} title="Move up" disabled={i===0} onClick={()=>shiftSection(i,-1)} style={{background:'none',border:'none',cursor:i===0?'not-allowed':'pointer',opacity:i===0?.35:1,color:'var(--text2)',fontSize:15,padding:'0 3px'}}>↑</button>
+                    <button type="button" aria-label={`Move ${def.label} down`} title="Move down" disabled={i===sectionOrder.length-1} onClick={()=>shiftSection(i,1)} style={{background:'none',border:'none',cursor:i===sectionOrder.length-1?'not-allowed':'pointer',opacity:i===sectionOrder.length-1?.35:1,color:'var(--text2)',fontSize:15,padding:'0 3px'}}>↓</button>
+                    <button type="button" aria-label={hidden ? `Show ${def.label} section` : `Hide ${def.label} section`} aria-pressed={!hidden} onClick={()=>toggleHide(id)} style={{background:'none',border:'none',cursor:'pointer',fontSize:15,color:hidden?'var(--text3)':'var(--green)',padding:'0 2px',flexShrink:0}}>
                       {hidden ? '🙈' : '👁'}
                     </button>
                   </div>
@@ -333,6 +631,27 @@ export default function CVBuilder() {
                         onChange={ev=>u('experience',i,'description',ev.target.value)}
                         placeholder={"• Grew brand awareness by 40% via targeted digital campaigns across 3 counties\n• Managed Ksh 5M quarterly marketing budget with zero overruns\n• Led cross-functional team of 8 to deliver Safaricom Masoko product launch"}
                       />
+                      {(() => {
+                        const evidence = analyseExperienceEvidence(e.description)
+                        return (
+                          <div style={{marginTop:8,padding:10,borderRadius:8,background:'var(--surface)',border:'1px solid var(--border)'}}>
+                            <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:6}}>
+                              <strong style={{fontSize:11}}>Evidence coach</strong>
+                              <span style={{fontSize:10,color:evidence.totalFlags?'var(--amber)':'var(--green)'}}>{evidence.grade}</span>
+                            </div>
+                            {evidence.bulletCount === 0
+                              ? <div style={{fontSize:10,color:'var(--text3)'}}>Add achievement bullets to receive specific feedback.</div>
+                              : evidence.bullets.map((bullet, bulletIndex) => (
+                                <div key={bulletIndex} style={{paddingTop:bulletIndex?7:0,marginTop:bulletIndex?7:0,borderTop:bulletIndex?'1px solid var(--border)':'none'}}>
+                                  <div style={{fontSize:10,color:'var(--text2)',lineHeight:1.45,marginBottom:bullet.flags.length?4:0}}>{bullet.strong?'✓':'•'} {bullet.text}</div>
+                                  {bullet.flags.map(flag => <div key={flag.id} style={{fontSize:10,color:'var(--text3)',lineHeight:1.4,marginLeft:10,marginTop:2}}><strong>{flag.label}:</strong> {flag.advice}</div>)}
+                                </div>
+                              ))
+                            }
+                            <div style={{fontSize:9,color:'var(--text3)',marginTop:7}}>Suggestions only. Keep every claim accurate; numbers are not required where they cannot be verified.</div>
+                          </div>
+                        )
+                      })()}
                     </Fld>
                   </Blk>
                 ))}
@@ -398,6 +717,7 @@ export default function CVBuilder() {
                       <Fld label="Issuing body" half><input style={inp} value={c.issuer} onChange={ev=>u('certifications',i,'issuer',ev.target.value)} placeholder="Coursera / Google" /></Fld>
                       <Fld label="Year" half><input style={inp} value={c.year} onChange={ev=>u('certifications',i,'year',ev.target.value)} placeholder="2024" /></Fld>
                     </div>
+                    <Fld label="Credential / verification link"><input style={inp} value={c.link || ''} onChange={ev=>u('certifications',i,'link',ev.target.value)} placeholder="https://credential.example.com/verify/..." /></Fld>
                   </Blk>
                 ))}
               </>}
@@ -466,7 +786,7 @@ export default function CVBuilder() {
                   ))}
                 </>}
                 {cv.refereesOnRequest && (
-                  <div style={{background:'var(--green-light)',border:'1px solid #A8D5B8',borderRadius:8,padding:'10px 14px',fontSize:13,color:'var(--green)',fontStyle:'italic'}}>
+                  <div style={{background:'var(--green-light)',border:'1px solid #D5DEDA',borderRadius:8,padding:'10px 14px',fontSize:13,color:'var(--green)',fontStyle:'italic'}}>
                     ✓ Your CV will show: <strong>"References available upon request"</strong>
                   </div>
                 )}
@@ -489,8 +809,8 @@ export function CVPreview({ cv }) {
   const template  = cv.template || 'modern'
   const baseT     = TEMPLATES[template] || TEMPLATES.modern
   const accent    = cv.accentColor || baseT.accent
-  const hbg       = template === 'executive' ? cv.accentColor || '#2C2C2C'
-                  : template === 'bold'      ? '#1A1814'
+  const hbg       = template === 'executive' ? cv.accentColor || '#10201C'
+                  : template === 'bold'      ? '#072A24'
                   : template === 'classic'   ? '#ffffff'
                   : accent
   const isDark    = template === 'bold' || template === 'executive'
@@ -509,8 +829,8 @@ export function CVPreview({ cv }) {
   const skillStyle = {
     modern:   { background:`${accent}18`, color:accent, borderRadius:20, padding:'3px 10px' },
     classic:  { background:'transparent', color:accent, border:`1px solid ${accent}`, borderRadius:2, padding:'2px 8px' },
-    bold:     { background:'#2a2a2a', color:accent, borderRadius:3, padding:'3px 10px', borderLeft:`3px solid ${accent}` },
-    executive:{ background:'#333', color:accent, borderRadius:3, padding:'3px 10px', borderLeft:`3px solid ${accent}` },
+    bold:     { background:'#10201C', color:accent, borderRadius:3, padding:'3px 10px', borderLeft:`3px solid ${accent}` },
+    executive:{ background:'#072A24', color:accent, borderRadius:3, padding:'3px 10px', borderLeft:`3px solid ${accent}` },
   }[template] || {}
 
   const renderSection = (id) => {
@@ -580,6 +900,7 @@ export function CVPreview({ cv }) {
                 <div>
                   <div style={{fontWeight:700,fontSize:11.5,color:isDark?'#eee':'#1a1a1a'}}>{c.title}</div>
                   {c.issuer&&<div style={{fontSize:10,color:isDark?'#aaa':'#777'}}>{c.issuer}</div>}
+                  {c.link&&<div style={{fontSize:9,color:isDark?'#888':'#777',overflowWrap:'anywhere'}}>Credential: {c.link}</div>}
                 </div>
                 <div style={{fontSize:10,color:isDark?'#888':'#888',flexShrink:0,marginLeft:8}}>{c.year}</div>
               </div>
@@ -594,7 +915,7 @@ export function CVPreview({ cv }) {
             <div style={{display:'flex',flexWrap:'wrap',gap:16}}>
               {cv.languages.filter(l=>l.language).map((l,i)=>(
                 <div key={i}>
-                  <span style={{fontSize:12,fontWeight:700,color:isDark?'#eee':'#333'}}>{l.language}</span>
+                  <span style={{fontSize:12,fontWeight:700,color:isDark?'#eee':'#072A24'}}>{l.language}</span>
                   <span style={{fontSize:10,color:isDark?'#888':'#888',marginLeft:4}}>{l.proficiency}</span>
                 </div>
               ))}
@@ -657,6 +978,7 @@ export function CVPreview({ cv }) {
                 {cv.phone&&<span>☏ {cv.phone}</span>}
                 {cv.location&&<span>⌖ {cv.location}</span>}
                 {cv.linkedin&&<span>⊞ {cv.linkedin}</span>}
+                {cv.website&&<span>🌐 {cv.website}</span>}
               </div>
             </div>
           </div>
@@ -677,6 +999,7 @@ export function CVPreview({ cv }) {
                 {cv.phone&&<span>📞 {cv.phone}</span>}
                 {cv.location&&<span>📍 {cv.location}</span>}
                 {cv.linkedin&&<span>🔗 {cv.linkedin}</span>}
+                {cv.website&&<span>🌐 {cv.website}</span>}
               </div>
             </div>
           </div>
