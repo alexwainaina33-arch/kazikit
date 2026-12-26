@@ -143,9 +143,9 @@ export default function Dashboard() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 20 }}>
         {[
           { label: 'Total applied', value: counts.total,        color: '#072A24', bg: '#E4EEEA', icon: '📋', to: '/applications' },
-          { label: 'Interviews',    value: counts.interviews,   color: 'var(--amber)', bg: 'var(--amber-light)', icon: '🎤', to: '/applications' },
-          { label: 'Offers',        value: counts.offers,       color: 'var(--green)', bg: 'var(--green-light)', icon: '🎉', to: '/applications' },
-          { label: 'Awaiting response', value: counts.awaitingResponse, color: 'var(--text)', bg: 'var(--surface2)', icon: '📨', to: '/applications' },
+          { label: 'Interviews',    value: counts.interviews,   color: 'var(--amber)', bg: 'var(--amber-light)', icon: '🎤', to: '/applications?status=interview' },
+          { label: 'Offers',        value: counts.offers,       color: 'var(--green)', bg: 'var(--green-light)', icon: '🎉', to: '/applications?status=offer' },
+          { label: 'Awaiting response', value: counts.awaitingResponse, color: 'var(--text)', bg: 'var(--surface2)', icon: '📨', to: '/applications?status=applied' },
         ].map(s => (
           <Link key={s.label} to={s.to} style={{ background: s.bg, borderRadius: 'var(--radius)', padding: '18px 16px', textDecoration: 'none', display: 'block', transition: 'transform 0.1s' }}
             onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
@@ -291,7 +291,7 @@ export default function Dashboard() {
                         <div style={{ width: 28, height: 28, borderRadius: 6, background: 'var(--green-light)', color: 'var(--green)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13, fontFamily: 'Fraunces,serif', flexShrink: 0 }}>
                           {a.company?.charAt(0)?.toUpperCase()}
                         </div>
-                        {a.company}
+                        <Link to={`/applications?open=${encodeURIComponent(a.id)}`} style={{ color: 'inherit', textDecoration: 'none' }}>{a.company}</Link>
                       </div>
                     </td>
                     <td style={{ padding: '11px 0 11px 8px', fontSize: 13, color: 'var(--text2)' }}>{a.role}</td>

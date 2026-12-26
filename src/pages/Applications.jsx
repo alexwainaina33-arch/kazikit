@@ -181,7 +181,13 @@ export default function Applications() {
 
   useEffect(() => {
     const createRequested = searchParams.get('new') === '1'
+    const requestedStatus = searchParams.get('status')
     const requestedId = searchParams.get('open')
+    if (requestedStatus && STATUSES.includes(requestedStatus)) {
+      setFilter(requestedStatus)
+      setSearchParams({}, { replace: true })
+      return
+    }
     if (createRequested) {
       setForm({ ...EMPTY, applied_date: new Date().toISOString().slice(0, 10) })
       setEditing(null)
