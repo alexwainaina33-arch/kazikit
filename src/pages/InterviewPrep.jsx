@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import { analyseInterviewTarget, buildAnswerFramework, scorePracticeAnswer } from '../../lib/career-intelligence/interview.js'
 import { parseInterviewJobPrefill } from '../lib/interview-prefill'
 import { recordInterviewPractice } from '../lib/application-intelligence'
+import { coachInterviewAnswer } from '../lib/interview-answer-coach'
 
 const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18 }
 const field = { width: '100%', border: '1px solid var(--border)', borderRadius: 8, padding: 11, background: 'var(--surface)', color: 'var(--text)', font: 'inherit', fontSize: 14, boxSizing: 'border-box' }
@@ -65,6 +66,7 @@ export default function InterviewPrep() {
   const framework = useMemo(() => question ? buildAnswerFramework({ question: question.question, evidence: question.evidence, cv: cv || {} }) : null, [question, cv])
   const answer = answers[question?.id] || {}
   const evaluation = scorePracticeAnswer(answer)
+  const coaching = useMemo(() => question ? coachInterviewAnswer({ answer, question: question.question, evidence: question.evidence }) : null, [answer, question])
 
   const updateAnswer = (key, value) => setAnswers(current => ({
     ...current,
@@ -192,6 +194,26 @@ export default function InterviewPrep() {
             <div><strong>{evaluation.score}%</strong><span style={{ fontSize:12, color:'var(--text2)', marginLeft:7 }}>answer structure completeness</span><div style={{ fontSize:11, color:'var(--text2)', marginTop:3 }}>{evaluation.feedback}</div></div>
             <div style={{ display:'flex', gap:8 }}><button type="button" style={secondary} disabled={active===0} onClick={() => setActive(index => index-1)}>Previous</button><button type="button" style={button} disabled={active===report.questions.length-1} onClick={() => setActive(index => index+1)}>Next question</button></div>
           </div>
+          {coaching && <div style={{ marginTop:16, padding:14, border:'1px solid var(--border)', borderRadius:9, background:'var(--surface2)' }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, flexWrap:'wrap' }}>
+              <strong style={{ fontSize:13 }}>Answer quality coaching</strong>
+              <span style={{ fontSize:12, fontWeight:700 }}>{coaching.score}% rubric signals present</span>
+            </div>
+            <p style={{ color:'var(--text2)', fontSize:11, margin:'5px 0 10px' }}>A transparent writing checklist, separate from STAR-L completeness. It does not judge truth, interview performance or hiring chances.</p>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))', gap:7 }}>
+              {coaching.checks.map(check => <div key={check.id} style={{ display:'flex', alignItems:'flex-start', gap:7, fontSize:11, color:'var(--text2)' }}>
+                <span aria-hidden="true" style={{ color:check.passed?'var(--green)':'var(--amber)', fontWeight:800 }}>{check.passed?'✓':'○'}</span>
+                <span>{check.label}</span>
+              </div>)}
+            </div>
+            {coaching.suggestions.length > 0 && <div style={{ marginTop:10 }}>
+              <strong style={{ fontSize:11 }}>Ways to strengthen this answer</strong>
+              <ul style={{ margin:'5px 0 0', paddingLeft:18, color:'var(--text2)', fontSize:11, lineHeight:1.6 }}>
+                {coaching.suggestions.map(item => <li key={item}>{item}</li>)}
+              </ul>
+            </div>}
+            <div style={{ marginTop:9, fontSize:10, color:'var(--text3)' }}>{coaching.evidenceContext}</div>
+          </div>}
         </section>
 
         <div style={{ display:'flex', gap:9, flexWrap:'wrap' }}>
