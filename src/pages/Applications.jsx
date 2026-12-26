@@ -130,15 +130,36 @@ export default function Applications() {
   const [importFileName, setImportFileName] = useState('')
   const [importing, setImporting] = useState(false)
 
+  const requestedApplicationId = searchParams.get('open')
   useEffect(() => {
     let active = true
     fetchAllPages((page, perPage) => pb.collection('kk_applications')
       .getList(page, perPage, { filter: `user = "${user.id}"`, sort: '-created' }))
-      .then(items => { if (active) setApps(items) })
+      .then(items => {
+        if (!active) return
+        setApps(items)
+        if (initialCreateRequested) {
+          setForm({ ...EMPTY, applied_date: new Date().toISOString().slice(0, 10) })
+          setEditing(null)
+          setShowForm(true)
+          setSearchParams({}, { replace: true })
+        } else if (requestedApplicationId) {
+          const requestedApplication = items.find(app => app.id === requestedApplicationId)
+          if (requestedApplication) {
+            const intelligence = readApplicationIntelligence(requestedApplication.notes)
+            setForm({ ...EMPTY, ...requestedApplication, notes: intelligence.notes, contact_email: intelligence.contact_email, follow_up_date: intelligence.follow_up_date, activity_note: '' })
+            setEditing(requestedApplication.id)
+            setShowForm(true)
+          } else {
+            toast.error('That application could not be found. It may have been deleted.')
+          }
+          setSearchParams({}, { replace: true })
+        }
+      })
       .catch(() => { if (active) setLoadError(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [user.id])
+  }, [user.id, initialCreateRequested, requestedApplicationId, setSearchParams])
 
   const reload = async () => {
     try {
@@ -183,28 +204,6 @@ export default function Applications() {
     setEditing(null)
     setShowForm(true)
   }
-
-  useEffect(() => {
-    const createRequested = searchParams.get('new') === '1'
-    const requestedId = searchParams.get('open')
-    if (createRequested) {
-      setSearchParams({}, { replace: true })
-      return
-    }
-    if (requestedId && !loading && !loadError) {
-      const requestedApplication = apps.find(app => app.id === requestedId)
-      if (requestedApplication) {
-        const intelligence = readApplicationIntelligence(requestedApplication.notes)
-        setForm({ ...EMPTY, ...requestedApplication, notes: intelligence.notes, contact_email: intelligence.contact_email, follow_up_date: intelligence.follow_up_date, activity_note: '' })
-        setEditing(requestedApplication.id)
-        setShowForm(true)
-        setSearchParams({}, { replace: true })
-      } else {
-        toast.error('That application could not be found. It may have been deleted.')
-        setSearchParams({}, { replace: true })
-      }
-    }
-  }, [searchParams, setSearchParams, apps, loading, loadError])
 
   const openEdit = app => {
     const intelligence = readApplicationIntelligence(app.notes)
