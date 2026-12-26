@@ -40,7 +40,7 @@ export default function Dashboard() {
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
-  const tipIdx = new Date().getDate() % TIPS.length
+  const tipIdx = (new Date().getDate() - 1) % TIPS.length
   const tip = TIPS[tipIdx]
 
   const firstName = user?.name?.split(' ')[0] || 'there'
@@ -133,7 +133,7 @@ export default function Dashboard() {
                 : 'Use interview prep to practise before your next interview.'}
             </div>
           </div>
-          <Link to={nextAction.type === 'followup' ? '/applications' : '/interview'} style={{ background: nextAction.type === 'followup' ? 'var(--amber)' : 'var(--green)', color: 'white', padding: '8px 16px', borderRadius: 7, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
+          <Link to={nextAction.type === 'followup' && nextAction.app?.id ? `/applications?open=${encodeURIComponent(nextAction.app.id)}` : nextAction.type === 'followup' ? '/applications?status=applied' : '/applications?status=interview'} style={{ background: nextAction.type === 'followup' ? 'var(--amber)' : 'var(--green)', color: 'white', padding: '8px 16px', borderRadius: 7, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
             {nextAction.type === 'followup' ? 'View applications →' : 'Go to prep →'}
           </Link>
         </div>
@@ -142,7 +142,7 @@ export default function Dashboard() {
       {/* ── STAT CARDS ─────────────────────────────────────── */}
       <div className="dashboard-stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 20 }}>
         {[
-          { label: 'Total applied', value: counts.total,        color: '#072A24', bg: '#E4EEEA', icon: '📋', to: '/applications' },
+          { label: 'Applications tracked', value: counts.total,        color: '#072A24', bg: '#E4EEEA', icon: '📋', to: '/applications' },
           { label: 'Interviews',    value: counts.interviews,   color: 'var(--amber)', bg: 'var(--amber-light)', icon: '🎤', to: '/applications?status=interview' },
           { label: 'Offers',        value: counts.offers,       color: 'var(--green)', bg: 'var(--green-light)', icon: '🎉', to: '/applications?status=offer' },
           { label: 'Awaiting response', value: counts.awaitingResponse, color: 'var(--text)', bg: 'var(--surface2)', icon: '📨', to: '/applications?status=applied' },
