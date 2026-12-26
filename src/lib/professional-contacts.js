@@ -34,13 +34,13 @@ export function getContactFollowUpQueue(contacts = [], today = new Date().toISOS
     .sort((a,b) => a.nextReminder.localeCompare(b.nextReminder) || a.name.localeCompare(b.name))
 }
 
-export function summarizeContactNetwork(contacts = []) {
+export function summarizeContactNetwork(contacts = [], today = new Date().toISOString().slice(0,10)) {
   const safe = Array.isArray(contacts) ? contacts : []
   return {
     total: safe.length,
     recruiters: safe.filter(item => item.type === 'Recruiter').length,
     referrals: safe.filter(item => item.type === 'Referral').length,
     withEmail: safe.filter(item => Boolean(item.email)).length,
-    followUpsDue: getContactFollowUpQueue(safe).length,
+    followUpsDue: getContactFollowUpQueue(safe, today).length,
   }
 }
