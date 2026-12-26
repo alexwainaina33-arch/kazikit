@@ -24,11 +24,14 @@ export function mergeCvProfile(savedRecord = {}, workingCopyContent = null, defa
   const skillSource = Array.isArray(copy.skills) ? copy.skills
     : Array.isArray(saved.skills) ? saved.skills
       : Array.isArray(defaults.skills) ? defaults.skills : []
-  merged.skills = [...new Map(
-    skillSource
-      .filter(value => typeof value === 'string' && value.trim())
-      .map(value => [value.trim().toLocaleLowerCase(), value.trim()])
-  ).values()]
+  const uniqueSkills = new Map()
+  for (const value of skillSource) {
+    if (typeof value !== 'string' || !value.trim()) continue
+    const skill = value.trim()
+    const key = skill.toLocaleLowerCase()
+    if (!uniqueSkills.has(key)) uniqueSkills.set(key, skill)
+  }
+  merged.skills = [...uniqueSkills.values()]
 
   for (const field of TEXT_FIELDS) {
     if (typeof merged[field] !== 'string') merged[field] = ''
