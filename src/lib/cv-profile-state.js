@@ -1,15 +1,40 @@
 const DEFAULT_ORDER = ['summary', 'experience', 'education', 'skills', 'certifications', 'languages', 'achievements', 'referees']
+const OBJECT_ARRAY_FIELDS = ['experience', 'education', 'certifications', 'languages', 'achievements', 'referees']
+const TEXT_FIELDS = ['full_name', 'job_title', 'email', 'phone', 'location', 'linkedin', 'website', 'summary']
+const TEMPLATES = new Set(['modern', 'classic', 'bold', 'executive'])
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 export function mergeCvProfile(savedRecord = {}, workingCopyContent = null, defaults = {}) {
-  const saved = savedRecord && typeof savedRecord === 'object' ? savedRecord : {}
-  const copy = workingCopyContent && typeof workingCopyContent === 'object' ? workingCopyContent : {}
+  const saved = isRecord(savedRecord) ? savedRecord : {}
+  const copy = isRecord(workingCopyContent) ? workingCopyContent : {}
   const merged = { ...defaults, ...saved, ...copy }
-  const arrayFields = ['experience', 'education', 'skills', 'certifications', 'languages', 'achievements', 'referees', 'sectionOrder', 'hiddenSections']
-  for (const field of arrayFields) {
-    if (Array.isArray(copy[field])) merged[field] = copy[field]
-    else if (Array.isArray(saved[field])) merged[field] = saved[field]
-    else if (Array.isArray(defaults[field])) merged[field] = defaults[field]
+
+  for (const field of OBJECT_ARRAY_FIELDS) {
+    const source = Array.isArray(copy[field]) ? copy[field]
+      : Array.isArray(saved[field]) ? saved[field]
+        : Array.isArray(defaults[field]) ? defaults[field] : []
+    merged[field] = source.filter(isRecord)
   }
+
+  const skillSource = Array.isArray(copy.skills) ? copy.skills
+    : Array.isArray(saved.skills) ? saved.skills
+      : Array.isArray(defaults.skills) ? defaults.skills : []
+  merged.skills = [...new Map(
+    skillSource
+      .filter(value => typeof value === 'string' && value.trim())
+      .map(value => [value.trim().toLocaleLowerCase(), value.trim()])
+  ).values()]
+
+  for (const field of TEXT_FIELDS) {
+    if (merged[field] == null) merged[field] = ''
+    else if (typeof merged[field] !== 'string') merged[field] = String(merged[field])
+  }
+  if (!TEMPLATES.has(merged.template)) merged.template = defaults.template || 'modern'
+  if (typeof merged.accentColor !== 'string' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(merged.accentColor)) {
+    merged.accentColor = null
+  }
+  if (typeof merged.photo !== 'string' || merged.photo.length > 700000) merged.photo = null
+
   const canonicalOrder = Array.isArray(defaults.sectionOrder) && defaults.sectionOrder.length
     ? defaults.sectionOrder
     : DEFAULT_ORDER
@@ -18,6 +43,8 @@ export function mergeCvProfile(savedRecord = {}, workingCopyContent = null, defa
     canonicalOrder.includes(id) && suppliedOrder.indexOf(id) === index
   )
   merged.sectionOrder = [...validOrder, ...canonicalOrder.filter(id => !validOrder.includes(id))]
+  const hidden = Array.isArray(merged.hiddenSections) ? merged.hiddenSections : []
+  merged.hiddenSections = [...new Set(hidden.filter(id => canonicalOrder.includes(id)))]
   return merged
 }
 
