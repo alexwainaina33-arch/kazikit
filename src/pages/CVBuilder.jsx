@@ -8,6 +8,7 @@ import { analyseCvExportStructure } from '../lib/cv-ats-intelligence.js'
 import { analyseCvAtsContent } from '../lib/cv-ats-content.js'
 import { analyseCvTailoring } from '../lib/cv-tailoring.js'
 import { mergeCvProfile, moveCvSection } from '../lib/cv-profile-state.js'
+import { loadCandidateProfile, saveCandidateProfile } from '../lib/candidate-profile.js'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
@@ -161,18 +162,15 @@ export default function CVBuilder() {
     let cancelled = false
     const restore = workingCopyRef.current
     window.sessionStorage.removeItem('kazikit:cv-working-copy')
-    pb.collection('kk_cvs').getList(1, 1, {
-      filter: `user = "${user.id}"`,
-      sort: '-updated',
-    }).then(result => {
+    loadCandidateProfile(pb.collection('kk_cvs'), user.id).then(record => {
       if (cancelled) return
-      const record = result.items[0] || null
       setCvId(record?.id || null)
       setCv(mergeCvProfile(record || {}, restore?.content, EMPTY))
       setCvLoading(false)
-    }).catch(() => {
+    }).catch(error => {
       if (cancelled) return
       setCvLoadError(true)
+      toast.error(error.message || 'Could not load your candidate profile.')
       setCvLoading(false)
     })
     return () => { cancelled = true }
@@ -218,9 +216,8 @@ export default function CVBuilder() {
     if (!cv.full_name) return toast.error('Enter your full name first')
     setSaving(true)
     try {
-      const d = {...cv, user: user.id}
-      if (cvId) await pb.collection('kk_cvs').update(cvId, d)
-      else { const r = await pb.collection('kk_cvs').create(d); setCvId(r.id) }
+      const savedProfile = await saveCandidateProfile(pb.collection('kk_cvs'), user.id, cv)
+      setCvId(savedProfile.id)
       toast.success(workingCopy ? 'Working copy saved to your main CV profile. The application snapshot remains unchanged.' : 'CV saved!')
       if (workingCopy) setWorkingCopy(null)
     } catch { toast.error('Could not save') } finally { setSaving(false) }
