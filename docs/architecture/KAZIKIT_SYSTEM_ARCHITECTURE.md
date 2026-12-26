@@ -221,7 +221,7 @@ Do not claim KaziKit is "10x better" until comparative usability, accuracy, task
 | Module | Status | Evidence required before checkmark |
 |---|---|---|
 | Shared platform foundation | In progress | Repository inventory, immutable event-envelope contract, candidate-profile adapter and focused tests added; still needs live schema/rules inventory, server-side unique ownership constraint, durable event persistence/outbox, authorization tests and integration proof |
-| CV Builder | Not started in new sequence | Profile and evidence service, versions, integrations and CI |
+| CV Builder | In progress | Canonical profile service, website/certification evidence fields, accessible editor, defensive restoration and authenticated browser journeys |
 | Document Vault | Not started in new sequence | Secure storage, provenance, links, access tests and CI |
 | Career Fit Analysis | Not started in new sequence | Explainable evaluations and reusable gap records |
 | Career Development | Not started in new sequence | Linked skill gaps, milestones and evidence |
@@ -239,7 +239,7 @@ Do not claim KaziKit is "10x better" until comparative usability, accuracy, task
 
 ### 10.1 Candidate profile service — first implementation slice
 
-The repository confirms that `kk_cvs` is the current candidate profile collection and `user` is its owner relation. CV Builder, Career Fit Analysis, Career Development, Find Jobs and Applications currently read that collection through different calls; CV Builder reads only one row from a one-row page, while other consumers use `getFirstListItem`.
+The repository confirms that `kk_cvs` is the current candidate profile collection and `user` is its owner relation. The initial implementation used independent first-record lookups across several pages; those consumers now route through the shared candidate-profile adapter, which fetches up to two owner-matched rows and fails closed on duplicates.
 
 Added `src/lib/candidate-profile.js` as the shared adapter boundary:
 
