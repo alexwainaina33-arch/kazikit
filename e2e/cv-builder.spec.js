@@ -59,6 +59,15 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
   await expect(page.getByRole('main').getByText('CV Builder', { exact: true })).toBeVisible();
   await expect(page.getByText('Your saved CV is still loading…')).toHaveCount(0);
 
+  const accentSwatch = page.getByRole('button', { name: 'Use #C8963E accent colour' });
+  await accentSwatch.click();
+  await expect(accentSwatch).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /Work Experience/ }).first().click();
+  await page.getByRole('button', { name: 'Move Work Experience down' }).click();
+  await page.getByRole('button', { name: 'Move Work Experience up' }).click();
+  await page.getByRole('button', { name: 'Hide Work Experience section' }).click();
+  await page.getByRole('button', { name: 'Show Work Experience section' }).click();
+
   await page.getByPlaceholder('Jane Wanjiku Kamau').fill('Amina Njeri');
   await page.getByLabel('Portfolio / Website').fill('amina.example.com');
 
