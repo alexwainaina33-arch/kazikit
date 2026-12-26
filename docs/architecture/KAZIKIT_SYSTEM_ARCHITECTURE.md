@@ -133,7 +133,25 @@ The following is the target logical model. It is **not** a claim that these coll
 
 Every event contract must include: `eventId`, `eventType`, `schemaVersion`, `occurredAt`, `actorUserId`, `aggregateType`, `aggregateId`, `correlationId`, and a validated payload. Events must be idempotently consumed. Sensitive CV/document contents must never be copied into general event payloads; events carry IDs and minimal metadata only.
 
-## 5. Dependency-first implementation sequence
+## 5. Foundation implementation started
+
+The branch now contains `src/lib/domain-events.js` and `test/domain-events.test.js`.
+
+Implemented in this first slice:
+- A controlled vocabulary for profile, evidence, career goal, opportunity, application, contact, interview, development, plan and entitlement events.
+- A versioned event envelope requiring event ID, actor, aggregate, correlation ID and valid timestamp.
+- Payload validation for plain JSON values, bounded size and nesting.
+- Rejection of credentials, encrypted file bytes and raw CV/document content in event payloads.
+- Immutable event envelopes and nested payloads.
+
+Not implemented yet:
+- Durable PocketBase event storage, server-side authorization, unique event IDs, outbox/consumer processing, retries, dead-letter handling or replay.
+- Live schema and access-rule inspection.
+- Integration of existing module writes with these contracts.
+
+The helper is a contract boundary only; it does not claim to publish, persist or synchronize events.
+
+## 6. Dependency-first implementation sequence
 
 The existing sidebar order is a presentation choice, not the engineering sequence.
 
@@ -153,7 +171,7 @@ The existing sidebar order is a presentation choice, not the engineering sequenc
 | 11 | Dashboard | All domain services and event summaries | Accurate whole-system cockpit, real actions, cross-module alerts and outcome intelligence |
 | 12 | Buy / Upgrade | Shared entitlement service and audited feature gates | Transparent catalogue, verified payment, idempotency, entitlement lifecycle and consistent access checks |
 
-## 6. How we migrate without breaking existing users
+## 7. How we migrate without breaking existing users
 
 1. Inventory every current PocketBase collection, field, index, API rule and existing record before proposing schema changes.
 2. Inventory browser storage keys and their actual payload shapes; add safe versioned readers and export/backup paths.
@@ -164,7 +182,7 @@ The existing sidebar order is a presentation choice, not the engineering sequenc
 7. Verify old records remain accessible and correctly linked; only then deprecate compatibility paths.
 8. Do not delete local data or existing collections as part of an unverified migration.
 
-## 7. Quality gates and evidence
+## 8. Quality gates and evidence
 
 A navigation item is complete only when all of these pass:
 
@@ -181,7 +199,7 @@ A navigation item is complete only when all of these pass:
 - Dependency audit reviewed; lint, unit/integration tests, E2E and production build pass on the exact latest commit.
 - Evidence recorded in the module checklist with commit and CI run identifiers.
 
-## 8. Competitor differentiation — measurable, not marketing claims
+## 9. Competitor differentiation — measurable, not marketing claims
 
 KaziKit should compete on workflow depth and trust, not inflated feature counts:
 
@@ -198,11 +216,11 @@ KaziKit should compete on workflow depth and trust, not inflated feature counts:
 
 Do not claim KaziKit is "10x better" until comparative usability, accuracy, task-completion and reliability tests support that claim.
 
-## 9. Module checklist
+## 10. Module checklist
 
 | Module | Status | Evidence required before checkmark |
 |---|---|---|
-| Shared platform foundation | In progress | Domain inventory, data ownership map, event contract, migration plan, baseline tests |
+| Shared platform foundation | In progress | Repository inventory and event-envelope helper committed; still needs live schema/rules inventory, persistence/outbox design, authorization tests and integration proof |
 | CV Builder | Not started in new sequence | Profile and evidence service, versions, integrations and CI |
 | Document Vault | Not started in new sequence | Secure storage, provenance, links, access tests and CI |
 | Career Fit Analysis | Not started in new sequence | Explainable evaluations and reusable gap records |
