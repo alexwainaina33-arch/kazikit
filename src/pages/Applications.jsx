@@ -413,7 +413,7 @@ export default function Applications() {
     setComparingSnapshot(true)
     setSnapshotComparison(null)
     try {
-      const currentCv = await pb.collection('kk_cvs').getFirstListItem('user = "' + user.id + '"')
+      const currentCv = await loadCandidateProfile(pb.collection('kk_cvs'), user.id)
       const comparison = compareApplicationCvSnapshot(snapshot, currentCv)
       setSnapshotComparison({ applicationId: application.id, ...comparison })
     } catch (error) {
