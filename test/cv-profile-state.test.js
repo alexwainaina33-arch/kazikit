@@ -101,7 +101,7 @@ test('repairs invalid template, accent colour, photo and contact field types', (
 test('removes invalid and duplicate hidden section identifiers', () => {
   const result = mergeCvProfile({
     hiddenSections: ['referees', 'unknown', 'referees', null],
-  }, null, defaults)
+  }, null, { ...defaults, sectionOrder: ['summary', 'experience', 'education', 'skills', 'certifications', 'languages', 'achievements', 'referees'] })
   assert.deepEqual(result.hiddenSections, ['referees'])
 })
 
