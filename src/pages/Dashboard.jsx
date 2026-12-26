@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import { format, differenceInDays } from 'date-fns'
-import { getDashboardMetrics } from '../lib/dashboard-intelligence.js'
+import { getDashboardMetrics, getApplicationHealth, getNextAction } from '../lib/dashboard-intelligence.js'
 
 const SC = {
   applied:   { label: 'Applied',   bg: '#E4EEEA', tc: '#072A24' },
@@ -31,38 +31,12 @@ const TIPS = [
   { icon: '🧭', tip: 'Set a realistic weekly target for applications, networking and interview practice, then review your progress.' },
 ]
 
-// What a healthy job hunt looks like — based on activity in the last 7 days
-function getHealthScore(apps) {
-  const recent = apps.filter(a => {
-    try { return differenceInDays(new Date(), new Date(a.created)) <= 7 } catch { return false }
-  })
-  if (recent.length >= 5) return { score: 'Strong', color: 'var(--green)', bg: 'var(--green-light)', msg: 'You\'re applying consistently. Keep the momentum going.' }
-  if (recent.length >= 2) return { score: 'Active', color: 'var(--amber)', bg: 'var(--amber-light)', msg: 'Good start. Try to log 5+ applications per week.' }
-  return { score: 'Getting started', color: '#072A24', bg: '#E4EEEA', msg: 'Log your applications here so you can track your progress.' }
-}
-
-function getNextAction(apps) {
-  // Find the oldest "applied" with no follow-up in 5+ days
-  const needsFollowUp = apps.filter(a => {
-    if (a.status !== 'applied') return false
-    try { return differenceInDays(new Date(), new Date(a.applied_date || a.created)) >= 5 } catch { return false }
-  })
-  if (needsFollowUp.length > 0) {
-    return { type: 'followup', count: needsFollowUp.length, app: needsFollowUp[0] }
-  }
-  const interviews = apps.filter(a => a.status === 'interview')
-  if (interviews.length > 0) {
-    return { type: 'interview', count: interviews.length }
-  }
-  return null
-}
-
 export default function Dashboard() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [apps, setApps] = useState([])
   const [loading, setLoading] = useState(true)
-  const [purchases, setPurchases] = useState([])
+  const [purchases, setPurchases] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -82,11 +56,11 @@ export default function Dashboard() {
       try {
         const [appsRes, subsRes] = await Promise.all([
           pb.collection('kk_applications').getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' }),
-          pb.collection('kk_subscriptions').getList(1, 50, { filter: `user = "${user.id}"`, sort: '-created' }).catch(() => ({ items: [] })),
+          pb.collection('kk_subscriptions').getList(1, 50, { filter: `user = "${user.id}"`, sort: '-created' }).catch(() => null),
         ])
         if (!active) return
         setApps(appsRes.items)
-        setPurchases(subsRes.items)
+        setPurchases(subsRes?.items || null)
       } catch {
         if (active) setLoadError('We could not load your application data. Check your connection and try again.')
       } finally {
@@ -100,10 +74,10 @@ export default function Dashboard() {
 
   const counts = getDashboardMetrics(apps)
 
-  const health = getHealthScore(apps)
+  const health = getApplicationHealth(apps, counts.thisWeek)
   const nextAction = getNextAction(apps)
-  const hasPurchasedCV = purchases.some(p => ['cv_download','bundle','full_kit'].includes(p.plan))
-  const hasInterviewPrep = purchases.some(p => ['interview_prep','full_kit'].includes(p.plan))
+  const hasPurchasedCV = purchases?.some(p => ['cv_download','bundle','full_kit'].includes(p.plan)) ?? false
+  const hasInterviewPrep = purchases?.some(p => ['interview_prep','full_kit'].includes(p.plan)) ?? false
 
   // Stage funnel data
   const funnelData = [
@@ -265,7 +239,7 @@ export default function Dashboard() {
                 <div style={{ fontSize: 11, color: 'var(--text3)' }}>Safaricom, KCB, NGO — real questions</div>
               </div>
             </button>
-            {!hasPurchasedCV && apps.length > 0 && (
+            {purchases && !hasPurchasedCV && apps.length > 0 && (
               <button onClick={() => navigate('/upgrade')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 9, background: 'var(--green)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
                 <span style={{ fontSize: 20, flexShrink: 0 }}>🖨️</span>
                 <div>
@@ -345,7 +319,7 @@ export default function Dashboard() {
       </div>
 
       {/* ── UPSELL STRIP (only if not purchased) ───────────── */}
-      {!hasInterviewPrep && apps.length >= 3 && (
+      {purchases && !hasInterviewPrep && apps.length >= 3 && (
         <div style={{ marginTop: 16, background: 'var(--amber-light)', border: '1px solid #E3B462', borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>🎯</span>
           <div style={{ flex: 1 }}>

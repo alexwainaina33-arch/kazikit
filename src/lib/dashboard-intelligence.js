@@ -1,12 +1,18 @@
 const DAY_MS = 24 * 60 * 60 * 1000
 
+function validDate(value) {
+  if (!value) return null
+  const timestamp = new Date(value).getTime()
+  return Number.isFinite(timestamp) ? timestamp : null
+}
+
 export function getDashboardMetrics(applications = [], now = new Date()) {
   const items = Array.isArray(applications) ? applications : []
   const nowMs = now.getTime()
   const inLastSevenDays = items.filter(item => {
-    const created = new Date(item.created).getTime()
-    const age = nowMs - created
-    return Number.isFinite(created) && age >= 0 && age < 7 * DAY_MS
+    const created = validDate(item.created)
+    const age = created === null ? null : nowMs - created
+    return age !== null && age >= 0 && age < 7 * DAY_MS
   })
 
   return {
@@ -18,4 +24,28 @@ export function getDashboardMetrics(applications = [], now = new Date()) {
     ghosted: items.filter(item => item.status === 'ghosted').length,
     awaitingResponse: items.filter(item => item.status === 'applied').length,
   }
+}
+
+export function getApplicationHealth(applications = [], recentCount) {
+  const count = Number.isFinite(recentCount)
+    ? recentCount
+    : getDashboardMetrics(applications).thisWeek
+  if (count >= 5) return { score: 'Strong', color: 'var(--green)', bg: 'var(--green-light)', msg: 'You’re applying consistently. Keep the momentum going.' }
+  if (count >= 2) return { score: 'Active', color: 'var(--amber)', bg: 'var(--amber-light)', msg: 'Good start. Review your target roles and keep a steady rhythm.' }
+  return { score: 'Getting started', color: '#072A24', bg: '#E4EEEA', msg: 'Log your applications here so you can track your progress.' }
+}
+
+export function getNextAction(applications = [], now = new Date()) {
+  const items = Array.isArray(applications) ? applications : []
+  const nowMs = now.getTime()
+  const overdue = items
+    .filter(item => item.status === 'applied')
+    .map(item => ({ ...item, followUpAge: nowMs - (validDate(item.applied_date || item.created) ?? nowMs) }))
+    .filter(item => item.followUpAge >= 5 * DAY_MS)
+    .sort((a, b) => b.followUpAge - a.followUpAge)
+
+  if (overdue.length) return { type: 'followup', count: overdue.length, app: overdue[0] }
+  const interviews = items.filter(item => item.status === 'interview')
+  if (interviews.length) return { type: 'interview', count: interviews.length }
+  return null
 }
