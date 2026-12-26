@@ -54,7 +54,7 @@ test.describe('KaziKit browser smoke tests', () => {
   test('protected interview workspace redirects signed-out visitors to login', async ({ page }) => {
     await page.goto('/interview')
 
-    await expect(page).toHaveURL(/\/login$/)
+    await expect(page).toHaveURL(/login$/)
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 })
@@ -62,7 +62,7 @@ test.describe('KaziKit browser smoke tests', () => {
 test('private document vault redirects signed-out visitors to login', async ({ page }) => {
   await page.goto('/documents')
 
-  await expect(page).toHaveURL(/\/login$/)
+    await expect(page).toHaveURL(/login$/)
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
 })
 
@@ -85,7 +85,7 @@ test('all twelve private navigation destinations resolve to protected routes', a
 
   for (const destination of destinations) {
     await page.goto(destination)
-    await expect(page).toHaveURL(/\\/login$/)
+    await expect(page).toHaveURL(/login$/)
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   }
 })
