@@ -104,3 +104,11 @@ test('removes invalid and duplicate hidden section identifiers', () => {
   }, null, defaults)
   assert.deepEqual(result.hiddenSections, ['referees'])
 })
+
+
+test('rejects SVG and non-data photo payloads during profile restoration', () => {
+  const svg = mergeCvProfile({ photo: 'data:image/svg+xml;base64,PHN2Zz4=' }, null, defaults)
+  const remote = mergeCvProfile({ photo: 'https://example.com/photo.jpg' }, null, defaults)
+  assert.equal(svg.photo, null)
+  assert.equal(remote.photo, null)
+})
