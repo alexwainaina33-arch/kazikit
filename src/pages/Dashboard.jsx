@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import { format, differenceInDays } from 'date-fns'
-import { getDashboardMetrics, getApplicationHealth, getNextAction } from '../lib/dashboard-intelligence.js'
+import { getDashboardMetrics, getApplicationHealth, getNextAction, fetchAllPages } from '../lib/dashboard-intelligence.js'
 
 const SC = {
   applied:   { label: 'Applied',   bg: '#E4EEEA', tc: '#072A24' },
@@ -54,13 +54,13 @@ export default function Dashboard() {
       setLoading(true)
       setLoadError('')
       try {
-        const [appsRes, subsRes] = await Promise.all([
-          pb.collection('kk_applications').getList(1, 200, { filter: `user = "${user.id}"`, sort: '-created' }),
-          pb.collection('kk_subscriptions').getList(1, 50, { filter: `user = "${user.id}"`, sort: '-created' }).catch(() => null),
+        const [applicationItems, subscriptionItems] = await Promise.all([
+          fetchAllPages((page, perPage) => pb.collection('kk_applications').getList(page, perPage, { filter: `user = "${user.id}"`, sort: '-created' })),
+          fetchAllPages((page, perPage) => pb.collection('kk_subscriptions').getList(page, perPage, { filter: `user = "${user.id}"`, sort: '-created' })).catch(() => null),
         ])
         if (!active) return
-        setApps(appsRes.items)
-        setPurchases(subsRes?.items || null)
+        setApps(applicationItems)
+        setPurchases(subscriptionItems)
       } catch {
         if (active) setLoadError('We could not load your application data. Check your connection and try again.')
       } finally {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getDashboardMetrics, getApplicationHealth, getNextAction } from '../src/lib/dashboard-intelligence.js'
+import { getDashboardMetrics, getApplicationHealth, getNextAction, fetchAllPages } from '../src/lib/dashboard-intelligence.js'
 
 const now = new Date('2026-12-26T12:00:00.000Z')
 
@@ -65,4 +65,29 @@ test('follow-up queue chooses the oldest valid applied record and ignores invali
 
 test('invalid dates never enter the follow-up queue', () => {
   assert.equal(getNextAction([{ status: 'applied', created: 'invalid' }], now), null)
+})
+
+test('fetchAllPages loads every server-reported page in order', async () => {
+  const calls = []
+  const pages = [
+    { items: [{ id: 1 }, { id: 2 }], totalPages: 3 },
+    { items: [{ id: 3 }, { id: 4 }], totalPages: 3 },
+    { items: [{ id: 5 }], totalPages: 3 },
+  ]
+  const result = await fetchAllPages(async (page, perPage) => {
+    calls.push({ page, perPage })
+    return pages[page - 1]
+  }, 2)
+  assert.deepEqual(result.map(item => item.id), [1, 2, 3, 4, 5])
+  assert.deepEqual(calls, [{ page: 1, perPage: 2 }, { page: 2, perPage: 2 }, { page: 3, perPage: 2 }])
+})
+
+test('fetchAllPages handles an empty result without requesting extra pages', async () => {
+  let calls = 0
+  const result = await fetchAllPages(async () => {
+    calls += 1
+    return { items: [], totalPages: 0 }
+  })
+  assert.deepEqual(result, [])
+  assert.equal(calls, 1)
 })

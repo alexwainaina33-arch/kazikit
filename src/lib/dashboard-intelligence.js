@@ -49,3 +49,14 @@ export function getNextAction(applications = [], now = new Date()) {
   if (interviews.length) return { type: 'interview', count: interviews.length }
   return null
 }
+
+export async function fetchAllPages(getPage, perPage = 200) {
+  const firstPage = await getPage(1, perPage)
+  const items = [...(firstPage.items || [])]
+  const totalPages = Math.max(1, Number(firstPage.totalPages) || 1)
+  for (let page = 2; page <= totalPages; page += 1) {
+    const result = await getPage(page, perPage)
+    items.push(...(result.items || []))
+  }
+  return items
+}
