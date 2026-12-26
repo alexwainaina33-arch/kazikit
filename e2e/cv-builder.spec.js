@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('CV Builder loads, saves the canonical profile and shows portfolio website in preview', async ({ page }) => {
   let savedProfile = null;
+  await page.setViewportSize({ width: 390, height: 844 });
 
   await page.addInitScript(() => {
     localStorage.setItem('pocketbase_auth', JSON.stringify({
@@ -31,10 +32,11 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
 
   await page.route('**/api/collections/kk_cvs/records**', async route => {
     if (route.request().method() === 'GET') {
+      const items = savedProfile ? [{ id: 'candidate_cv_001', ...savedProfile }] : [];
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ page: 1, perPage: 2, totalItems: 0, totalPages: 0, items: [] }),
+        body: JSON.stringify({ page: 1, perPage: 2, totalItems: items.length, totalPages: items.length ? 1 : 0, items }),
       });
     }
     if (route.request().method() === 'POST') {
@@ -70,6 +72,14 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
 
   await page.getByRole('button', { name: /Full preview/ }).click();
   await expect(page.getByText('amina.example.com')).toBeVisible();
+  const columnCount = await page.locator('.cv-builder-layout').evaluate(element =>
+    getComputedStyle(element).gridTemplateColumns.trim().split(/\\s+/).length,
+  );
+  expect(columnCount).toBe(1);
+
+  await page.reload();
+  await expect(page.getByPlaceholder('Jane Wanjiku Kamau')).toHaveValue('Amina Njeri');
+  await expect(page.getByLabel('Portfolio / Website')).toHaveValue('amina.example.com');
 });
 
 
