@@ -1,0 +1,215 @@
+# KaziKit System Architecture & Integration Blueprint
+
+**Status:** Architecture baseline — proposed target model, grounded in the current `portfolio-readiness` branch.  
+**Branch:** `portfolio-readiness`  
+**Reviewed head:** `0987e95d717589a7cd6b58697f00fb510f65464d`  
+**Rule:** This document is the source of truth for dependency order and module acceptance. A module is not complete because its page exists or its unit tests pass.
+
+## 1. Product architecture
+
+KaziKit is one candidate career operating system, not twelve independent tools.
+
+The core flow is:
+
+1. Candidate identity and career evidence are established once.
+2. Evidence is securely stored and referenced, not repeatedly copied.
+3. Career goals and eligibility preferences shape role-fit analysis.
+4. Job discovery produces normalized, deduplicated opportunities.
+5. Each opportunity can become a saved target and then an application.
+6. Application preparation creates immutable, job-specific CV and letter versions.
+7. Applications link to contacts, communications, follow-ups, documents and interviews.
+8. Interview and application outcomes feed career development and future opportunity ranking.
+9. The weekly plan schedules the work; the Dashboard reads the entire system.
+10. Entitlements govern paid capabilities consistently across every entry point.
+
+### System layers
+
+- **Identity and tenant boundary:** authenticated user, account status, ownership and authorization.
+- **Candidate profile:** one canonical, versioned professional profile and career preferences.
+- **Evidence and documents:** source files, parsed/entered evidence, provenance, consent, retention and secure references.
+- **Opportunity intelligence:** provider records, normalized opportunities, eligibility, salary normalization, freshness and duplicate groups.
+- **Application lifecycle:** one application per candidate/opportunity, stage transitions, activity timeline, follow-ups and immutable submission snapshots.
+- **Relationships:** people and organizations linked to opportunities and applications.
+- **Career intelligence:** fit explanations, skill gaps, development goals, evidence-backed CV tailoring and interview feedback.
+- **Orchestration:** domain events, notifications, reminders, task plans and audit history.
+- **Experience:** the twelve navigation pages as views over shared domain services, not separate stores of truth.
+- **Commercial controls:** verified purchases, entitlement catalogue, expiry and feature gates.
+
+## 2. Canonical domain model
+
+The following is the target logical model. It is **not** a claim that these collections or database constraints already exist in PocketBase. Before any live schema migration, inspect the actual PocketBase collections, API rules, indexes and existing records, then write a reversible migration plan.
+
+| Logical entity | Purpose | Important relationships |
+|---|---|---|
+| CandidateProfile | Candidate's current professional facts and preferences | one per user; versioned |
+| CandidateEvidence | Atomic evidence such as skill, achievement, qualification or experience | belongs to profile; has source/provenance |
+| Document | File metadata, encrypted content reference, classification and retention | belongs to user; may support evidence, CV or application |
+| CareerGoal | Target role, location, work eligibility, salary and constraints | belongs to candidate |
+| SkillAssessment | Skill requirement, evidence strength, confidence and gap | links profile, goal and opportunity |
+| DevelopmentGoal | Learning/practice action and proof of demonstrated skill | links candidate and skill gap |
+| JobSource | Provider identity, URL, fetched/published/expiry evidence | many source records can map to one opportunity |
+| Opportunity | Canonical vacancy with normalized role, employer, location, salary and requirements | has source records; can have many candidate saves/applications |
+| OpportunityEvaluation | Eligibility result, fit dimensions, explanations and model/rules version | links candidate and opportunity |
+| SavedOpportunity | Candidate's saved state, notes and next action | unique candidate + opportunity |
+| Application | Candidate's application lifecycle for one opportunity | links opportunity, snapshots, contacts and events |
+| ApplicationArtifact | Immutable submitted CV, letter and supporting-document references | belongs to application |
+| ApplicationEvent | Append-only timeline for status changes, messages, tasks and outcomes | belongs to application |
+| Person | Recruiter, hiring manager, referral or professional contact | can link to organization, opportunity and application |
+| Organization | Employer/recruiter organization | linked to people and opportunities |
+| Interaction | Email, call, message, meeting or other contact history | links person and optionally application/opportunity |
+| Interview | Scheduled/completed interview, format, participants and feedback | belongs to application |
+| InterviewPractice | Practice session, questions, answers and coaching results | links candidate and optionally application |
+| WeeklyPlan / PlanTask | Scheduled actions and measurable progress | tasks reference domain records |
+| Notification | Due reminders, alerts and user preferences | links to source record and action URL |
+| DomainEvent | Durable, versioned record of important state transitions | actor, aggregate, event type and payload |
+| Entitlement / Purchase | Verified purchase and effective feature access | belongs to user; server-verified |
+
+### Required integrity rules
+
+- Every user-owned record is scoped to the authenticated user; client-supplied `user` fields are never trusted as authorization.
+- A canonical opportunity can have multiple source observations; provider duplicates must not create duplicate applications.
+- An application must reference a canonical opportunity or retain an explicitly marked manual opportunity snapshot.
+- One candidate cannot accidentally create duplicate active applications for the same opportunity without an explicit override.
+- Submitted CV, cover letter and supporting files are immutable application artifacts. Editing the master CV later must not rewrite what was submitted.
+- Every status transition records previous state, new state, actor and timestamp.
+- Events are append-only; corrections are compensating events, not silent history rewrites.
+- Local-only data must be labelled local-only and must not be presented as synchronized or backed up.
+- Missing, stale or unavailable source data must be represented as unknown, never silently converted into a positive eligibility or entitlement result.
+- Entitlements are created only by verified server-side payment workflows; all feature gates use one shared entitlement service.
+
+## 3. Current branch reality — verified from source inspection
+
+### Persisted/shared today
+
+- `kk_users`: PocketBase authentication collection used by AuthContext.
+- `kk_cvs`: CVBuilder, CareerAnalysis, CareerDevelopment, JobBoard and server-side cover-letter flow read the candidate CV.
+- `kk_applications`: Applications and Dashboard use this collection. Application intelligence currently stores extra metadata in the existing `notes` field, including follow-ups, activity, job context, CV snapshots and cover-letter/practice information.
+- `kk_subscriptions`: purchase and entitlement checks use this collection.
+- `src/lib/application-intelligence.js`: central helpers for application metadata, activity, follow-ups, CV snapshots and interview practice metadata.
+
+### Browser-local or transient today
+
+- Recruiter & Network CRM: user-scoped `localStorage` key `kazikit-professional-contacts:<userId>`.
+- Career Development: user-scoped `localStorage` key `kazikit-career-development:<userId>`.
+- Weekly Job Plan: user/week-scoped `localStorage` key `kazikit-job-plan:<userId>:<week>`.
+- Saved jobs: user-scoped `localStorage` key `kazikit:saved-jobs:<userId>`.
+- Job alert definitions and seen IDs: user-scoped localStorage keys from `job-alerts`.
+- Job discovery cache: browser-local cache.
+- Cross-page job handoffs: `sessionStorage` keys for CV targeting, cover letter and interview prefill.
+- CV application working copy: transient sessionStorage.
+
+**Consequences:** these modules are not yet one synchronized, durable system. Local storage can be lost with browser/device changes and is not shared across devices. Session handoffs are temporary. Application notes are a compatibility store, not a scalable relational event model. This must be addressed deliberately, preserving existing data and avoiding a risky big-bang rewrite.
+
+### Source-level integration risks already identified
+
+- CVBuilder currently loads only the first CV record and a bounded purchase page; uniqueness and pagination behavior must be verified against real collection rules.
+- JobBoard's create-application duplicate check reads a bounded first page of applications; this can miss older records.
+- JobBoard saves a job as an application using copied role/company and job context in notes rather than a canonical opportunity foreign key.
+- Several important modules persist to localStorage while applications and CVs persist to PocketBase.
+- SessionStorage handoffs can fail across tabs and do not provide durable relationships.
+- Live PocketBase collection schema, API rules, indexes and file storage policies are not included in this repository; do not invent their current state.
+
+## 4. Cross-module contract
+
+| Producer/action | Canonical record or event | Consumers |
+|---|---|---|
+| CV saved/updated | CandidateProfileVersioned | Fit Analysis, CV tailoring, cover letters, interview evidence, job ranking |
+| Document added/verified | DocumentAdded / EvidenceVerified | CV Builder, Fit Analysis, applications, Interview Prep |
+| Career target changed | CareerGoalChanged | Fit Analysis, Find Jobs, Weekly Plan, Dashboard |
+| Vacancy ingested/refreshed | OpportunityDiscovered / OpportunityRefreshed | deduplication, eligibility, ranking, alerts, saved opportunities |
+| Opportunity saved | OpportunitySaved | Weekly Plan, Dashboard, Applications |
+| Application created | ApplicationCreated | CRM, reminders, weekly plan, Dashboard |
+| Application stage changed | ApplicationStageChanged | timeline, reminders, analytics, Dashboard |
+| Recruiter interaction recorded | ContactInteractionRecorded | related application timeline, follow-up queue, Dashboard |
+| Interview scheduled | InterviewScheduled | Interview Prep, reminders, Weekly Plan, Dashboard |
+| Interview feedback saved | InterviewFeedbackRecorded | application timeline, competency gaps, Career Development |
+| Offer/rejection recorded | ApplicationOutcomeRecorded | conversion analytics, Career Fit, career strategy |
+| Plan task completed | PlanTaskCompleted | related module progress, Dashboard |
+| Purchase verified/expired | EntitlementChanged | shared feature gates, Upgrade, Dashboard |
+
+Every event contract must include: `eventId`, `eventType`, `schemaVersion`, `occurredAt`, `actorUserId`, `aggregateType`, `aggregateId`, `correlationId`, and a validated payload. Events must be idempotently consumed. Sensitive CV/document contents must never be copied into general event payloads; events carry IDs and minimal metadata only.
+
+## 5. Dependency-first implementation sequence
+
+The existing sidebar order is a presentation choice, not the engineering sequence.
+
+| Build order | Navigation item | Dependencies that must exist first | Required exit result |
+|---:|---|---|---|
+| 0 | Shared platform foundation (not a nav item) | Existing authentication and PocketBase baseline | Ownership/security model, canonical entity map, event contracts, migration strategy, shared service boundaries and integration tests |
+| 1 | CV Builder | Foundation | Canonical candidate profile, version history, evidence provenance, safe import/export and shared profile service |
+| 2 | Document Vault | Profile and foundation | Durable document metadata, secure storage contract, file classification, links to evidence and applications, access/retention controls |
+| 3 | Career Fit Analysis | Profile, evidence and goals | Explainable multi-dimension evaluation with confidence, eligibility separated from fit, reusable gap records |
+| 4 | Career Development | Skill gaps and profile evidence | Development actions linked to gaps, milestones, proof and demonstrated-skill feedback |
+| 5 | Find Jobs | Profile, goals, fit and opportunity model | Multi-source ingestion, normalization, deduplication, eligibility, salary normalization, freshness and saved-opportunity records |
+| 6 | Recruiter & Network CRM | People/organizations and opportunity/application relationships | Durable contacts, interaction timeline, linked recruiters and follow-ups |
+| 7 | Cover Letter AI | Profile, opportunity, evidence and document services | Job-specific, factual letter versions linked to opportunity and application; safe export |
+| 8 | Applications | Opportunity, artifacts, CRM and event services | Complete lifecycle, immutable submission packet, activity history, reminders, import/export and outcome capture |
+| 9 | Interview Prep | Application snapshot, opportunity requirements and evidence | Vacancy-specific prep, practice, feedback and linked competency gaps |
+| 10 | Weekly Job Plan | All workflow modules and notifications | Plans generated from actual priorities and tasks linked to records; completion updates source records |
+| 11 | Dashboard | All domain services and event summaries | Accurate whole-system cockpit, real actions, cross-module alerts and outcome intelligence |
+| 12 | Buy / Upgrade | Shared entitlement service and audited feature gates | Transparent catalogue, verified payment, idempotency, entitlement lifecycle and consistent access checks |
+
+## 6. How we migrate without breaking existing users
+
+1. Inventory every current PocketBase collection, field, index, API rule and existing record before proposing schema changes.
+2. Inventory browser storage keys and their actual payload shapes; add safe versioned readers and export/backup paths.
+3. Introduce canonical service interfaces while retaining old readers.
+4. Backfill existing application notes and local records into canonical records only after collision, ownership and data-loss tests.
+5. Dual-read/dual-write only where necessary, with explicit reconciliation and telemetry; avoid indefinite dual-write.
+6. Move each module to the shared service in dependency order.
+7. Verify old records remain accessible and correctly linked; only then deprecate compatibility paths.
+8. Do not delete local data or existing collections as part of an unverified migration.
+
+## 7. Quality gates and evidence
+
+A navigation item is complete only when all of these pass:
+
+- Full screen/state inventory: loading, empty, populated, invalid, error, offline, permission-denied and mobile.
+- Every button, link, keyboard action and destructive action tested.
+- All reads/writes use shared domain services and correct user ownership.
+- Producer-to-consumer flows verified in both directions where appropriate.
+- No silent data loss, duplicated records, stale status or false positive entitlement.
+- Unit tests for domain rules and malformed input.
+- Integration tests for persistence, authorization, idempotency and migration compatibility.
+- Browser E2E tests for the complete user journey, not just route existence.
+- Accessibility and responsive checks.
+- Security review of data exposure, file access, user isolation and payment/entitlement boundaries.
+- Dependency audit reviewed; lint, unit/integration tests, E2E and production build pass on the exact latest commit.
+- Evidence recorded in the module checklist with commit and CI run identifiers.
+
+## 8. Competitor differentiation — measurable, not marketing claims
+
+KaziKit should compete on workflow depth and trust, not inflated feature counts:
+
+1. One candidate evidence graph reused across CVs, fit, letters, applications and interviews.
+2. Explainable job ranking that separates legal/work eligibility from role fit and preference fit.
+3. Opportunity provenance and freshness, including source observations and duplicate resolution.
+4. Immutable, auditable application packets showing exactly what was submitted.
+5. Recruiter relationship intelligence linked to actual opportunities and application stages.
+6. Interview coaching grounded in submitted evidence, with feedback feeding development plans.
+7. A closed-loop job search plan driven by real overdue tasks, opportunity changes and application outcomes.
+8. Privacy-first controls, portable export and honest labels for local-only/offline data.
+9. Accessible, low-bandwidth, mobile-friendly workflows that do not require paid AI to remain useful.
+10. Transparent confidence, uncertainty and limitations; no fabricated job facts, candidate credentials or hiring predictions.
+
+Do not claim KaziKit is "10x better" until comparative usability, accuracy, task-completion and reliability tests support that claim.
+
+## 9. Module checklist
+
+| Module | Status | Evidence required before checkmark |
+|---|---|---|
+| Shared platform foundation | In progress | Domain inventory, data ownership map, event contract, migration plan, baseline tests |
+| CV Builder | Not started in new sequence | Profile and evidence service, versions, integrations and CI |
+| Document Vault | Not started in new sequence | Secure storage, provenance, links, access tests and CI |
+| Career Fit Analysis | Not started in new sequence | Explainable evaluations and reusable gap records |
+| Career Development | Not started in new sequence | Linked skill gaps, milestones and evidence |
+| Find Jobs | Not started in new sequence | Canonical opportunities, dedupe, eligibility, freshness and alerts |
+| Recruiter & Network CRM | Not started in new sequence | Durable linked contacts and interaction events |
+| Cover Letter AI | Not started in new sequence | Grounded versions linked to opportunities/applications |
+| Applications | Not started in new sequence | Canonical lifecycle and immutable application packet |
+| Interview Prep | Not started in new sequence | Application-grounded sessions and feedback loop |
+| Weekly Job Plan | Not started in new sequence | Domain-linked task orchestration |
+| Dashboard | Existing work; not signed off | Whole-system integration and all quality gates |
+| Buy / Upgrade | Not started in new sequence | One entitlement service and end-to-end payment proof |
+
+**No merge, production deployment, destructive migration or paid-service activation is authorized by this blueprint.**
