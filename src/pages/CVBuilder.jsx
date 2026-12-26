@@ -405,10 +405,10 @@ export default function CVBuilder() {
                   onMouseLeave={e=>e.currentTarget.style.borderColor='var(--border)'}
                 >
                   {cv.photo
-                    ? <img src={cv.photo} alt="CV" style={{width:'100%',height:'100%',objectFit:'cover'}} />
+                    ? <img src={cv.photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}} />
                     : <div style={{textAlign:'center',padding:4}}><div style={{fontSize:20}}>📷</div><div style={{fontSize:9,color:'var(--text3)',marginTop:2}}>Click to upload</div></div>
                   }
-                </div>
+                </button>
                 <div style={{flex:1}}>
                   <div style={{fontSize:12,fontWeight:600,color:'var(--text2)',marginBottom:4}}>Passport/ID photo</div>
                   <div style={{fontSize:11,color:'var(--text3)',lineHeight:1.5,marginBottom:6}}>Square photo recommended. Under 500KB. Shows in Modern & Executive templates.</div>
