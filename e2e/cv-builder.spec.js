@@ -1,0 +1,73 @@
+import { test, expect } from '@playwright/test';
+
+test('CV Builder loads, saves the canonical profile and shows portfolio website in preview', async ({ page }) => {
+  let savedProfile = null;
+
+  await page.addInitScript(() => {
+    localStorage.setItem('pocketbase_auth', JSON.stringify({
+      token: 'test-session-token',
+      model: { id: 'candidate_user_123', email: 'candidate@example.com' },
+    }));
+  });
+
+  await page.route('https://fieldtrack-kenya.fly.dev/api/collections/kk_users/auth-refresh', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        token: 'test-session-token',
+        record: { id: 'candidate_user_123', email: 'candidate@example.com' },
+      }),
+    }),
+  );
+
+  await page.route('**/api/collections/kk_subscriptions/records**', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ page: 1, perPage: 100, totalItems: 0, totalPages: 0, items: [] }),
+    }),
+  );
+
+  await page.route('**/api/collections/kk_cvs/records**', async route => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ page: 1, perPage: 2, totalItems: 0, totalPages: 0, items: [] }),
+      });
+    }
+    if (route.request().method() === 'POST') {
+      savedProfile = route.request().postDataJSON();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'candidate_cv_001',
+          ...savedProfile,
+          created: '2026-12-27 00:00:00.000Z',
+          updated: '2026-12-27 00:00:00.000Z',
+        }),
+      });
+    }
+    return route.continue();
+  });
+
+  await page.goto('/cv');
+  await expect(page.getByText('CV Builder', { exact: true })).toBeVisible();
+  await expect(page.getByText('Your saved CV is still loading…')).toHaveCount(0);
+
+  await page.getByPlaceholder('Jane Wanjiku Kamau').fill('Amina Njeri');
+  await page.getByLabel('Portfolio / Website').fill('amina.example.com');
+  await page.getByRole('button', { name: /Save CV/ }).click();
+
+  await expect(page.getByText('CV saved!')).toBeVisible();
+  expect(savedProfile).toMatchObject({
+    user: 'candidate_user_123',
+    full_name: 'Amina Njeri',
+    website: 'amina.example.com',
+  });
+
+  await page.getByRole('button', { name: /Full preview/ }).click();
+  await expect(page.getByText('amina.example.com')).toBeVisible();
+});
