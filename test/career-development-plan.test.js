@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizeDevelopmentGoal, summarizeDevelopmentPlan, mergeCvSkillsIntoPlan } from '../src/lib/career-development-plan.js';
+
+test('normalises valid goals and constrains unsupported status and priority', () => {
+  const result = normalizeDevelopmentGoal({ skill: '  Advanced Excel  ', status: 'unknown', priority: 'urgent', dueDate: '2027-04-30', action: ' Practise pivot tables ' });
+  assert.deepEqual(result.goal, { id: null, skill: 'Advanced Excel', status: 'To learn', priority: 'Medium', dueDate: '2027-04-30', action: 'Practise pivot tables', evidence: '', updatedAt: null });
+});
+
+test('rejects blank and overlong skill names', () => {
+  assert.match(normalizeDevelopmentGoal({ skill: '  ' }).error, /Enter a skill/);
+  assert.match(normalizeDevelopmentGoal({ skill: 'x'.repeat(101) }).error, /under 100/);
+});
+
+test('summary calculates progress and outstanding high-priority goals', () => {
+  const result = summarizeDevelopmentPlan([
+    { status: 'Demonstrated', priority: 'High' },
+    { status: 'Practised', priority: 'High' },
+    { status: 'In progress', priority: 'Medium' },
+    { status: 'To learn', priority: 'Low' },
+  ]);
+  assert.deepEqual(result, { total: 4, demonstrated: 1, practised: 1, inProgress: 1, toLearn: 1, highPriority: 1, completionPercent: 25 });
+});
+
+test('empty and invalid collections produce safe summaries', () => {
+  assert.equal(summarizeDevelopmentPlan([]).completionPercent, 0);
+  assert.equal(summarizeDevelopmentPlan(null).total, 0);
+});
+
+test('CV skills can seed a plan without duplicate skills', () => {
+  const goals = [{ skill: 'Excel', status: 'In progress' }];
+  const result = mergeCvSkillsIntoPlan(goals, ['Excel', 'Xero', '  QuickBooks ', '']);
+  assert.equal(result.length, 3);
+  assert.deepEqual(result.slice(1).map(item => item.skill), ['Xero', 'QuickBooks']);
+  assert.equal(result[1].status, 'Demonstrated');
+});
