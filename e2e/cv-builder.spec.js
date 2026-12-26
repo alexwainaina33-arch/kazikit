@@ -61,6 +61,32 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
 
   await page.getByPlaceholder('Jane Wanjiku Kamau').fill('Amina Njeri');
   await page.getByLabel('Portfolio / Website').fill('amina.example.com');
+
+  await page.getByPlaceholder(/Results-driven marketing professional/).fill('Finance professional with experience in reporting, reconciliations and operational controls. Known for accurate analysis and reliable delivery.');
+  await page.getByRole('button', { name: /Work Experience/ }).click();
+  await page.getByPlaceholder('Safaricom PLC').fill('Example Ltd');
+  await page.getByPlaceholder('Senior Marketing Officer').fill('Finance Officer');
+  await page.getByPlaceholder('Jan 2022 – Present').fill('Jan 2022 – Present');
+  await page.getByPlaceholder(/Grew brand awareness by 40%/).fill('Reconciled monthly accounts and improved reporting accuracy by 25%.');
+  await page.getByRole('button', { name: /Education/ }).click();
+  await page.getByPlaceholder('University of Nairobi').fill('University of Nairobi');
+  await page.getByPlaceholder('BSc. Business Administration (Marketing)').fill('Bachelor of Commerce');
+  await page.getByPlaceholder('2021').fill('2021');
+  await page.getByPlaceholder('Upper Second Class').fill('Second Class Upper');
+  await page.getByRole('button', { name: /Skills/ }).click();
+  await page.getByPlaceholder('Type a skill and press Enter...').fill('Financial reporting');
+  await page.getByPlaceholder('Type a skill and press Enter...').press('Enter');
+  await page.getByRole('button', { name: /Languages/ }).click();
+  await page.getByPlaceholder('Swahili').fill('English');
+  await page.getByRole('button', { name: /Achievements & Awards/ }).click();
+  await page.getByPlaceholder('Employee of the Year 2023 — Equity Bank Kenya').fill('Improved month-end reporting accuracy by 25%.');
+  await page.getByRole('button', { name: /Referees/ }).click();
+  await page.getByPlaceholder('Dr. James Mwangi').fill('James Mwangi');
+  await page.getByPlaceholder('Head of Marketing').fill('Finance Manager');
+  await page.getByPlaceholder('Equity Bank Kenya').fill('Example Group');
+  await page.getByPlaceholder('+254 7XX XXX XXX').last().fill('+254700000000');
+  await page.getByPlaceholder('j.mwangi@equitybank.co.ke').fill('james@example.com');
+
   await page.getByRole('button', { name: /Certifications/ }).click();
   await page.getByPlaceholder('Google Project Management Certificate').fill('Google Project Management Certificate');
   await page.getByPlaceholder('Coursera / Google').fill('Google');
@@ -73,7 +99,14 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
     user: 'candidate_user_123',
     full_name: 'Amina Njeri',
     website: 'amina.example.com',
+    summary: 'Finance professional with experience in reporting, reconciliations and operational controls. Known for accurate analysis and reliable delivery.',
+    experience: [{ company: 'Example Ltd', role: 'Finance Officer', duration: 'Jan 2022 – Present', description: 'Reconciled monthly accounts and improved reporting accuracy by 25%.' }],
+    education: [{ school: 'University of Nairobi', degree: 'Bachelor of Commerce', year: '2021', grade: 'Second Class Upper' }],
+    skills: ['Financial reporting'],
     certifications: [{ title: 'Google Project Management Certificate', issuer: 'Google', year: '2025', link: 'https://credentials.example.com/verify/123' }],
+    languages: [{ language: 'English', proficiency: 'Fluent' }],
+    achievements: [{ text: 'Improved month-end reporting accuracy by 25%.' }],
+    referees: [{ name: 'James Mwangi', title: 'Finance Manager', company: 'Example Group', phone: '+254700000000', email: 'james@example.com' }],
   });
 
   await page.getByRole('button', { name: /Full preview/ }).click();
