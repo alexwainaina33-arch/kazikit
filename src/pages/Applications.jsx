@@ -193,7 +193,7 @@ export default function Applications() {
       setSearchParams({}, { replace: true })
       return
     }
-    if (requestedId && !loading) {
+    if (requestedId && !loading && !loadError) {
       const requestedApplication = apps.find(app => app.id === requestedId)
       if (requestedApplication) {
         const intelligence = readApplicationIntelligence(requestedApplication.notes)
@@ -201,9 +201,12 @@ export default function Applications() {
         setEditing(requestedApplication.id)
         setShowForm(true)
         setSearchParams({}, { replace: true })
+      } else {
+        toast.error('That application could not be found. It may have been deleted.')
+        setSearchParams({}, { replace: true })
       }
     }
-  }, [searchParams, setSearchParams, apps, loading])
+  }, [searchParams, setSearchParams, apps, loading, loadError])
 
   const openEdit = app => {
     const intelligence = readApplicationIntelligence(app.notes)

@@ -4,6 +4,7 @@ import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import { format, differenceInDays } from 'date-fns'
 import { getDashboardMetrics, getApplicationHealth, getNextAction, fetchAllPages } from '../lib/dashboard-intelligence.js'
+import { hasActiveEntitlement } from '../../lib/purchase-entitlements.js'
 
 const SC = {
   applied:   { label: 'Applied',   bg: '#E4EEEA', tc: '#072A24' },
@@ -76,8 +77,8 @@ export default function Dashboard() {
 
   const health = getApplicationHealth(apps, counts.thisWeek)
   const nextAction = getNextAction(apps)
-  const hasPurchasedCV = purchases?.some(p => ['cv_download','bundle','full_kit'].includes(p.plan)) ?? false
-  const hasInterviewPrep = purchases?.some(p => ['interview_prep','full_kit'].includes(p.plan)) ?? false
+  const hasPurchasedCV = hasActiveEntitlement(purchases, 'cv_download')
+  const hasInterviewPrep = hasActiveEntitlement(purchases, 'interview_prep')
 
   // Stage funnel data
   const funnelData = [
