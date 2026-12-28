@@ -31,15 +31,9 @@ export default function ProfessionalContacts() {
   const [searchParams] = useSearchParams()
   const storageKey = useMemo(() => `kazikit-professional-contacts:${user?.id || 'guest'}`, [user?.id])
   const [contactStore, setContactStore] = useState(() => ({ key: storageKey, items: loadContacts(storageKey) }))
-  // Do not read one account's records during render and then let an earlier
-  // account's empty state overwrite them when authentication resolves.
-  const contacts = contactStore.key === storageKey ? contactStore.items : []
-
-  useEffect(() => {
-    if (contactStore.key !== storageKey) {
-      setContactStore({ key: storageKey, items: loadContacts(storageKey) })
-    }
-  }, [storageKey, contactStore.key])
+  // Resolve the current account's records during render, but never persist
+  // another account's stale state under the newly resolved account key.
+  const contacts = contactStore.key === storageKey ? contactStore.items : loadContacts(storageKey)
 
   useEffect(() => {
     if (contactStore.key !== storageKey) return
