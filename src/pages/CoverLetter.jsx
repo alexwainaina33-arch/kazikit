@@ -95,6 +95,8 @@ export default function CoverLetter() {
     setGenerating(true)
     setPaid(false)
     setLetter('')
+    setLetterToken('')
+    setFitReport(null)
 
     try {
       const generated = await generateCoverLetter({
@@ -359,7 +361,6 @@ export default function CoverLetter() {
                 <div>✓ References your actual experience</div>
                 <div>✓ Mentions the company by name</div>
                 <div>✓ Connects your skills to their requirements</div>
-                <div>✓ 200–280 words — professional length</div>
               </div>
             </div>
           )}
@@ -479,7 +480,9 @@ export default function CoverLetter() {
                   {company && <div style={{ marginBottom: 16, fontSize: 13 }}>{company}</div>}
                   {role && <div style={{ fontWeight: 700, marginBottom: 16, fontSize: 13 }}>RE: Application for {role}</div>}
                   <div style={{ marginBottom: 16, borderBottom: '1px solid var(--border)', paddingBottom: 8 }} />
-                  {letter}
+                  {paid
+                    ? <textarea aria-label="Edit your full cover letter" value={letter} onChange={event => setLetter(event.target.value)} rows={16} style={{ width: '100%', minHeight: 320, resize: 'vertical', border: '1px solid var(--border)', borderRadius: 6, padding: 12, color: '#10201C', background: 'var(--surface)', font: '13px/1.9 Georgia, serif', boxSizing: 'border-box' }} />
+                    : letter}
                 </div>
               </div>
 
