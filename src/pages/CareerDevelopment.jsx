@@ -45,9 +45,14 @@ export default function CareerDevelopment() {
 
   const summary = summarizeDevelopmentPlan(goals)
   const persist = next => {
+    if (next.length > 200) {
+      toast.error('Your development plan can contain up to 200 goals. Remove an existing goal before adding more.')
+      return false
+    }
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next))
-      setGoals(next)
+      const normalized = normalizeSavedDevelopmentGoals(next)
+      window.localStorage.setItem(storageKey, JSON.stringify(normalized))
+      setGoals(normalized)
       return true
     } catch {
       toast.error('Could not save your development plan on this device.')
