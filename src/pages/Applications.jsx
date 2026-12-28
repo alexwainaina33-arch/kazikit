@@ -655,7 +655,7 @@ export default function Applications() {
                     <button type="button" onClick={() => openEdit(app)} style={{ width: '100%', textAlign: 'left', padding: 0, border: 0, background: 'transparent', color: 'var(--text)', cursor: 'pointer' }}>
                       <div style={{ fontWeight: 650, fontSize: 12 }}>{app.company} · {app.role}</div>
                       <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.next_action || 'Scheduled follow-up'}</div>
-                      {details.follow_up_date && <div style={{ fontSize: 11, color: state === 'overdue' ? 'var(--ochre)' : 'var(--text3)', marginTop: 4 }}>{state === 'overdue' ? 'Overdue · ' : state === 'today' ? 'Due today · ' : 'Due '}{details.follow_up_date}</div>}
+                      {details.follow_up_date && <div style={{ fontSize: 11, color: state === 'overdue' ? 'var(--ochre)' : 'var(--text3)', marginTop: 4 }}>{state === 'overdue' ? 'Overdue · ' : state === 'today' ? 'Due today · ' : 'Due '}{displayDate(details.follow_up_date)}</div>}
                     </button>
                     <button type="button" className="btn-outline" onClick={() => markFollowUpComplete(app)} style={{ marginTop: 8, padding: '6px 9px', fontSize: 10 }}>✓ Mark follow-up done</button>
                   </div>
