@@ -100,3 +100,13 @@ test('Career Fit saves and reopens complete reports and connects them to intervi
   expect(goals.every(goal => goal.action.includes('genuine skill gap or missing CV evidence'))).toBe(true)
   await expect(page.getByText(goals[0].skill, { exact: true })).toBeVisible()
 })
+
+test('Career Development remembers the user-edited target role after reload', async ({ page }) => {
+  await signInAndLoadCv(page)
+  await page.goto('/career-development')
+  const targetRole = page.getByLabel('Target role')
+  await expect(targetRole).toHaveValue('Finance Officer')
+  await targetRole.fill('Product Manager')
+  await page.reload()
+  await expect(page.getByLabel('Target role')).toHaveValue('Product Manager')
+})

@@ -14,6 +14,7 @@ const STATUSES = ['To learn', 'In progress', 'Practised', 'Demonstrated']
 export default function CareerDevelopment() {
   const { user } = useAuth()
   const storageKey = useMemo(() => `kazikit-career-development:${user?.id || 'guest'}`, [user?.id])
+  const targetRoleKey = useMemo(() => `kazikit-career-development-target-role:${user?.id || 'guest'}`, [user?.id])
   const [goals, setGoals] = useState(() => {
     try {
       const parsed = JSON.parse(window.localStorage.getItem(`kazikit-career-development:${user?.id || 'guest'}`) || '[]')
@@ -22,7 +23,9 @@ export default function CareerDevelopment() {
   })
   const [cvSkills, setCvSkills] = useState([])
   const [cvLoading, setCvLoading] = useState(true)
-  const [targetRole, setTargetRole] = useState('')
+  const [targetRole, setTargetRole] = useState(() => {
+    try { return window.localStorage.getItem(`kazikit-career-development-target-role:${user?.id || 'guest'}`) ?? '' } catch { return '' }
+  })
   const [skill, setSkill] = useState('')
   const [priority, setPriority] = useState('High')
   const [dueDate, setDueDate] = useState('')
@@ -35,13 +38,13 @@ export default function CareerDevelopment() {
       .then(record => {
         if (!cancelled) {
           setCvSkills(Array.isArray(record.skills) ? record.skills : [])
-          setTargetRole(record.job_title || '')
+          if (window.localStorage.getItem(targetRoleKey) === null) setTargetRole(record.job_title || '')
         }
       })
       .catch(error => { if (!cancelled) { setCvSkills([]); toast.error(error.message || 'Could not load your candidate profile.') } })
       .finally(() => { if (!cancelled) setCvLoading(false) })
     return () => { cancelled = true }
-  }, [user.id])
+  }, [user.id, targetRoleKey])
 
   const summary = summarizeDevelopmentPlan(goals)
   const persist = next => {
@@ -141,7 +144,7 @@ export default function CareerDevelopment() {
           <div><h3 style={{ margin:'0 0 4px' }}>1. Set your career direction</h3><p style={{ margin:0, color:'var(--text2)', fontSize:12 }}>Use the target role to keep your learning focused.</p></div>
           <span style={{ fontSize:11, color:cvLoading ? 'var(--text2)' : cvSkills.length ? 'var(--green)' : 'var(--amber)' }}>{cvLoading ? 'Checking CV…' : cvSkills.length ? `${cvSkills.length} CV skills available` : 'No saved CV skills found'}</span>
         </div>
-        <label style={{ display:'block', fontSize:12, fontWeight:700, marginTop:12 }}>Target role<input style={{ ...field, display:'block', marginTop:5 }} value={targetRole} onChange={event => setTargetRole(event.target.value)} placeholder="e.g. Senior Accountant, Software Developer" /></label>
+        <label style={{ display:'block', fontSize:12, fontWeight:700, marginTop:12 }}>Target role<input style={{ ...field, display:'block', marginTop:5 }} value={targetRole} onChange={event => { const value = event.target.value.slice(0, 200); setTargetRole(value); try { window.localStorage.setItem(targetRoleKey, value) } catch { toast.error('Could not save your target role on this device.') } }} placeholder="e.g. Senior Accountant, Software Developer" maxLength={200} /></label>
         <button type="button" style={{ ...secondary, marginTop:10 }} onClick={importCvSkills} disabled={cvLoading || !cvSkills.length}>Add my saved CV skills as demonstrated</button>
         <p style={{ fontSize:11, color:'var(--text2)', margin:'7px 0 0' }}>This imports skills already listed in your CV as existing evidence. It does not claim you have mastered new skills.</p>
       </section>
