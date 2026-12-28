@@ -33,7 +33,7 @@ export function getApplicationHealth(applications = [], recentCount) {
     ? recentCount
     : getDashboardMetrics(applications).thisWeek
   if (count >= 5) return { score: 'Strong', color: 'var(--green)', bg: 'var(--green-light)', msg: 'You’re applying consistently. Keep the momentum going.' }
-  if (count >= 2) return { score: 'Active', color: 'var(--amber)', bg: 'var(--amber-light)', msg: 'Good start. Review your target roles and keep a steady rhythm.' }
+  if (count >= 1) return { score: 'Active', color: 'var(--amber)', bg: 'var(--amber-light)', msg: count === 1 ? 'You have started logging applications. Keep a steady rhythm and review your follow-ups.' : 'Good start. Review your target roles and keep a steady rhythm.' }
   return { score: 'Getting started', color: '#072A24', bg: '#E4EEEA', msg: 'Log your applications here so you can track your progress.' }
 }
 
