@@ -37,8 +37,9 @@ export function normalizeProfessionalContact(input = {}) {
   const email = clean(input.email).toLowerCase()
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' }
   const rawReminder = typeof input.nextReminder === 'string' ? input.nextReminder : ''
-  const parsedReminder = /^\d{4}-\d{2}-\d{2}$/.test(rawReminder) ? new Date(`${rawReminder}T00:00:00`) : null
-  const nextReminder = parsedReminder && !Number.isNaN(parsedReminder.getTime()) && parsedReminder.toISOString().slice(0,10) === rawReminder ? rawReminder : ''
+  const dateParts = /^\d{4}-\d{2}-\d{2}$/.test(rawReminder) ? rawReminder.split('-').map(Number) : []
+  const parsedReminder = dateParts.length === 3 ? new Date(dateParts[0], dateParts[1] - 1, dateParts[2]) : null
+  const nextReminder = parsedReminder && parsedReminder.getFullYear() === dateParts[0] && parsedReminder.getMonth() === dateParts[1] - 1 && parsedReminder.getDate() === dateParts[2] ? rawReminder : ''
   return { contact: {
     id: clean(input.id) || null, name, company: clean(input.company).slice(0,120),
     role: clean(input.role).slice(0,120), type: TYPES.includes(input.type) ? input.type : 'Professional contact',
