@@ -60,6 +60,16 @@ async function deleteOwnedVaultDocuments(ownerId) {
   })
 }
 
+function assertOwnedVaultRecord(record, ownerId) {
+  if (!record || record.ownerId !== String(ownerId) || record.envelope?.ownerId !== String(ownerId)) {
+    throw new Error('This document does not belong to the signed-in account. Refresh your vault and try again.')
+  }
+  if (record.id !== record.envelope?.id && typeof record.id !== 'string') {
+    throw new Error('This document record is invalid.')
+  }
+  return record
+}
+
 function formatBytes(bytes) {
   return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' KB' : (bytes / (1024 * 1024)).toFixed(1) + ' MB'
 }
@@ -155,6 +165,7 @@ export default function Documents() {
 
   const changeDocumentLink = async (record, applicationId) => {
     try {
+      assertOwnedVaultRecord(record, user.id)
       const application = applicationId ? applications.find(item => item.id === applicationId) : null
       if (applicationId && !application) throw new Error('Choose an application from your account')
       const updated = updateApplicationDocumentLink(record, application, user.id)
@@ -179,6 +190,7 @@ export default function Documents() {
   }
 
   const downloadDocument = async record => {
+    try { assertOwnedVaultRecord(record, user.id) } catch (cause) { return toast.error(cause.message) }
     if (!passphrase) return toast.error('Enter your vault passphrase to unlock this document')
     try {
       const opened = await decryptVaultDocument(record.envelope, passphrase, user.id)
@@ -198,6 +210,7 @@ export default function Documents() {
   }
 
   const deleteDocument = async record => {
+    try { assertOwnedVaultRecord(record, user.id) } catch (cause) { return toast.error(cause.message) }
     if (!window.confirm('Permanently delete ' + 'Encrypted document' + ' from this browser vault?')) return
     try {
       await vaultRequest('readwrite', store => store.delete(record.id))
