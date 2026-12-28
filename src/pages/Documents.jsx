@@ -111,7 +111,7 @@ export default function Documents() {
       .then(rawRecords => {
         const records = filterOwnedVaultRecords(rawRecords, user.id)
         if (active) {
-          setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
+          setDocuments(records.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))))
           navigator.storage?.estimate?.().then(estimate => {
             if (active) setStorageSummary(summarizeVaultStorage(records, estimate?.quota))
           }).catch(() => {
