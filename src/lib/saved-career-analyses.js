@@ -1,4 +1,4 @@
-const text = value => typeof value === 'string' ? value.slice(0, 12000) : ''
+const text = value => typeof value === 'string' ? value : ''
 
 function normalizeRequirement(value) {
   if (!value || typeof value !== 'object' || typeof value.label !== 'string') return null
@@ -22,7 +22,7 @@ export function normalizeSavedCareerAnalyses(value) {
     id: text(item.id).slice(0, 100),
     role: text(item.role).slice(0, 200),
     company: text(item.company).slice(0, 200),
-    jobDescription: text(item.jobDescription).slice(0, 12000),
+    jobDescription: text(item.jobDescription).slice(0, 50000),
     createdAt: text(item.createdAt).slice(0, 80),
     requirements: Array.isArray(item.requirements) ? item.requirements.filter(value => typeof value === 'string').map(value => text(value).slice(0, 100)).slice(0, 40) : [],
     fit: {
