@@ -30,11 +30,24 @@ async function signInAndLoadCv(page) {
       page: 1, perPage: 2, totalItems: 1, totalPages: 1, items: [candidate],
     }) }),
   )
+  await page.route('**/api/collections/kk_applications/records**', route => {
+    if (route.request().method() === 'POST') {
+      const payload = route.request().postDataJSON()
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'application_001', ...payload, created: new Date().toISOString(), updated: new Date().toISOString() }) })
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ page: 1, perPage: 200, totalItems: 0, totalPages: 0, items: [] }) })
+  })
 }
 
 const jobDescription = 'Finance Officer responsibilities include accounting, financial reporting, payroll, bank reconciliation, Excel and communication. The role requires accuracy, compliance and strong customer service skills.'
 
 test('Career Fit saves and reopens complete reports and connects them to interview and development plans', async ({ page }) => {
+  let createdApplication = null
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().includes('/api/collections/kk_applications/records')) {
+      createdApplication = request.postDataJSON()
+    }
+  })
   await signInAndLoadCv(page)
   await page.goto('/career-analysis')
   await expect(page.getByRole('status')).toContainText('Amina Njeri')
@@ -68,6 +81,12 @@ test('Career Fit saves and reopens complete reports and connects them to intervi
   await expect(page.getByDisplayValue('Finance Officer')).toBeVisible()
   await expect(page.getByDisplayValue('Example Ltd')).toBeVisible()
   await expect(page.getByDisplayValue(/Vacancy description from career-fit-analysis/)).toBeVisible()
+  await page.getByRole('button', { name: 'Save application' }).click()
+  await expect(page.getByText('Application logged')).toBeVisible()
+  expect(createdApplication.company).toBe('Example Ltd')
+  expect(createdApplication.role).toBe('Finance Officer')
+  expect(createdApplication.notes).toContain('career-fit-analysis')
+  expect(createdApplication.notes).toContain(jobDescription)
 
   await page.goto('/career-analysis')
   await expect(page.getByText('CV ready · Amina Njeri')).toBeVisible()
