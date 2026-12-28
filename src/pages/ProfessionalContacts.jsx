@@ -14,8 +14,15 @@ const empty = { name:'', company:'', role:'', type:'Recruiter', email:'', phone:
 
 function loadContacts(key) {
   try {
-    const value = JSON.parse(window.localStorage.getItem(key) || '[]')
-    return normalizeProfessionalContacts(value)
+    const raw = window.localStorage.getItem(key) || '[]'
+    const value = JSON.parse(raw)
+    const normalized = normalizeProfessionalContacts(value)
+    // Persist the sanitised representation immediately so malformed legacy rows
+    // and duplicate identifiers are not carried forward in browser storage.
+    if (JSON.stringify(value) !== JSON.stringify(normalized)) {
+      window.localStorage.setItem(key, JSON.stringify(normalized))
+    }
+    return normalized
   } catch { return [] }
 }
 

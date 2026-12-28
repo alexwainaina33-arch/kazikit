@@ -12,7 +12,7 @@ async function signIn(page) {
 test('Recruiter CRM saves contacts, records interactions and prepares personalised messages', async ({ page }) => {
   await signIn(page)
   await page.goto('/network')
-  await expect(page.getByText('Recruiter & Network CRM')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Recruiter & Network CRM')).toBeVisible()
   await page.getByRole('button', { name: /Add contact/ }).click()
   await page.getByLabel('Full name').fill('Jane Recruiter')
   await page.getByLabel('Company / organisation').fill('Acme Global')
