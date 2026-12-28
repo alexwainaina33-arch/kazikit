@@ -50,6 +50,9 @@ export async function loadCandidateProfile(collection, userId) {
   const result = await collection.getList(1, 2, {
     filter: `user = "${userId}"`,
     sort: '-updated,-created',
+    // React StrictMode may start the same profile read twice during mount.
+    // Keep both reads independent instead of PocketBase auto-cancelling one.
+    requestKey: null,
   });
   const records = Array.isArray(result?.items) ? result.items : [];
   if (records.length > 1) {

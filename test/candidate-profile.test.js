@@ -40,7 +40,7 @@ test('loads a single profile using an authenticated owner filter and duplicate-d
     method: 'getList',
     page: 1,
     perPage: 2,
-    options: { filter: 'user = "user_1"', sort: '-updated,-created' },
+    options: { filter: 'user = "user_1"', sort: '-updated,-created', requestKey: null },
   });
 });
 
