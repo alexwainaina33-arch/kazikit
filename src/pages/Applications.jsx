@@ -12,6 +12,8 @@ import { createApplicationInterviewPrefill } from '../lib/application-interview'
 import { getApplicationJourney } from '../lib/application-journey'
 import { APPLICATION_OUTCOMES, getApplicationOutcomeInsights, recordApplicationOutcome } from '../lib/application-outcomes'
 import { parseApplicationCsv } from '../lib/application-import'
+import { prepareApplicationNetworkContact } from '../lib/application-network'
+import { normalizeProfessionalContacts } from '../lib/professional-contacts'
 import { fetchAllPages } from '../lib/dashboard-intelligence.js'
 import { loadCandidateProfile } from '../lib/candidate-profile.js'
 
@@ -483,6 +485,36 @@ export default function Applications() {
     }
   }
 
+  const saveContactToNetwork = () => {
+    if (!editing) return toast.error('Save this application before linking its contact to your network.')
+    const application = apps.find(item => item.id === editing)
+    if (!application) return toast.error('Save this application before linking its contact.')
+    const details = readApplicationIntelligence(application.notes)
+    const contactDetails = {
+      name: form.contact_name,
+      company: form.company,
+      role: form.role,
+      email: form.contact_email || details.contact_email,
+      phone: form.contact_phone,
+    }
+    let existing = []
+    try {
+      existing = normalizeProfessionalContacts(JSON.parse(window.localStorage.getItem(`kazikit-professional-contacts:${user.id}`) || '[]'))
+      const result = prepareApplicationNetworkContact(contactDetails, existing, {
+        id: crypto.randomUUID(),
+        at: new Date().toISOString(),
+      })
+      if (result.error) return toast.error(result.error)
+      const contact = result.contact || result.duplicate
+      const next = result.duplicate ? existing : [contact, ...existing]
+      window.localStorage.setItem(`kazikit-professional-contacts:${user.id}`, JSON.stringify(next))
+      toast.success(result.duplicate ? 'This contact is already in your Network CRM. Opening it.' : 'Contact saved to your Network CRM on this device.')
+      navigate(`/network?contact=${encodeURIComponent(contact.id)}`)
+    } catch {
+      toast.error('Could not save this contact to your local Network CRM. Check browser storage and try again.')
+    }
+  }
+
   const formField = (label, key, options = {}) => (
     <div style={{ gridColumn: options.full ? '1 / -1' : undefined, minWidth: 0 }}>
       <label htmlFor={`application-${key}`}>{label}</label>
@@ -796,6 +828,11 @@ export default function Applications() {
               {formField('Follow-up / interview date', 'follow_up_date', { type: 'date' })}
               {formField('Notes', 'notes', { full: true, multiline: true, placeholder: 'Interview details, job link, requirements or reminders…' })}
               {formField('Add to activity timeline', 'activity_note', { full: true, multiline: true, placeholder: 'e.g. HR confirmed the interview will be online. Keep this factual.' })}
+              <div style={{ gridColumn: '1 / -1', border: '1px solid var(--border)', borderRadius: 8, padding: 11 }}>
+                <div style={{ fontSize: 12, fontWeight: 650 }}>Recruiter & Network CRM</div>
+                <p style={{ fontSize: 11, color: 'var(--text3)', margin: '4px 0 9px' }}>Copy this application's contact person into your private, device-local Network CRM. It will not send a message or sync the contact to cloud storage.</p>
+                <button type="button" className="btn-outline" disabled={!editing || !String(form.contact_name || '').trim()} onClick={saveContactToNetwork} style={{ padding: '7px 10px', fontSize: 11 }}>Save contact to Network CRM</button>
+              </div>
               {editing && (() => {
                 const application = apps.find(app => app.id === editing)
                 const intelligence = readApplicationIntelligence(application?.notes)
