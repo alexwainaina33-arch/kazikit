@@ -85,3 +85,8 @@ test('summary counts overdue and due-soon open goals', () => {
   assert.equal(result.overdue, 1)
   assert.equal(result.dueSoon, 1)
 })
+
+test('rejects impossible calendar dates in saved development goals', () => {
+  const result = normalizeDevelopmentGoal({ skill: 'Excel', dueDate: '2026-02-31' })
+  assert.equal(result.goal.dueDate, '')
+})
