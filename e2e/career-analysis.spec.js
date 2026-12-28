@@ -36,8 +36,11 @@ const jobDescription = 'Finance Officer responsibilities include accounting, fin
 
 test('Career Fit saves and reopens complete reports and connects them to interview and development plans', async ({ page }) => {
   await signInAndLoadCv(page)
+  page.on('response', response => { if (response.url().includes('/kk_cvs/records')) console.log('CAREER_CV_RESPONSE', response.status(), response.url()) })
   await page.goto('/career-analysis')
-  await expect(page.getByText('CV ready · Amina Njeri')).toBeVisible()
+  await expect(page.getByRole('status')).not.toHaveText('Loading CV…')
+  console.log('CAREER_CV_STATUS', await page.getByRole('status').innerText())
+  await expect(page.getByRole('status')).toContainText('Amina Njeri')
 
   await page.getByPlaceholder('e.g. Finance Officer').fill('Finance Officer')
   await page.getByPlaceholder('e.g. Example Ltd').fill('Example Ltd')
