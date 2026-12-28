@@ -130,6 +130,27 @@ export default function CareerAnalysis() {
     } catch { toast.error('Could not pass this vacancy to Interview Prep.') }
   }
 
+  const draftCoverLetter = () => {
+    if (!report) return
+    try {
+      window.sessionStorage.setItem('kazikit:cover-letter-job', JSON.stringify({
+        title: report.role, company: report.company, description: report.jobDescription,
+      }))
+      navigate('/cover-letter')
+    } catch { toast.error('Could not pass this vacancy to Cover Letter AI.') }
+  }
+
+  const prepareApplication = () => {
+    if (!report) return
+    try {
+      window.sessionStorage.setItem('kazikit:application-prefill', JSON.stringify({
+        role: report.role, company: report.company, description: report.jobDescription,
+        source: 'career-fit-analysis',
+      }))
+      navigate('/applications?new=1')
+    } catch { toast.error('Could not prepare the application record.') }
+  }
+
   const addGapsToDevelopmentPlan = () => {
     if (!fit?.missing?.length) return toast('No recognised gaps to add.')
     const storageKey = `kazikit-career-development:${user?.id || 'guest'}`
@@ -207,7 +228,7 @@ export default function CareerAnalysis() {
             <li>Update your CV only with truthful, supportable details. Never add a skill just to increase this indicator.</li>
             <li>Prepare one real example for each high-priority requirement before the interview.</li>
           </ol>
-          <div style={{ display:'flex', flexWrap:'wrap', gap:10 }}><button type="button" style={secondary} onClick={prepareInterview}>Prepare interview from this vacancy →</button><button type="button" style={secondary} onClick={addGapsToDevelopmentPlan} disabled={!fit.missing.length}>Add review gaps to Career Development →</button><a href="/cv" style={{ color:'var(--green)', fontWeight:700, fontSize:13, alignSelf:'center' }}>Update your CV →</a></div>
+          <div style={{ display:'flex', flexWrap:'wrap', gap:10 }}><button type="button" style={secondary} onClick={prepareApplication}>Track this vacancy →</button><button type="button" style={secondary} onClick={draftCoverLetter}>Draft cover letter →</button><button type="button" style={secondary} onClick={prepareInterview}>Prepare interview →</button><button type="button" style={secondary} onClick={addGapsToDevelopmentPlan} disabled={!fit.missing.length}>Add review gaps →</button><a href="/cv" style={{ color:'var(--green)', fontWeight:700, fontSize:13, alignSelf:'center' }}>Update your CV →</a></div>
         </div>
         <div style={{ display:'flex', gap:9, flexWrap:'wrap', marginTop:14 }}>
           <button type="button" style={primary} onClick={save}>Save analysis</button>

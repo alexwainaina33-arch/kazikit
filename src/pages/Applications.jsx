@@ -130,6 +130,12 @@ export default function Applications() {
   const [importPreview, setImportPreview] = useState(null)
   const [importFileName, setImportFileName] = useState('')
   const [importing, setImporting] = useState(false)
+  const [jobPrefill, setJobPrefill] = useState(() => {
+    try {
+      const value = JSON.parse(window.sessionStorage.getItem('kazikit:application-prefill') || 'null')
+      return value && typeof value === 'object' ? value : null
+    } catch { return null }
+  })
 
   const requestedApplicationId = searchParams.get('open')
   useEffect(() => {
@@ -140,7 +146,16 @@ export default function Applications() {
         if (!active) return
         setApps(items)
         if (initialCreateRequested) {
-          setForm({ ...EMPTY, applied_date: new Date().toISOString().slice(0, 10) })
+          setForm({
+            ...EMPTY,
+            applied_date: new Date().toISOString().slice(0, 10),
+            company: typeof jobPrefill?.company === 'string' ? jobPrefill.company : '',
+            role: typeof jobPrefill?.role === 'string' ? jobPrefill.role : '',
+            notes: typeof jobPrefill?.description === 'string' && jobPrefill.description
+              ? `Vacancy description from ${jobPrefill.source || 'KaziKit'}:\\n\\n${jobPrefill.description}`
+              : '',
+            next_action: jobPrefill ? 'Review vacancy and decide whether to apply' : '',
+          })
           setEditing(null)
           setShowForm(true)
           setSearchParams({}, { replace: true })
@@ -160,7 +175,7 @@ export default function Applications() {
       .catch(() => { if (active) setLoadError(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [user.id, initialCreateRequested, requestedApplicationId, setSearchParams])
+  }, [user.id, initialCreateRequested, requestedApplicationId, setSearchParams, jobPrefill])
 
   const reload = async () => {
     try {
@@ -231,6 +246,10 @@ export default function Applications() {
           contact_email: form.contact_email,
           follow_up_date: form.follow_up_date,
           activity: previousIntelligence.activity,
+          ...(jobPrefill && !editing ? {
+            job_description: jobPrefill.description,
+            job_source: jobPrefill.source || 'career-fit-analysis',
+          } : {}),
         }),
         company,
         role,
@@ -250,6 +269,10 @@ export default function Applications() {
       if (activityMessage) data.notes = addApplicationActivity(data.notes, activityMessage)
       if (editing) await pb.collection('kk_applications').update(editing, data)
       else await pb.collection('kk_applications').create(data)
+      if (!editing && jobPrefill) {
+        window.sessionStorage.removeItem('kazikit:application-prefill')
+        setJobPrefill(null)
+      }
       toast.success(editing ? 'Application updated' : 'Application logged')
       setShowForm(false)
       setEditing(null)
