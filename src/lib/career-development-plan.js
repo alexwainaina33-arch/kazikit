@@ -8,7 +8,7 @@ export function normalizeDevelopmentGoal(input = {}) {
   if (skill.length > 100) return { error: 'Keep the skill name under 100 characters.' }
   const status = STATUSES.includes(input.status) ? input.status : 'To learn'
   const priority = PRIORITIES.includes(input.priority) ? input.priority : 'Medium'
-  const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(input.dueDate || '') ? input.dueDate : ''
+  const dueDate = isValidDateKey(input.dueDate) ? input.dueDate : ''
   return {
     goal: {
       id: clean(input.id) || null,
