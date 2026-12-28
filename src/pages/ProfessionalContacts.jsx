@@ -33,6 +33,14 @@ export default function ProfessionalContacts() {
   const [contactStore, setContactStore] = useState(() => ({ key: storageKey, items: loadContacts(storageKey) }))
   const contacts = contactStore.key === storageKey ? contactStore.items : loadContacts(storageKey)
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(contacts))
+    } catch {
+      // Keep the in-memory contact view available if browser storage is full.
+    }
+  }, [storageKey, contacts])
+
   // Account identity may resolve after the first render. Re-run the safe
   // migration for that account after its key becomes known, without coupling
   // the migration to React state updates.
