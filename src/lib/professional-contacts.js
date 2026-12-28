@@ -6,6 +6,7 @@ export function normalizeProfessionalContacts(value) {
   if (!Array.isArray(value)) return []
   const seen = new Set()
   return value.slice(0, 500).map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null
     const result = normalizeProfessionalContact(item)
     if (result.error) return null
     let id = clean(item.id) || `legacy-contact-${index + 1}`
@@ -20,11 +21,11 @@ export function getContactMessageTemplate(kind, contact = {}) {
   const company = clean(contact.company) || '[Company]'
   const role = clean(contact.role) || '[Role]'
   const templates = {
-    application_follow_up: `Subject: Following up on my ${role} application\\n\\nHello ${name},\\n\\nI hope you are well. I am following up on my application for the ${role} position at ${company}. I remain interested in the opportunity and would appreciate any update you are able to share.\\n\\nThank you for your time.\\n\\nKind regards,\\n[Your name]`,
+    application_follow_up: `Subject: Following up on my ${role} application\n\nHello ${name},\n\nI hope you are well. I am following up on my application for the ${role} position at ${company}. I remain interested in the opportunity and would appreciate any update you are able to share.\n\nThank you for your time.\n\nKind regards,\n[Your name]`,
     connection_request: `Hello ${name}, I came across your work at ${company} and would be glad to connect. I am interested in learning more about your work in ${role}. Thank you.`,
-    thank_you: `Subject: Thank you\\n\\nHello ${name},\\n\\nThank you for taking the time to speak with me about the ${role} opportunity at ${company}. I appreciated learning more about the role and the team. Our conversation strengthened my interest, and I would be happy to provide any further information.\\n\\nKind regards,\\n[Your name]`,
-    referral_request: `Subject: Request for guidance\\n\\nHello ${name},\\n\\nI hope you are doing well. I am exploring opportunities related to ${role} and noticed your connection with ${company}. If you feel comfortable, I would appreciate any advice on suitable openings or the best way to apply. Please do not feel obliged.\\n\\nThank you,\\n[Your name]`,
-    recruiter_reply: `Subject: Re: ${role} opportunity\\n\\nHello ${name},\\n\\nThank you for reaching out about the ${role} opportunity at ${company}. I am interested in learning more. Please share the job description, key requirements and next steps when convenient.\\n\\nKind regards,\\n[Your name]`
+    thank_you: `Subject: Thank you\n\nHello ${name},\n\nThank you for taking the time to speak with me about the ${role} opportunity at ${company}. I appreciated learning more about the role and the team. Our conversation strengthened my interest, and I would be happy to provide any further information.\n\nKind regards,\n[Your name]`,
+    referral_request: `Subject: Request for guidance\n\nHello ${name},\n\nI hope you are doing well. I am exploring opportunities related to ${role} and noticed your connection with ${company}. If you feel comfortable, I would appreciate any advice on suitable openings or the best way to apply. Please do not feel obliged.\n\nThank you,\n[Your name]`,
+    recruiter_reply: `Subject: Re: ${role} opportunity\n\nHello ${name},\n\nThank you for reaching out about the ${role} opportunity at ${company}. I am interested in learning more. Please share the job description, key requirements and next steps when convenient.\n\nKind regards,\n[Your name]`
   }
   return templates[kind] || ''
 }
@@ -35,7 +36,9 @@ export function normalizeProfessionalContact(input = {}) {
   if (name.length > 100) return { error: 'Keep the contact name under 100 characters.' }
   const email = clean(input.email).toLowerCase()
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' }
-  const nextReminder = /^\d{4}-\d{2}-\d{2}$/.test(input.nextReminder || '') ? input.nextReminder : ''
+  const rawReminder = typeof input.nextReminder === 'string' ? input.nextReminder : ''
+  const parsedReminder = /^\d{4}-\d{2}-\d{2}$/.test(rawReminder) ? new Date(`${rawReminder}T00:00:00`) : null
+  const nextReminder = parsedReminder && !Number.isNaN(parsedReminder.getTime()) && parsedReminder.toISOString().slice(0,10) === rawReminder ? rawReminder : ''
   return { contact: {
     id: clean(input.id) || null, name, company: clean(input.company).slice(0,120),
     role: clean(input.role).slice(0,120), type: TYPES.includes(input.type) ? input.type : 'Professional contact',
