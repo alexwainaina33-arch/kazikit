@@ -6,11 +6,11 @@ const now = new Date('2026-12-26T12:00:00.000Z')
 
 test('dashboard metrics count each application stage without inventing a response rate', () => {
   const applications = [
-    { status: 'applied', created: '2026-12-26T10:00:00.000Z' },
-    { status: 'interview', created: '2026-12-25T10:00:00.000Z' },
-    { status: 'offer', created: '2026-12-24T10:00:00.000Z' },
-    { status: 'rejected', created: '2026-12-23T10:00:00.000Z' },
-    { status: 'ghosted', created: '2026-12-22T10:00:00.000Z' },
+    { status: 'applied', created: '2026-12-26T10:00:00.000Z', applied_date: '2026-12-26', applied_date: '2026-12-26' },
+    { status: 'interview', created: '2026-12-25T10:00:00.000Z', applied_date: '2026-12-25' },
+    { status: 'offer', created: '2026-12-24T10:00:00.000Z', applied_date: '2026-12-24' },
+    { status: 'rejected', created: '2026-12-23T10:00:00.000Z', applied_date: '2026-12-23' },
+    { status: 'ghosted', created: '2026-12-22T10:00:00.000Z', applied_date: '2026-12-22' },
   ]
   assert.deepEqual(getDashboardMetrics(applications, now), {
     total: 5, thisWeek: 5, interviews: 1, offers: 1, rejected: 1, ghosted: 1, awaitingResponse: 1,
@@ -19,20 +19,20 @@ test('dashboard metrics count each application stage without inventing a respons
 
 test('awaiting response counts only applications still marked applied', () => {
   const applications = [
-    { status: 'applied', created: '2026-12-26T10:00:00.000Z' },
-    { status: 'ghosted', created: '2026-12-26T10:00:00.000Z' },
-    { status: 'interview', created: '2026-12-26T10:00:00.000Z' },
+    { status: 'applied', created: '2026-12-26T10:00:00.000Z', applied_date: '2026-12-26' },
+    { status: 'ghosted', created: '2026-12-26T10:00:00.000Z', applied_date: '2026-12-26' },
+    { status: 'interview', created: '2026-12-26T10:00:00.000Z', applied_date: '2026-12-26' },
   ]
   assert.equal(getDashboardMetrics(applications, now).awaitingResponse, 1)
 })
 
 test('last-seven-days activity excludes old, future and invalid dates', () => {
   const applications = [
-    { status: 'applied', created: '2026-12-19T11:59:59.999Z' },
-    { status: 'applied', created: '2026-12-19T12:00:00.000Z' },
-    { status: 'applied', created: '2026-12-19T12:00:00.001Z' },
-    { status: 'applied', created: '2026-12-27T12:00:00.000Z' },
-    { status: 'applied', created: 'not-a-date' },
+    { status: 'applied', created: '2026-12-19T11:59:59.999Z', applied_date: '2026-12-19T11:59:59.999Z' },
+    { status: 'applied', created: '2026-12-19T12:00:00.000Z', applied_date: '2026-12-19T12:00:00.000Z' },
+    { status: 'applied', created: '2026-12-19T12:00:00.001Z', applied_date: '2026-12-19T12:00:00.001Z' },
+    { status: 'applied', created: '2026-12-27T12:00:00.000Z', applied_date: '2026-12-27T12:00:00.000Z' },
+    { status: 'applied', created: 'not-a-date', applied_date: 'not-a-date' },
   ]
   assert.equal(getDashboardMetrics(applications, now).thisWeek, 1)
 })
@@ -47,6 +47,11 @@ test('seven-day activity uses the actual applied date instead of record creation
   assert.equal(getDashboardMetrics(applications, now).thisWeek, 1)
 })
 
+test('missing applied dates do not count record creation as job-search activity', () => {
+  const applications = [{ status: 'applied', created: '2026-12-26T10:00:00.000Z' }]
+  assert.equal(getDashboardMetrics(applications, now).thisWeek, 0)
+})
+
 test('empty or malformed application collections produce safe zero metrics', () => {
   assert.deepEqual(getDashboardMetrics([], now), {
     total: 0, thisWeek: 0, interviews: 0, offers: 0, rejected: 0, ghosted: 0, awaitingResponse: 0,
@@ -55,7 +60,7 @@ test('empty or malformed application collections produce safe zero metrics', () 
 })
 
 test('health score does not count future application timestamps as recent activity', () => {
-  const apps = [{ created: '2026-12-27T12:00:00.000Z' }, { created: 'invalid' }]
+  const apps = [{ created: '2026-12-27T12:00:00.000Z', applied_date: '2026-12-27T12:00:00.000Z' }, { created: 'invalid' }]
   assert.equal(getApplicationHealth(apps, getDashboardMetrics(apps, now).thisWeek).score, 'Getting started')
 })
 
@@ -103,7 +108,7 @@ test('fetchAllPages handles an empty result without requesting extra pages', asy
 })
 
 test('dashboard intelligence safely ignores null and primitive records', () => {
-  const apps = [null, undefined, 'bad-record', 42, { status: 'applied', created: '2026-12-26T10:00:00.000Z' }]
+  const apps = [null, undefined, 'bad-record', 42, { status: 'applied', created: '2026-12-26T10:00:00.000Z', applied_date: '2026-12-26' }]
   const metrics = getDashboardMetrics(apps, now)
   assert.equal(metrics.total, 1)
   assert.equal(metrics.awaitingResponse, 1)

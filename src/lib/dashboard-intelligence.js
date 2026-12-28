@@ -12,7 +12,7 @@ export function getDashboardMetrics(applications = [], now = new Date()) {
   const inLastSevenDays = items.filter(item => {
     // Measure job-search activity by the date the user actually applied,
     // not when the record was created/imported into KaziKit.
-    const appliedAt = validDate(item.applied_date) ?? validDate(item.created)
+    const appliedAt = validDate(item.applied_date)
     const age = appliedAt === null ? null : nowMs - appliedAt
     return age !== null && age >= 0 && age < 7 * DAY_MS
   })
