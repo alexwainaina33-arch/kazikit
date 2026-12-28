@@ -42,7 +42,31 @@ export function normalizeSavedDevelopmentGoals(value) {
   }).filter(Boolean)
 }
 
-export function summarizeDevelopmentPlan(goals = []) {
+function localDateKey(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function isValidDateKey(value) {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+}
+
+export function getDevelopmentGoalDueState(goal, today = localDateKey()) {
+  if (goal?.status === 'Demonstrated') return 'completed'
+  if (!isValidDateKey(goal?.dueDate) || !isValidDateKey(today)) return 'no-date'
+  if (goal.dueDate < today) return 'overdue'
+  const [year, month, day] = today.split('-').map(Number)
+  const [dueYear, dueMonth, dueDay] = goal.dueDate.split('-').map(Number)
+  const daysUntil = (Date.UTC(dueYear, dueMonth - 1, dueDay) - Date.UTC(year, month - 1, day)) / 86400000
+  return daysUntil <= 7 ? 'due-soon' : 'upcoming'
+}
+
+export function summarizeDevelopmentPlan(goals = [], today = localDateKey()) {
   const safe = Array.isArray(goals) ? goals : []
   const total = safe.length
   const demonstrated = safe.filter(item => item.status === 'Demonstrated').length

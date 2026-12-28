@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
-import { mergeCvSkillsIntoPlan, normalizeDevelopmentGoal, normalizeSavedDevelopmentGoals, summarizeDevelopmentPlan } from '../lib/career-development-plan'
+import { mergeCvSkillsIntoPlan, normalizeDevelopmentGoal, normalizeSavedDevelopmentGoals, summarizeDevelopmentPlan, getDevelopmentGoalDueState } from '../lib/career-development-plan'
 import { loadCandidateProfile } from '../lib/candidate-profile.js'
 
 const panel = { background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, padding:18 }
@@ -130,6 +130,8 @@ export default function CareerDevelopment() {
             ['Practised', summary.practised],
             ['Demonstrated', summary.demonstrated],
             ['High priority open', summary.highPriority],
+            ['Overdue', summary.overdue],
+            ['Due in 7 days', summary.dueSoon],
           ].map(([label, value]) => <div key={label} style={{ background:'var(--surface2)', borderRadius:8, padding:10 }}><div style={{ fontSize:10, color:'var(--text2)' }}>{label}</div><strong style={{ fontSize:20 }}>{value}</strong></div>)}
         </div>
       </section>
@@ -166,7 +168,7 @@ export default function CareerDevelopment() {
         {!goals.length ? <p style={{ color:'var(--text2)', fontSize:13, marginBottom:0 }}>Your plan is empty. Add your first skill gap above or import skills from your saved CV.</p> : <div style={{ display:'grid', gap:10, marginTop:14 }}>
           {goals.map(item => <article key={item.id} style={{ border:'1px solid var(--border)', borderRadius:9, padding:13 }}>
             <div style={{ display:'flex', justifyContent:'space-between', gap:10, alignItems:'flex-start', flexWrap:'wrap' }}>
-              <div style={{ minWidth:180, flex:1 }}><strong>{item.skill}</strong><div style={{ display:'flex', gap:7, flexWrap:'wrap', marginTop:6 }}><span style={{ fontSize:10, color:item.priority === 'High' ? 'var(--amber)' : 'var(--text2)' }}>{item.priority} priority</span>{item.dueDate && <span style={{ fontSize:10, color:'var(--text2)' }}>Target: {item.dueDate}</span>}</div></div>
+              <div style={{ minWidth:180, flex:1 }}><strong>{item.skill}</strong><div style={{ display:'flex', gap:7, flexWrap:'wrap', marginTop:6 }}><span style={{ fontSize:10, color:item.priority === 'High' ? 'var(--amber)' : 'var(--text2)' }}>{item.priority} priority</span>{item.dueDate && <span style={{ fontSize:10, color:'var(--text2)' }}>Target: {item.dueDate}</span>}{['overdue', 'due-soon'].includes(getDevelopmentGoalDueState(item)) && <span style={{ fontSize:10, fontWeight:700, color:getDevelopmentGoalDueState(item) === 'overdue' ? 'var(--red)' : 'var(--amber)' }}>{getDevelopmentGoalDueState(item) === 'overdue' ? 'Overdue' : 'Due within 7 days'}</span>}</div></div>
               <button type="button" style={{ ...secondary, padding:'6px 9px', fontSize:11 }} onClick={() => removeGoal(item.id)}>Remove</button>
             </div>
             <label style={{ display:'block', fontSize:11, fontWeight:700, marginTop:10 }}>Progress status<select aria-label={`Status for ${item.skill}`} style={{ ...field, display:'block', marginTop:4 }} value={STATUSES.includes(item.status) ? item.status : 'To learn'} onChange={event => updateGoal(item.id, { status:event.target.value })}>{STATUSES.map(status => <option key={status}>{status}</option>)}</select></label>

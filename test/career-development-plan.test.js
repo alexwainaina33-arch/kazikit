@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeDevelopmentGoal, normalizeSavedDevelopmentGoals, summarizeDevelopmentPlan, mergeCvSkillsIntoPlan } from '../src/lib/career-development-plan.js';
+import { normalizeDevelopmentGoal, normalizeSavedDevelopmentGoals, summarizeDevelopmentPlan, mergeCvSkillsIntoPlan, getDevelopmentGoalDueState } from '../src/lib/career-development-plan.js';
 
 test('normalises valid goals and constrains unsupported status and priority', () => {
   const result = normalizeDevelopmentGoal({ skill: '  Advanced Excel  ', status: 'unknown', priority: 'urgent', dueDate: '2027-04-30', action: ' Practise pivot tables ' });
@@ -19,7 +19,7 @@ test('summary calculates progress and outstanding high-priority goals', () => {
     { status: 'In progress', priority: 'Medium' },
     { status: 'To learn', priority: 'Low' },
   ]);
-  assert.deepEqual(result, { total: 4, demonstrated: 1, practised: 1, inProgress: 1, toLearn: 1, highPriority: 1, completionPercent: 25 });
+  assert.deepEqual(result, { total: 4, demonstrated: 1, practised: 1, inProgress: 1, toLearn: 1, highPriority: 1, overdue: 0, dueSoon: 0, completionPercent: 25 });
 });
 
 test('empty and invalid collections produce safe summaries', () => {
@@ -65,4 +65,23 @@ test('legacy goals without identifiers receive stable fallback keys', () => {
   const result = normalizeSavedDevelopmentGoals([{ skill: 'Excel' }, { skill: 'Payroll' }])
   assert.equal(new Set(result.map(item => item.id)).size, 2)
   assert.ok(result.every(item => typeof item.id === 'string'))
+})
+
+test('due-date state distinguishes overdue, soon, upcoming and completed goals', () => {
+  const today = '2026-12-28'
+  assert.equal(getDevelopmentGoalDueState({ status: 'In progress', dueDate: '2026-12-27' }, today), 'overdue')
+  assert.equal(getDevelopmentGoalDueState({ status: 'To learn', dueDate: '2027-01-02' }, today), 'due-soon')
+  assert.equal(getDevelopmentGoalDueState({ status: 'Practised', dueDate: '2027-01-20' }, today), 'upcoming')
+  assert.equal(getDevelopmentGoalDueState({ status: 'Demonstrated', dueDate: '2026-12-27' }, today), 'completed')
+  assert.equal(getDevelopmentGoalDueState({ status: 'To learn', dueDate: '2026-02-31' }, today), 'no-date')
+})
+
+test('summary counts overdue and due-soon open goals', () => {
+  const result = summarizeDevelopmentPlan([
+    { status: 'In progress', priority: 'High', dueDate: '2026-12-27' },
+    { status: 'To learn', priority: 'Medium', dueDate: '2027-01-02' },
+    { status: 'Demonstrated', priority: 'Low', dueDate: '2026-12-27' },
+  ], '2026-12-28')
+  assert.equal(result.overdue, 1)
+  assert.equal(result.dueSoon, 1)
 })
