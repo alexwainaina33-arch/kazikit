@@ -46,17 +46,16 @@ test('Career Fit saves and reopens complete reports and connects them to intervi
 
   await expect(page.getByText('Matched evidence (', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Save analysis' }).click()
-  await expect(page.getByText('Saved analyses (1)')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View saved analyses (1)' })).toBeVisible()
   await page.getByRole('button', { name: 'View saved analyses (1)' }).click()
   await page.getByRole('button', { name: 'Reopen' }).click()
   await expect(page.getByPlaceholder(/Paste the job advert/)).toHaveValue(jobDescription)
 
   await page.getByRole('button', { name: 'Prepare interview from this vacancy' }).click()
   await expect(page).toHaveURL(/interview$/)
-  const prefill = await page.evaluate(() => JSON.parse(sessionStorage.getItem('kazikit:interview-job') || 'null'))
-  expect(prefill.title).toBe('Finance Officer')
-  expect(prefill.company).toBe('Example Ltd')
-  expect(prefill.description).toBe(jobDescription)
+  await expect(page.getByPlaceholder('e.g. Finance Officer')).toHaveValue('Finance Officer')
+  await expect(page.getByPlaceholder('e.g. Example Ltd')).toHaveValue('Example Ltd')
+  await expect(page.getByPlaceholder(/Paste the complete job description/)).toHaveValue(jobDescription)
 
   await page.goto('/career-analysis')
   await expect(page.getByText('CV ready · Amina Njeri')).toBeVisible()
