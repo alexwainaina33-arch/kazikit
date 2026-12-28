@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeDevelopmentGoal, summarizeDevelopmentPlan, mergeCvSkillsIntoPlan } from '../src/lib/career-development-plan.js';
+import { normalizeDevelopmentGoal, normalizeSavedDevelopmentGoals, summarizeDevelopmentPlan, mergeCvSkillsIntoPlan } from '../src/lib/career-development-plan.js';
 
 test('normalises valid goals and constrains unsupported status and priority', () => {
   const result = normalizeDevelopmentGoal({ skill: '  Advanced Excel  ', status: 'unknown', priority: 'urgent', dueDate: '2027-04-30', action: ' Practise pivot tables ' });
