@@ -67,8 +67,8 @@ test('Career Fit saves and reopens complete reports and connects them to intervi
   await page.getByRole('button', { name: 'Draft cover letter' }).click()
   await expect(page).toHaveURL(/cover-letter$/)
   await expect(page.getByPlaceholder(/Paste the full job description here/)).toHaveValue(jobDescription)
-  await expect(page.getByPlaceholder('Marketing Officer')).toHaveValue('Finance Officer')
-  await expect(page.getByPlaceholder('Safaricom PLC')).toHaveValue('Example Ltd')
+  await expect(page.getByRole('textbox', { name: 'Marketing Officer', exact: true })).toHaveValue('Finance Officer')
+  await expect(page.getByRole('textbox', { name: 'Safaricom PLC', exact: true })).toHaveValue('Example Ltd')
 
   await page.goto('/career-analysis')
   await expect(page.getByText('CV ready · Amina Njeri')).toBeVisible()
