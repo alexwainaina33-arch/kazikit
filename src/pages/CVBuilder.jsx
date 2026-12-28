@@ -160,10 +160,10 @@ export default function CVBuilder() {
   useEffect(() => {
     let cancelled = false
     const restore = workingCopyRef.current
-    window.sessionStorage.removeItem('kazikit:cv-working-copy')
     loadCandidateProfile(pb.collection('kk_cvs'), user.id).then(record => {
       if (cancelled) return
       setCv(mergeCvProfile(record || {}, restore?.content, EMPTY))
+      window.sessionStorage.removeItem('kazikit:cv-working-copy')
       setCvLoading(false)
     }).catch(error => {
       if (cancelled) return
@@ -297,7 +297,7 @@ export default function CVBuilder() {
             position: absolute !important;
             inset: 0 auto auto 0 !important;
             width: 100% !important;
-            max-width: 720px !important;
+            max-width: 100% !important;
             margin: 0 !important;
             overflow: visible !important;
             box-shadow: none !important;
@@ -336,7 +336,7 @@ export default function CVBuilder() {
           </p>
         </div>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-          <button onClick={()=>setPreview(p=>!p)} className="btn-outline" style={{fontSize:13,padding:'8px 14px'}}>
+          <button onClick={()=>setPreview(p=>!p)} className="btn-outline" style={{fontSize:13,padding:'8px 14px'}} disabled={cvLoading || cvLoadError}>
             {preview ? '✏️ Back to editor' : '👁 Full preview'}
           </button>
           <button onClick={save} className="btn-primary" style={{fontSize:13,padding:'8px 14px'}} disabled={saving || cvLoading || cvLoadError}>
@@ -357,7 +357,7 @@ export default function CVBuilder() {
         </section>
       )}
 
-      <div className="cv-builder-layout" style={{display:'grid', gridTemplateColumns: preview ? '1fr' : '1fr 1.2fr', gap:16, alignItems:'start'}}>
+      <div className="cv-builder-layout" inert={cvLoading || cvLoadError} style={{display:'grid', gridTemplateColumns: preview ? '1fr' : '1fr 1.2fr', gap:16, alignItems:'start'}}>
 
         {/* ── LEFT PANEL ───────────────────────────────── */}
         {!preview && (

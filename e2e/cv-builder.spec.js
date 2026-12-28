@@ -148,6 +148,7 @@ test('CV Builder refuses to edit or overwrite duplicate candidate profiles', asy
       token: 'test-session-token',
       model: { id: 'candidate_user_123', email: 'candidate@example.com' },
     }));
+    sessionStorage.setItem('kazikit:cv-working-copy', JSON.stringify({ content: { full_name: 'Amina Njeri' }, version: 2 }));
   });
   await page.route('https://fieldtrack-kenya.fly.dev/api/collections/kk_users/auth-refresh', route =>
     route.fulfill({
@@ -187,5 +188,8 @@ test('CV Builder refuses to edit or overwrite duplicate candidate profiles', asy
   await page.goto('/cv');
   await expect(page.getByRole('alert')).toContainText('Your saved CV could not be loaded.');
   await expect(page.getByRole('button', { name: /Save CV/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Full preview/ })).toBeDisabled();
+  await expect(page.locator('.cv-builder-layout')).toHaveAttribute('inert', '');
+  expect(await page.evaluate(() => sessionStorage.getItem('kazikit:cv-working-copy'))).not.toBeNull();
   expect(writes).toBe(0);
 });
