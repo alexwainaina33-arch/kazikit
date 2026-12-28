@@ -24,6 +24,8 @@ export default function CoverLetter() {
     }
   });
   const [cvData, setCvData] = useState(null);
+  const [cvLoading, setCvLoading] = useState(true);
+  const [cvLoadError, setCvLoadError] = useState(false);
   const [applications, setApplications] = useState([]);
   const [selectedApplicationId, setSelectedApplicationId] = useState('');
   const [savingToApplication, setSavingToApplication] = useState(false);
@@ -58,8 +60,9 @@ export default function CoverLetter() {
   useEffect(() => {
     let cancelled = false
     loadCandidateProfile(pb.collection('kk_cvs'), user.id)
-      .then(record => { if (!cancelled) setCvData(record) })
-      .catch(error => { if (!cancelled) { setCvData(null); toast.error(error.message || 'Could not load your candidate profile.') } })
+      .then(record => { if (!cancelled) { setCvData(record); setCvLoadError(false) } })
+      .catch(error => { if (!cancelled) { setCvData(null); setCvLoadError(true); toast.error(error.message || 'Could not load your candidate profile.') } })
+      .finally(() => { if (!cancelled) setCvLoading(false) })
 
     pb.collection('kk_applications').getList(1, 200, { filter: 'user = "' + user.id + '"', sort: '-updated' })
       .then(result => {
@@ -86,8 +89,8 @@ export default function CoverLetter() {
 
   // Generate with KaziKit Career Intelligence
   const generate = async () => {
-    if (!jobDesc.trim()) return toast.error('Paste the job description first')
-    if (!cvData?.full_name) return toast.error('Fill in your CV first — we need your details to write the letter')
+    if (jobDesc.trim().length < 80 || jobDesc.trim().length > 12000) return toast.error('Paste a job description between 80 and 12,000 characters.')
+    if (!cvData?.full_name) return toast.error('Complete your CV before generating a cover letter.')
 
     setGenerating(true)
     setPaid(false)
@@ -215,20 +218,22 @@ export default function CoverLetter() {
     <div>
       {/* Header */}
       <div style={{ marginBottom: 24 }}>
-        <div className="page-title">Career Intelligence Cover Letter</div>
+        <div className="page-title">Evidence-based Cover Letter Builder</div>
         <p className="page-sub" style={{ marginBottom: 0 }}>
-          Paste a job description. Get a professional cover letter in 30 seconds. Ksh 50 to download.
+          Build a job-specific draft from the experience and skills in your CV. Review and personalise it before sending. Ksh 50 to unlock copying and download.
         </p>
       </div>
 
       {/* CV missing warning */}
-      {!cvData && (
+      {cvLoading && <div role="status" style={{ background: 'var(--surface2)', borderRadius: 'var(--radius)', padding: 14, marginBottom: 20, fontSize: 13 }}>Loading your CV profile…</div>}
+      {cvLoadError && <div role="alert" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 14, marginBottom: 20 }}><strong>Could not load your CV.</strong><p style={{ fontSize: 13, margin: '6px 0 10px' }}>Check your connection and reload this page. We have not treated this as an empty CV.</p><button type="button" onClick={() => window.location.reload()} className="btn-secondary">Retry</button></div>}
+      {!cvLoading && !cvLoadError && !cvData && (
         <div style={{ background: 'var(--sky-lite)', border: '1.5px solid var(--sky)', borderRadius: 'var(--radius)', padding: '14px 18px', marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center' }}>
           <span style={{ fontSize: 20 }}>⚠️</span>
           <div>
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--sky)', marginBottom: 3 }}>Your CV is empty</div>
             <div style={{ fontSize: 13, color: 'var(--text2)' }}>
-              Fill in your CV first — the AI uses your experience, education, and skills to write a personalised letter.{' '}
+              Fill in your CV first — the builder uses your documented experience, education and skills to prepare a targeted draft.{' '}
               <a href="/cv" style={{ color: 'var(--sky)', fontWeight: 700 }}>Go to CV Builder →</a>
             </div>
           </div>
@@ -268,10 +273,11 @@ export default function CoverLetter() {
               rows={10}
               value={jobDesc}
               onChange={e => setJobDesc(e.target.value)}
+              maxLength={12000}
               placeholder={`Paste the full job description here...\n\nExample:\nSafaricom is looking for a Marketing Officer to join our Brand team. The successful candidate will manage digital campaigns, work with agency partners, and report on ROI...\n\nKey requirements:\n• 3+ years in marketing\n• Strong data analysis skills\n• Experience with social media management...`}
               style={{ resize: 'vertical', lineHeight: 1.65 }}
             />
-            {jobDesc && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>{jobDesc.trim().split(/\s+/).length} words pasted</div>}
+            <div style={{ fontSize: 11, color: jobDesc.trim().length > 12000 ? 'var(--red)' : 'var(--text3)', marginTop: 4 }}>{jobDesc.trim().length.toLocaleString()} / 12,000 characters · {jobDesc.trim() ? jobDesc.trim().split(/\s+/).length : 0} words{jobDesc.trim().length > 0 && jobDesc.trim().length < 80 ? ' · At least 80 characters required' : ''}</div>
           </div>
 
           {/* Tone */}
@@ -308,7 +314,7 @@ export default function CoverLetter() {
           {/* Generate button */}
           <button
             onClick={generate}
-            disabled={generating || !jobDesc.trim()}
+            disabled={generating || cvLoading || cvLoadError || !cvData?.full_name || jobDesc.trim().length < 80 || jobDesc.trim().length > 12000}
             style={{
               width: '100%', padding: '14px', borderRadius: 'var(--radius)',
               background: generating ? 'var(--border)' : 'var(--forest)',
@@ -334,7 +340,7 @@ export default function CoverLetter() {
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>KaziKit is analysing:</div>
                 <div>📄 Your CV — {cvData?.full_name}</div>
                 <div>🎯 The job at {company || 'the company'}</div>
-                <div>📝 Connecting your experience to their requirements...</div>
+                <div>📝 Matching documented CV evidence to detected job requirements...</div>
               </div>
             </div>
           )}
@@ -347,7 +353,7 @@ export default function CoverLetter() {
               <div style={{ fontSize: 48, marginBottom: 16 }}>✉️</div>
               <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 22, marginBottom: 10 }}>Your cover letter will appear here</h3>
               <p style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.7, maxWidth: 320, margin: '0 auto 20px' }}>
-                Fill in the job details on the left, then click "Generate cover letter". KaziKit analyses your CV and the job description and writes a targeted letter that connects your exact experience to their requirements.
+                Fill in the job details on the left, then generate a draft. KaziKit uses documented CV details and a deterministic requirement matcher; it does not use a generative AI model.
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 300, margin: '0 auto', fontSize: 13, color: 'var(--text3)' }}>
                 <div>✓ References your actual experience</div>
@@ -492,9 +498,9 @@ export default function CoverLetter() {
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.06em' }}>How it works</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 16 }}>
           {[
-            { n: '1', title: 'Fill in your CV', desc: 'The AI uses your real experience, skills, and education.' },
+            { n: '1', title: 'Fill in your CV', desc: 'The builder uses your documented experience, skills and education.' },
             { n: '2', title: 'Paste the job description', desc: 'Copy the full job ad — more detail = better letter.' },
-            { n: '3', title: 'Generate free', desc: 'KaziKit compares your CV with the job requirements and builds a targeted letter from your documented experience.' },
+            { n: '3', title: 'Generate free', desc: 'A rules-based matcher compares selected CV evidence with detected job requirements and prepares a draft.' },
             { n: '4', title: 'Pay Ksh 50 to unlock', desc: 'Copy to clipboard or download. Regenerate unlimited times.' },
           ].map(s => (
             <div key={s.n} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
