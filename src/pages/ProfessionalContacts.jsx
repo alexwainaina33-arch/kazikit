@@ -32,16 +32,15 @@ export default function ProfessionalContacts() {
   )
 
   useEffect(() => {
-    // Hydrate and sanitise the active account's own storage key on mount and
-    // whenever authentication switches accounts. Do not rely on a derived
-    // render value to perform this one-time migration.
+    // Persist the sanitised active account data as a one-time legacy migration.
+    // The render path already reads this key when the account changes, so this
+    // effect only synchronises browser storage and does not trigger a render.
     const activeContacts = loadContacts(storageKey)
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(activeContacts))
     } catch {
-      // Keep the in-memory contact view available if browser storage is full.
+      // Existing contacts remain readable in memory if browser storage is full.
     }
-    setContactStore({ key: storageKey, items: activeContacts })
   }, [storageKey])
   const [templateKind, setTemplateKind] = useState('application_follow_up')
   const [messageDraft, setMessageDraft] = useState('')
