@@ -14,7 +14,7 @@ export function prepareApplicationNetworkContact(application = {}, existingConta
   const existing = Array.isArray(existingContacts) ? existingContacts : []
   const duplicate = existing.find(contact =>
     (email && clean(contact?.email).toLowerCase() === email) ||
-    (!email && clean(contact?.name).toLowerCase() === name.toLowerCase() &&
+    (clean(contact?.name).toLowerCase() === name.toLowerCase() &&
       clean(contact?.company).toLowerCase() === company.toLowerCase())
   )
   if (duplicate) return { duplicate }
