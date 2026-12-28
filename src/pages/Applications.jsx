@@ -245,8 +245,17 @@ export default function Applications() {
       const previousIntelligence = editing
         ? readApplicationIntelligence(apps.find(app => app.id === editing)?.notes)
         : { activity: [] }
+      // Send only collection fields. Editing forms are hydrated from PocketBase
+      // records, so spreading the form would also resend system metadata.
       const data = {
-        ...form,
+        company,
+        role,
+        applied_date: String(form.applied_date || ''),
+        status: STATUSES.includes(form.status) ? form.status : 'applied',
+        salary_offered: String(form.salary_offered || '').trim(),
+        contact_name: String(form.contact_name || '').trim(),
+        contact_phone: String(form.contact_phone || '').trim(),
+        next_action: String(form.next_action || '').trim(),
         notes: writeApplicationIntelligence({
           ...previousIntelligence,
           notes: form.notes,
@@ -258,12 +267,6 @@ export default function Applications() {
             job_source: jobPrefill.source || 'career-fit-analysis',
           } : {}),
         }),
-        company,
-        role,
-        salary_offered: String(form.salary_offered || '').trim(),
-        contact_name: String(form.contact_name || '').trim(),
-        contact_phone: String(form.contact_phone || '').trim(),
-        next_action: String(form.next_action || '').trim(),
         user: user.id,
       }
       // Keep intelligence metadata inside the existing notes field; these are UI-only fields, not PocketBase columns.
@@ -312,7 +315,11 @@ export default function Applications() {
       await pb.collection('kk_applications').update(id, { status, notes })
       toast.success(`Status changed to ${STATUS_LABELS[status]}`)
     } catch {
-      setApps(current => current.map(app => app.id === id ? { ...app, status: previous, notes: existing.notes } : app))
+      // Do not let a late failed request overwrite a newer status chosen by
+      // the user while this request was in flight.
+      setApps(current => current.map(app => app.id === id && app.status === status
+        ? { ...app, status: previous, notes: existing.notes }
+        : app))
       toast.error('Status could not be updated')
     }
   }
