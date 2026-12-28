@@ -34,6 +34,20 @@ function readCache() {
   return null;
 }
 
+function readSavedJobIds(userId) {
+  try {
+    const value = JSON.parse(window.localStorage.getItem('kazikit:saved-jobs:' + userId) || '[]');
+    return Array.isArray(value) ? value.filter(id => typeof id === 'string') : [];
+  } catch { return []; }
+}
+
+function readSavedJobAlert(userId) {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(getJobAlertStorageKey(userId)) || 'null');
+    return value && typeof value === 'object' && value.filters && typeof value.filters === 'object' ? value : null;
+  } catch { return null; }
+}
+
 function formatDate(value) {
   if (!value) return 'Date not supplied';
   return new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -45,7 +59,11 @@ export default function JobBoard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [jobs, setJobs] = useState(() => readCache()?.jobs || []);
   const [savedOnly, setSavedOnly] = useState(() => searchParams.get('saved') === '1');
-  const [savedIds, setSavedIds] = useState(() => { try { const value = JSON.parse(window.localStorage.getItem('kazikit:saved-jobs:' + (user?.id || 'guest')) || '[]'); return Array.isArray(value) ? value.filter(id => typeof id === 'string') : []; } catch { return []; } });
+  const accountId = user?.id || 'guest';
+  const [savedIdsState, setSavedIdsState] = useState(() => ({ userId: accountId, ids: readSavedJobIds(accountId) }));
+  // Resolve account-scoped browser data during render. Auth restoration can
+  // change accountId after mount; never briefly show another account's saves.
+  const savedIds = savedIdsState.userId === accountId ? savedIdsState.ids : readSavedJobIds(accountId);
   const [trackedIds, setTrackedIds] = useState([]);
   const [trackingId, setTrackingId] = useState(null);
   const [loading, setLoading] = useState(() => !readCache());
@@ -60,10 +78,8 @@ export default function JobBoard() {
   const [countryCheck, setCountryCheck] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const [cvSkills, setCvSkills] = useState([]);
-  const [jobAlert, setJobAlert] = useState(() => {
-    try { return JSON.parse(window.localStorage.getItem(getJobAlertStorageKey(user?.id)) || 'null'); }
-    catch { return null; }
-  });
+  const [jobAlertState, setJobAlertState] = useState(() => ({ userId: accountId, value: readSavedJobAlert(accountId) }));
+  const jobAlert = jobAlertState.userId === accountId ? jobAlertState.value : readSavedJobAlert(accountId);
   const [newAlertMatches, setNewAlertMatches] = useState(0);
 
   const loadJobs = useCallback(async (force = false) => {
@@ -158,7 +174,7 @@ export default function JobBoard() {
       const matchingIds = filterRemoteJobs(jobs, alert.filters).map(job => job.id);
       window.localStorage.setItem(getJobAlertStorageKey(user?.id), JSON.stringify(alert));
       window.localStorage.setItem(getJobAlertSeenStorageKey(user?.id), JSON.stringify(matchingIds));
-      setJobAlert(alert);
+      setJobAlertState({ userId: accountId, value: alert });
       setNewAlertMatches(0);
       toast.success('Job alert saved on this device. New matches will appear when you refresh the feed.');
     } catch {
@@ -171,17 +187,17 @@ export default function JobBoard() {
       window.localStorage.removeItem(getJobAlertStorageKey(user?.id));
       window.localStorage.removeItem(getJobAlertSeenStorageKey(user?.id));
     } catch { /* Keep the page usable if browser storage is unavailable. */ }
-    setJobAlert(null);
+    setJobAlertState({ userId: accountId, value: null });
     setNewAlertMatches(0);
     toast('Saved job alert removed');
   }
 
   function toggleSaved(jobId) {
-    setSavedIds(current => {
-      const next = current.includes(jobId) ? current.filter(id => id !== jobId) : [...current, jobId];
-      try { window.localStorage.setItem('kazikit:saved-jobs:' + (user?.id || 'guest'), JSON.stringify(next)); } catch { toast.error('Could not save this job on this device'); }
-      return next;
-    });
+    const next = savedIds.includes(jobId) ? savedIds.filter(id => id !== jobId) : [...savedIds, jobId];
+    try {
+      window.localStorage.setItem('kazikit:saved-jobs:' + accountId, JSON.stringify(next));
+      setSavedIdsState({ userId: accountId, ids: next });
+    } catch { toast.error('Could not save this job on this device'); }
   }
 
   async function trackApplication(job) {
