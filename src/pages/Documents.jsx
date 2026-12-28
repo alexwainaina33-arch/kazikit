@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import { decryptVaultDocument, encryptVaultDocument } from '../lib/document-vault'
 import { pb } from '../api/pocketbase'
 import { createApplicationDocumentLink, filterApplicationDocuments, updateApplicationDocumentLink } from '../lib/application-document-links'
-import { filterOwnedVaultRecords, isOwnedVaultRecord, summarizeVaultStorage }
+import { filterOwnedVaultRecords, isOwnedVaultRecord, summarizeVaultStorage } from '../lib/document-vault-management'
 
 const DB_NAME = 'kazikit-private-document-vault'
 const STORE_NAME = 'documents'
@@ -92,7 +92,7 @@ export default function Documents() {
     setError('')
     try {
       const records = filterOwnedVaultRecords(await vaultRequest('readonly', store => store.index('ownerId').getAll(user.id)), user.id)
-      setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
+      setDocuments(records.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))))
       const estimate = await navigator.storage?.estimate?.()
       setStorageSummary(summarizeVaultStorage(records, estimate?.quota))
     } catch (cause) {
