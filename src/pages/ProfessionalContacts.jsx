@@ -15,14 +15,7 @@ const empty = { name:'', company:'', role:'', type:'Recruiter', email:'', phone:
 function loadContacts(key) {
   try {
     const raw = window.localStorage.getItem(key) || '[]'
-    const value = JSON.parse(raw)
-    const normalized = normalizeProfessionalContacts(value)
-    // Persist the sanitised representation immediately so malformed legacy rows
-    // and duplicate identifiers are not carried forward in browser storage.
-    if (JSON.stringify(value) !== JSON.stringify(normalized)) {
-      window.localStorage.setItem(key, JSON.stringify(normalized))
-    }
-    return normalized
+    return normalizeProfessionalContacts(JSON.parse(raw))
   } catch { return [] }
 }
 
@@ -33,16 +26,20 @@ export default function ProfessionalContacts() {
   const [contactStore, setContactStore] = useState(() => ({ key: storageKey, items: loadContacts(storageKey) }))
   // Resolve the current account's records during render, but never persist
   // another account's stale state under the newly resolved account key.
-  const contacts = contactStore.key === storageKey ? contactStore.items : loadContacts(storageKey)
+  const contacts = useMemo(
+    () => contactStore.key === storageKey ? contactStore.items : loadContacts(storageKey),
+    [contactStore, storageKey],
+  )
 
   useEffect(() => {
-    if (contactStore.key !== storageKey) return
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(contactStore.items))
+      // Persist the active account's sanitised view even when the account key
+      // changes after authentication finishes loading.
+      window.localStorage.setItem(storageKey, JSON.stringify(contacts))
     } catch {
       // Keep the in-memory contact view available if browser storage is full.
     }
-  }, [storageKey, contactStore])
+  }, [storageKey, contacts])
   const [templateKind, setTemplateKind] = useState('application_follow_up')
   const [messageDraft, setMessageDraft] = useState('')
   const [form, setForm] = useState(empty)
