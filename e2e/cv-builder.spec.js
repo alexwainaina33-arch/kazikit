@@ -72,6 +72,7 @@ test('CV Builder loads, saves the canonical profile and shows portfolio website 
   await page.getByRole('button', { name: 'Hide Work Experience section' }).click();
   await page.getByRole('button', { name: 'Show Work Experience section' }).click();
 
+  await page.getByRole('button', { name: /Profile Summary/ }).first().click();
   await page.getByPlaceholder('Jane Wanjiku Kamau').fill('Amina Njeri');
   await page.getByLabel('Portfolio / Website').fill('amina.example.com');
 
