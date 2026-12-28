@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
-import { addContactInteraction, getContactFollowUpQueue, normalizeProfessionalContact, summarizeContactNetwork } from '../lib/professional-contacts'
+import { addContactInteraction, getContactFollowUpQueue, getContactMessageTemplate, normalizeProfessionalContact, normalizeProfessionalContacts, summarizeContactNetwork } from '../lib/professional-contacts'
 
 const panel = { background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, padding:18 }
 const field = { width:'100%', minWidth:0, border:'1px solid var(--border)', borderRadius:8, padding:10, background:'var(--surface)', color:'var(--text)', font:'inherit', fontSize:13, boxSizing:'border-box' }
@@ -15,7 +15,7 @@ const empty = { name:'', company:'', role:'', type:'Recruiter', email:'', phone:
 function loadContacts(key) {
   try {
     const value = JSON.parse(window.localStorage.getItem(key) || '[]')
-    return Array.isArray(value) ? value : []
+    return normalizeProfessionalContacts(value)
   } catch { return [] }
 }
 
@@ -24,6 +24,8 @@ export default function ProfessionalContacts() {
   const [searchParams] = useSearchParams()
   const storageKey = useMemo(() => `kazikit-professional-contacts:${user?.id || 'guest'}`, [user?.id])
   const [contacts, setContacts] = useState(() => loadContacts(`kazikit-professional-contacts:${user?.id || 'guest'}`))
+  const [templateKind, setTemplateKind] = useState('application_follow_up')
+  const [messageDraft, setMessageDraft] = useState('')
   const [form, setForm] = useState(empty)
   const [editingId, setEditingId] = useState(null)
   const [showForm, setShowForm] = useState(false)
@@ -33,7 +35,14 @@ export default function ProfessionalContacts() {
   const [interaction, setInteraction] = useState('')
   const [channel, setChannel] = useState('Email')
   const [saving, setSaving] = useState(false)
-  const today = new Date().toISOString().slice(0,10)
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
+
+  useEffect(() => {
+    setContacts(loadContacts(storageKey))
+    setSelectedId(null)
+    setShowForm(false)
+  }, [storageKey])
 
   const persist = next => {
     try {
@@ -50,6 +59,12 @@ export default function ProfessionalContacts() {
   const filtered = contacts.filter(item => typeFilter === 'All' || item.type === typeFilter)
     .filter(item => !search.trim() || [item.name,item.company,item.role,item.email].some(value => String(value || '').toLowerCase().includes(search.trim().toLowerCase())))
   const selected = contacts.find(item => item.id === selectedId)
+  const buildTemplate = () => setMessageDraft(getContactMessageTemplate(templateKind, selected || {}))
+  const copyDraft = async () => {
+    if (!messageDraft) return
+    try { await navigator.clipboard.writeText(messageDraft); toast.success('Message copied. Review it before sending.') }
+    catch { toast.error('Clipboard access is unavailable. Select and copy the draft manually.') }
+  }
 
   const openNew = () => { setForm(empty); setEditingId(null); setShowForm(true) }
   const openEdit = item => {
@@ -139,6 +154,11 @@ export default function ProfessionalContacts() {
       <div style={{ display:'flex', justifyContent:'space-between', gap:10, flexWrap:'wrap', alignItems:'center' }}><div><h3 style={{ margin:'0 0 4px' }}>{selected.name} · Interaction history</h3><p style={{ margin:0, color:'var(--text2)', fontSize:11 }}>{selected.company} {selected.role ? `· ${selected.role}` : ''}</p></div><button type="button" style={secondary} onClick={() => openEdit(selected)}>Edit contact</button></div>
       {selected.profileUrl && <p style={{ fontSize:12, marginBottom:0 }}><a href={selected.profileUrl} target="_blank" rel="noreferrer">Open professional profile ↗</a></p>}
       {selected.notes && <p style={{ fontSize:12, color:'var(--text2)', whiteSpace:'pre-wrap' }}>{selected.notes}</p>}
+      <div style={{ border:'1px solid var(--border)', borderRadius:9, padding:12, marginTop:12 }}>
+        <strong style={{ fontSize:12 }}>Communication templates</strong><p style={{ color:'var(--text2)', fontSize:11, margin:'4px 0 9px' }}>Prepare a personalised message, then review and send it yourself. KaziKit never sends messages automatically.</p>
+        <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><select aria-label="Message template" style={{ ...field, maxWidth:260 }} value={templateKind} onChange={event => setTemplateKind(event.target.value)}><option value="application_follow_up">Application follow-up</option><option value="connection_request">LinkedIn connection request</option><option value="thank_you">Interview thank-you</option><option value="referral_request">Referral / guidance request</option><option value="recruiter_reply">Reply to recruiter</option></select><button type="button" style={secondary} onClick={buildTemplate}>Create draft</button><button type="button" style={secondary} onClick={copyDraft} disabled={!messageDraft}>Copy draft</button></div>
+        <textarea aria-label="Message draft" rows={8} style={{ ...field, display:'block', marginTop:9, resize:'vertical' }} value={messageDraft} onChange={event => setMessageDraft(event.target.value)} placeholder="Choose a template and create a draft. You can edit it before copying." />
+      </div>
       <form onSubmit={addInteraction} style={{ borderTop:'1px solid var(--border)', paddingTop:12, marginTop:12 }}>
         <strong style={{ fontSize:12 }}>Record a conversation or action</strong>
         <div style={{ display:'grid', gridTemplateColumns:'minmax(120px,180px) minmax(0,1fr) auto', gap:8, marginTop:8, alignItems:'end' }}><label style={{ fontSize:11 }}>Channel<select style={{ ...field, display:'block', marginTop:4 }} value={channel} onChange={event => setChannel(event.target.value)}>{CHANNELS.map(item => <option key={item}>{item}</option>)}</select></label><label style={{ fontSize:11 }}>What happened?<input style={{ ...field, display:'block', marginTop:4 }} value={interaction} onChange={event => setInteraction(event.target.value)} maxLength={1000} placeholder="e.g. Recruiter requested an updated CV" /></label><button type="submit" style={primary}>Add note</button></div>

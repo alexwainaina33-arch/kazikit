@@ -2,6 +2,33 @@ const clean = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').tr
 const TYPES = ['Recruiter', 'Hiring manager', 'Professional contact', 'Referral', 'Other']
 const CHANNELS = ['Email', 'Phone', 'LinkedIn', 'Meeting', 'Other']
 
+export function normalizeProfessionalContacts(value) {
+  if (!Array.isArray(value)) return []
+  const seen = new Set()
+  return value.slice(0, 500).map((item, index) => {
+    const result = normalizeProfessionalContact(item)
+    if (result.error) return null
+    let id = clean(item.id) || `legacy-contact-${index + 1}`
+    while (seen.has(id)) id = `${id}-${index + 1}`
+    seen.add(id)
+    return { ...result.contact, id, createdAt: clean(item.createdAt) || null, updatedAt: clean(item.updatedAt) || null }
+  }).filter(Boolean)
+}
+
+export function getContactMessageTemplate(kind, contact = {}) {
+  const name = clean(contact.name) || 'there'
+  const company = clean(contact.company) || '[Company]'
+  const role = clean(contact.role) || '[Role]'
+  const templates = {
+    application_follow_up: `Subject: Following up on my ${role} application\\n\\nHello ${name},\\n\\nI hope you are well. I am following up on my application for the ${role} position at ${company}. I remain interested in the opportunity and would appreciate any update you are able to share.\\n\\nThank you for your time.\\n\\nKind regards,\\n[Your name]`,
+    connection_request: `Hello ${name}, I came across your work at ${company} and would be glad to connect. I am interested in learning more about your work in ${role}. Thank you.`,
+    thank_you: `Subject: Thank you\\n\\nHello ${name},\\n\\nThank you for taking the time to speak with me about the ${role} opportunity at ${company}. I appreciated learning more about the role and the team. Our conversation strengthened my interest, and I would be happy to provide any further information.\\n\\nKind regards,\\n[Your name]`,
+    referral_request: `Subject: Request for guidance\\n\\nHello ${name},\\n\\nI hope you are doing well. I am exploring opportunities related to ${role} and noticed your connection with ${company}. If you feel comfortable, I would appreciate any advice on suitable openings or the best way to apply. Please do not feel obliged.\\n\\nThank you,\\n[Your name]`,
+    recruiter_reply: `Subject: Re: ${role} opportunity\\n\\nHello ${name},\\n\\nThank you for reaching out about the ${role} opportunity at ${company}. I am interested in learning more. Please share the job description, key requirements and next steps when convenient.\\n\\nKind regards,\\n[Your name]`
+  }
+  return templates[kind] || ''
+}
+
 export function normalizeProfessionalContact(input = {}) {
   const name = clean(input.name)
   if (!name) return { error: 'Contact name is required.' }
@@ -12,7 +39,7 @@ export function normalizeProfessionalContact(input = {}) {
   return { contact: {
     id: clean(input.id) || null, name, company: clean(input.company).slice(0,120),
     role: clean(input.role).slice(0,120), type: TYPES.includes(input.type) ? input.type : 'Professional contact',
-    email, phone: clean(input.phone).slice(0,40), profileUrl: clean(input.profileUrl).slice(0,500),
+    email, phone: clean(input.phone).slice(0,40), profileUrl: (() => { const raw = clean(input.profileUrl); if (!raw) return ''; try { const url = new URL(raw); return ['http:', 'https:'].includes(url.protocol) ? url.toString().slice(0,500) : '' } catch { return '' } })(),
     notes: clean(input.notes).slice(0,2000), nextReminder,
     history: Array.isArray(input.history) ? input.history.filter(item => item && typeof item.message === 'string').slice(-100) : [],
     createdAt: clean(input.createdAt) || null, updatedAt: clean(input.updatedAt) || null,
