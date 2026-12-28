@@ -14,7 +14,7 @@ const STATUSES = ['To learn', 'In progress', 'Practised', 'Demonstrated']
 export default function CareerDevelopment() {
   const { user } = useAuth()
   const storageKey = useMemo(() => `kazikit-career-development:${user?.id || 'guest'}`, [user?.id])
-  const targetRoleKey = useMemo(() => `kazikit-career-development-target-role:${user?.id || 'guest'}`, [user?.id])
+  const targetRoleKey = `kazikit-career-development-target-role:${user?.id || 'guest'}`
   const [goals, setGoals] = useState(() => {
     try {
       const parsed = JSON.parse(window.localStorage.getItem(`kazikit-career-development:${user?.id || 'guest'}`) || '[]')
