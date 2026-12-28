@@ -6,7 +6,7 @@ const now = new Date('2026-12-26T12:00:00.000Z')
 
 test('dashboard metrics count each application stage without inventing a response rate', () => {
   const applications = [
-    { status: 'applied', created: '2026-12-26T10:00:00.000Z', applied_date: '2026-12-26', applied_date: '2026-12-26' },
+    { status: 'applied', created: '2026-12-26T10:00:00.000Z', applied_date: '2026-12-26' },
     { status: 'interview', created: '2026-12-25T10:00:00.000Z', applied_date: '2026-12-25' },
     { status: 'offer', created: '2026-12-24T10:00:00.000Z', applied_date: '2026-12-24' },
     { status: 'rejected', created: '2026-12-23T10:00:00.000Z', applied_date: '2026-12-23' },
