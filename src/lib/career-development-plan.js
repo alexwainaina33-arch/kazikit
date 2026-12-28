@@ -26,13 +26,14 @@ export function normalizeDevelopmentGoal(input = {}) {
 
 export function normalizeSavedDevelopmentGoals(value) {
   if (!Array.isArray(value)) return []
-  return value.slice(0, 200).map(item => {
+  return value.slice(0, 200).map((item, index) => {
     if (!item || typeof item !== 'object') return null
     const normalized = normalizeDevelopmentGoal(item)
     if (normalized.error) return null
     const id = typeof item.id === 'number' && Number.isFinite(item.id)
       ? item.id
-      : typeof item.id === 'string' ? item.id.slice(0, 100) : null
+      : typeof item.id === 'string' && item.id.trim() ? item.id.slice(0, 100)
+        : `goal-${index}-${normalized.goal.skill.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`
     return {
       ...normalized.goal,
       id,
@@ -60,6 +61,6 @@ export function mergeCvSkillsIntoPlan(goals = [], skills = []) {
   const additions = (Array.isArray(skills) ? skills : [])
     .map(clean).filter(Boolean)
     .filter(skill => !existing.has(skill.toLowerCase()))
-    .map(skill => ({ id: null, skill, status: 'Demonstrated', priority: 'Low', dueDate: '', action: '', evidence: 'Listed in saved CV skills.', updatedAt: null }))
+     .map((skill, index) => ({ id: `cv-skill-${index}-${skill.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`, skill, status: 'Demonstrated', priority: 'Low', dueDate: '', action: '', evidence: 'Listed in saved CV skills.', updatedAt: null }))
   return [...(Array.isArray(goals) ? goals : []), ...additions]
 }

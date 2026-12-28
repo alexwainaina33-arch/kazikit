@@ -54,3 +54,15 @@ test('caps the number of saved development goals', () => {
   const goals = Array.from({ length: 220 }, (_, index) => ({ id: index, skill: `Skill ${index}` }))
   assert.equal(normalizeSavedDevelopmentGoals(goals).length, 200)
 })
+
+test('CV skill imports receive stable unique identifiers', () => {
+  const result = mergeCvSkillsIntoPlan([], ['Excel', 'Xero', 'Payroll'])
+  assert.equal(new Set(result.map(item => item.id)).size, 3)
+  assert.ok(result.every(item => typeof item.id === 'string' && item.id.length > 0))
+})
+
+test('legacy goals without identifiers receive stable fallback keys', () => {
+  const result = normalizeSavedDevelopmentGoals([{ skill: 'Excel' }, { skill: 'Payroll' }])
+  assert.equal(new Set(result.map(item => item.id)).size, 2)
+  assert.ok(result.every(item => typeof item.id === 'string'))
+})
