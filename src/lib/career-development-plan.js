@@ -74,8 +74,10 @@ export function summarizeDevelopmentPlan(goals = [], today = localDateKey()) {
   const inProgress = safe.filter(item => item.status === 'In progress').length
   const toLearn = safe.filter(item => item.status === 'To learn').length
   const highPriority = safe.filter(item => item.priority === 'High' && item.status !== 'Demonstrated').length
+  const overdue = safe.filter(item => getDevelopmentGoalDueState(item, today) === 'overdue').length
+  const dueSoon = safe.filter(item => getDevelopmentGoalDueState(item, today) === 'due-soon').length
   return {
-    total, demonstrated, practised, inProgress, toLearn, highPriority,
+    total, demonstrated, practised, inProgress, toLearn, highPriority, overdue, dueSoon,
     completionPercent: total ? Math.round(demonstrated / total * 100) : 0,
   }
 }
