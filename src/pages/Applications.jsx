@@ -53,6 +53,11 @@ function safeDate(value) {
   return isValid(parsed) ? parsed : null
 }
 
+function displayDate(value) {
+  const parsed = safeDate(String(value || ''))
+  return parsed ? format(parsed, 'dd MMM yyyy') : 'Date not recorded'
+}
+
 function csvCell(value) {
   let text = String(value ?? '')
   if (/^[=+@\-\t\r]/.test(text)) text = `'${text}`
@@ -545,7 +550,7 @@ export default function Applications() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 10, marginBottom: 20 }}>
         <Metric label="Applications" value={counts.total} detail="Records tracked" />
-        <Metric label="Awaiting response" value={counts.active} detail="Still marked applied" />
+        <Metric label="Awaiting response" value={counts.applied} detail="Still marked applied" />
         <Metric label="Interviews" value={counts.interviews} detail="Interview stage" />
         <Metric label="Offers" value={counts.offers} detail={`${counts.interviewRate}% reached interview or offer`} />
         <Metric label="Overdue follow-ups" value={followUpQueue.filter(app => app.followUpState === 'overdue').length} detail="Need your attention" />
@@ -553,7 +558,7 @@ export default function Applications() {
 
       <section className="card" aria-label="Recorded employer outcomes" style={{ padding: '13px 16px', marginBottom: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div><strong style={{ fontSize: 13 }}>Employer outcomes recorded</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>{outcomeInsights.applicationsWithOutcomes} applications · {outcomeInsights.totalEvents} verified timeline entries</div></div>
+          <div><strong style={{ fontSize: 13 }}>Employer milestones you recorded</strong><div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 3 }}>{outcomeInsights.applicationsWithOutcomes} applications with milestones · {outcomeInsights.totalEvents} milestones recorded</div></div>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12 }}>
             <span>Interviews: <strong>{outcomeInsights.interview_scheduled + outcomeInsights.interview_completed}</strong></span>
             <span>Offers received: <strong>{outcomeInsights.offer_received}</strong></span>
@@ -561,13 +566,13 @@ export default function Applications() {
             <span>Declined: <strong>{outcomeInsights.offer_declined}</strong></span>
           </div>
         </div>
-        <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 6 }}>Counts include only milestones you explicitly record; KaziKit does not infer employer responses.</div>
+        <div style={{ color: 'var(--text3)', fontSize: 10, marginTop: 6 }}>These are separate from pipeline stages above. Only milestones you manually add to an application timeline are counted; KaziKit does not infer employer responses.</div>
       </section>
 
       <div className="card" style={{ padding: 16, marginBottom: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>Your application pipeline</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)' }}>Response rate: {counts.responseRate}%</div>
+          <div style={{ fontSize: 12, color: 'var(--text3)' }}>Recorded response rate: {counts.responseRate}%</div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
           {STATUSES.map(status => {
@@ -605,7 +610,7 @@ export default function Applications() {
               </div>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 8 }}>Monthly applications by date applied. Rates are calculated from all records currently loaded.</div>
+          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 8 }}>Monthly applications by date applied. Response rate = interview, offer or rejected stages ÷ all tracked applications. Interview rate = interview or offer stages ÷ all tracked applications. Offer / progressed = offers ÷ interview or offer stages.</div>
         </section>
         <section className="card" aria-label="Follow-up action list" style={{ padding: 17 }}>
           <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 11, marginBottom: 14, background: 'var(--surface2)' }}>
@@ -733,9 +738,9 @@ export default function Applications() {
                     <article key={app.id} className="card" style={{ padding: 10, borderRadius: 7 }}>
                       <div style={{ fontSize: 13, fontWeight: 700 }}>{app.company}</div>
                       <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{app.role}</div>
-                      {app.applied_date && <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 6 }}>Applied {app.applied_date}</div>}
+                      {app.applied_date && <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 6 }}>Applied {displayDate(app.applied_date)}</div>}
                       {app.next_action && <div style={{ fontSize: 11, background: 'var(--surface2)', borderRadius: 5, padding: 6, marginTop: 7 }}><strong>Next:</strong> {app.next_action}</div>}
-                      {readApplicationIntelligence(app.notes).follow_up_date && <div style={{ fontSize: 10, color: getFollowUpQueue([app])[0]?.followUpState === 'overdue' ? 'var(--ochre)' : 'var(--text3)', marginTop: 5 }}>Follow up: {readApplicationIntelligence(app.notes).follow_up_date}</div>}
+                      {readApplicationIntelligence(app.notes).follow_up_date && <div style={{ fontSize: 10, color: getFollowUpQueue([app])[0]?.followUpState === 'overdue' ? 'var(--ochre)' : 'var(--text3)', marginTop: 5 }}>Follow up: {displayDate(readApplicationIntelligence(app.notes).follow_up_date)}</div>}
                       <select aria-label={`Move ${app.company} to another stage`} value={status} onChange={event => updateStatus(app.id, event.target.value)} style={{ ...inputStyle, fontSize: 11, padding: '6px 7px', marginTop: 8 }}>
                         {STATUSES.map(option => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
                       </select>
@@ -767,7 +772,7 @@ export default function Applications() {
                       {app.salary_offered && <span>Salary: KES {app.salary_offered}</span>}
                       {app.contact_name && <span>Contact: {app.contact_name}</span>}
                       {readApplicationIntelligence(app.notes).contact_email && <span>Email: {readApplicationIntelligence(app.notes).contact_email}</span>}
-                      {readApplicationIntelligence(app.notes).follow_up_date && <span>Follow up: {readApplicationIntelligence(app.notes).follow_up_date}</span>}
+                      {readApplicationIntelligence(app.notes).follow_up_date && <span>Follow up: {displayDate(readApplicationIntelligence(app.notes).follow_up_date)}</span>}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 'auto' }}>
