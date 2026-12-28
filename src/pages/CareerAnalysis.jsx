@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import { analyseCareerFit, extractJobRequirements } from '../../lib/career-intelligence/cover-letter.js'
 import { loadCandidateProfile } from '../lib/candidate-profile.js'
 import { createInterviewJobPrefill } from '../lib/interview-prefill.js'
+import { normalizeSavedCareerAnalyses } from '../lib/saved-career-analyses.js'
 
 const panel = { background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, padding:18 }
 const field = { width:'100%', border:'1px solid var(--border)', borderRadius:8, padding:11, background:'var(--surface)', color:'var(--text)', font:'inherit', fontSize:14, boxSizing:'border-box' }
@@ -25,7 +26,7 @@ export default function CareerAnalysis() {
   const [saved, setSaved] = useState(() => {
     try {
       const data = JSON.parse(window.localStorage.getItem(`kazikit-career-analysis:${user?.id || 'guest'}`) || '[]')
-      return Array.isArray(data) ? data.slice(0, 20) : []
+      return normalizeSavedCareerAnalyses(data)
     } catch { return [] }
   })
   const [showSaved, setShowSaved] = useState(false)
