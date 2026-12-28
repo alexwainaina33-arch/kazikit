@@ -31,22 +31,24 @@ export default function ProfessionalContacts() {
   const [searchParams] = useSearchParams()
   const storageKey = useMemo(() => `kazikit-professional-contacts:${user?.id || 'guest'}`, [user?.id])
   const [contactStore, setContactStore] = useState(() => ({ key: storageKey, items: loadContacts(storageKey) }))
-  const contacts = contactStore.key === storageKey ? contactStore.items : loadContacts(storageKey)
+  // Do not read one account's records during render and then let an earlier
+  // account's empty state overwrite them when authentication resolves.
+  const contacts = contactStore.key === storageKey ? contactStore.items : []
 
   useEffect(() => {
+    if (contactStore.key !== storageKey) {
+      setContactStore({ key: storageKey, items: loadContacts(storageKey) })
+    }
+  }, [storageKey, contactStore.key])
+
+  useEffect(() => {
+    if (contactStore.key !== storageKey) return
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(contacts))
+      window.localStorage.setItem(storageKey, JSON.stringify(contactStore.items))
     } catch {
       // Keep the in-memory contact view available if browser storage is full.
     }
-  }, [storageKey, contacts])
-
-  // Account identity may resolve after the first render. Re-run the safe
-  // migration for that account after its key becomes known, without coupling
-  // the migration to React state updates.
-  useEffect(() => {
-    loadContacts(storageKey)
-  }, [storageKey])
+  }, [storageKey, contactStore])
   const [templateKind, setTemplateKind] = useState('application_follow_up')
   const [messageDraft, setMessageDraft] = useState('')
   const [form, setForm] = useState(empty)

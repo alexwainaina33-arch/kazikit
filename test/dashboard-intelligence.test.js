@@ -37,6 +37,16 @@ test('last-seven-days activity excludes old, future and invalid dates', () => {
   assert.equal(getDashboardMetrics(applications, now).thisWeek, 1)
 })
 
+test('seven-day activity uses the actual applied date instead of record creation time', () => {
+  const applications = [
+    { status: 'applied', created: '2026-12-26T11:00:00.000Z', applied_date: '2026-12-05' },
+    { status: 'applied', created: '2026-12-26T11:00:00.000Z', applied_date: '2026-12-28' },
+    { status: 'interview', created: '2026-12-01T11:00:00.000Z', applied_date: '2026-12-24' },
+    { status: 'offer', created: '2026-12-26T11:00:00.000Z', applied_date: '2026-11-24' },
+  ]
+  assert.equal(getDashboardMetrics(applications, now).thisWeek, 1)
+})
+
 test('empty or malformed application collections produce safe zero metrics', () => {
   assert.deepEqual(getDashboardMetrics([], now), {
     total: 0, thisWeek: 0, interviews: 0, offers: 0, rejected: 0, ghosted: 0, awaitingResponse: 0,
