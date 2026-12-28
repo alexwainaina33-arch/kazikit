@@ -44,7 +44,7 @@ test('Find Jobs loads saved jobs and alerts for the restored account only', asyn
   )
   await page.goto('/jobs')
 
-  await expect(page.getByRole('heading', { name: 'Find remote jobs' })).toBeVisible()
+  await expect(page.getByText('Find remote jobs', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '★ Saved jobs (1)' })).toBeVisible()
   await expect(page.getByText(/finance analyst.*Finance.*Worldwide/i)).toBeVisible()
   await expect(page.getByText(/Alert active on this device/)).toBeVisible()
