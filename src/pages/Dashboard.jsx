@@ -203,7 +203,7 @@ export default function Dashboard() {
           <div style={{ fontSize: 10, fontWeight: 700, color: health.color, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>Application activity</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
             <div style={{ fontFamily: 'Fraunces,serif', fontSize: 22, fontWeight: 700, color: health.color }}>{health.score}</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)' }}>{counts.thisWeek} applications in the last 7 days</div>
+            <div style={{ fontSize: 12, color: 'var(--text3)' }}>{counts.thisWeek} application{counts.thisWeek === 1 ? '' : 's'} in the last 7 days</div>
           </div>
           <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>{health.msg}</div>
         </div>
