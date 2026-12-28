@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
@@ -23,7 +23,8 @@ export default function ProfessionalContacts() {
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
   const storageKey = useMemo(() => `kazikit-professional-contacts:${user?.id || 'guest'}`, [user?.id])
-  const [contacts, setContacts] = useState(() => loadContacts(`kazikit-professional-contacts:${user?.id || 'guest'}`))
+  const [contactStore, setContactStore] = useState(() => ({ key: storageKey, items: loadContacts(storageKey) }))
+  const contacts = contactStore.key === storageKey ? contactStore.items : loadContacts(storageKey)
   const [templateKind, setTemplateKind] = useState('application_follow_up')
   const [messageDraft, setMessageDraft] = useState('')
   const [form, setForm] = useState(empty)
@@ -31,23 +32,19 @@ export default function ProfessionalContacts() {
   const [showForm, setShowForm] = useState(false)
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All')
-  const [selectedId, setSelectedId] = useState(() => searchParams.get('contact') || null)
+  const [selection, setSelection] = useState(() => ({ key: storageKey, id: searchParams.get('contact') || null }))
+  const selectedId = selection.key === storageKey ? selection.id : null
+  const setSelectedId = id => setSelection({ key: storageKey, id })
   const [interaction, setInteraction] = useState('')
   const [channel, setChannel] = useState('Email')
   const [saving, setSaving] = useState(false)
   const now = new Date()
   const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
 
-  useEffect(() => {
-    setContacts(loadContacts(storageKey))
-    setSelectedId(null)
-    setShowForm(false)
-  }, [storageKey])
-
   const persist = next => {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(next))
-      setContacts(next)
+      setContactStore({ key: storageKey, items: next })
       return true
     } catch {
       toast.error('Could not save contacts on this device. Check available storage.')
