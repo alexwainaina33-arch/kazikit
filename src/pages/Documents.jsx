@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import { decryptVaultDocument, encryptVaultDocument } from '../lib/document-vault'
 import { pb } from '../api/pocketbase'
 import { createApplicationDocumentLink, filterApplicationDocuments, updateApplicationDocumentLink } from '../lib/application-document-links'
-import { summarizeVaultStorage } from '../lib/document-vault-management'
+import { filterOwnedVaultRecords, isOwnedVaultRecord, summarizeVaultStorage }
 
 const DB_NAME = 'kazikit-private-document-vault'
 const STORE_NAME = 'documents'
@@ -61,7 +61,7 @@ async function deleteOwnedVaultDocuments(ownerId) {
 }
 
 function assertOwnedVaultRecord(record, ownerId) {
-  if (!record || record.ownerId !== String(ownerId) || record.envelope?.ownerId !== String(ownerId)) {
+  if (!isOwnedVaultRecord(record, ownerId)) {
     throw new Error('This document does not belong to the signed-in account. Refresh your vault and try again.')
   }
   if (record.id !== record.envelope?.id && typeof record.id !== 'string') {
@@ -91,7 +91,7 @@ export default function Documents() {
     setLoading(true)
     setError('')
     try {
-      const records = await vaultRequest('readonly', store => store.index('ownerId').getAll(user.id))
+      const records = filterOwnedVaultRecords(await vaultRequest('readonly', store => store.index('ownerId').getAll(user.id)), user.id)
       setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
       const estimate = await navigator.storage?.estimate?.()
       setStorageSummary(summarizeVaultStorage(records, estimate?.quota))
@@ -108,7 +108,8 @@ export default function Documents() {
       .then(result => { if (active) setApplications(result.items) })
       .catch(() => { if (active) setApplications([]) })
     vaultRequest('readonly', store => store.index('ownerId').getAll(user.id))
-      .then(records => {
+      .then(rawRecords => {
+        const records = filterOwnedVaultRecords(rawRecords, user.id)
         if (active) {
           setDocuments(records.sort((a, b) => String(b.metadata.createdAt).localeCompare(String(a.metadata.createdAt))))
           navigator.storage?.estimate?.().then(estimate => {

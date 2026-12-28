@@ -16,3 +16,22 @@ export function summarizeVaultStorage(records, quotaBytes = null) {
     nearQuota: usagePercent !== null && usagePercent >= 80,
   });
 }
+
+export function isOwnedVaultRecord(record, ownerId) {
+  const owner = String(ownerId || '')
+  return Boolean(
+    owner &&
+    record && typeof record === 'object' && !Array.isArray(record) &&
+    typeof record.id === 'string' && record.id.length > 0 &&
+    record.ownerId === owner &&
+    record.envelope && record.envelope.version === 1 &&
+    record.envelope.ownerId === owner &&
+    Number.isFinite(record.size) && record.size > 0 &&
+    record.envelope.size === record.size &&
+    typeof record.createdAt === 'string'
+  )
+}
+
+export function filterOwnedVaultRecords(records, ownerId) {
+  return (Array.isArray(records) ? records : []).filter(record => isOwnedVaultRecord(record, ownerId))
+}

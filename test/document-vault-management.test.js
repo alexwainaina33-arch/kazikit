@@ -29,3 +29,13 @@ test('storage summary handles unknown quota and invalid record sizes safely', ()
     nearQuota: false,
   });
 });
+
+test('filters malformed and cross-account vault records before display', async () => {
+  const { filterOwnedVaultRecords, isOwnedVaultRecord } = await import('../src/lib/document-vault-management.js')
+  const valid = { id: 'doc-1', ownerId: 'user-a', createdAt: '2026-12-28T00:00:00.000Z', size: 20, envelope: { version: 1, ownerId: 'user-a', size: 20 } }
+  const foreign = { ...valid, id: 'doc-2', ownerId: 'user-b', envelope: { ...valid.envelope, ownerId: 'user-b' } }
+  const malformed = { ...valid, id: 'doc-3', envelope: { ...valid.envelope, ownerId: 'other' } }
+  assert.equal(isOwnedVaultRecord(valid, 'user-a'), true)
+  assert.equal(isOwnedVaultRecord(foreign, 'user-a'), false)
+  assert.deepEqual(filterOwnedVaultRecords([valid, foreign, malformed, null], 'user-a'), [valid])
+})
