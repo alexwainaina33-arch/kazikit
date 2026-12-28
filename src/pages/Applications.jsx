@@ -152,7 +152,7 @@ export default function Applications() {
             company: typeof jobPrefill?.company === 'string' ? jobPrefill.company : '',
             role: typeof jobPrefill?.role === 'string' ? jobPrefill.role : '',
             notes: typeof jobPrefill?.description === 'string' && jobPrefill.description
-              ? `Vacancy description from ${jobPrefill.source || 'KaziKit'}:\\n\\n${jobPrefill.description}`
+              ? `Vacancy description from ${jobPrefill.source || 'KaziKit'}: ${jobPrefill.description}`
               : '',
             next_action: jobPrefill ? 'Review vacancy and decide whether to apply' : '',
           })
