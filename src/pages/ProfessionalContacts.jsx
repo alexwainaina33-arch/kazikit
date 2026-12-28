@@ -32,16 +32,15 @@ export default function ProfessionalContacts() {
   )
 
   useEffect(() => {
-    // Persist the sanitised active account data as a one-time legacy migration.
-    // The render path already reads this key when the account changes, so this
-    // effect only synchronises browser storage and does not trigger a render.
-    const activeContacts = loadContacts(storageKey)
+    // Persist the same sanitised collection that the UI renders. Depending on
+    // the resolved collection also covers the first authenticated render when
+    // the auth provider restores its user after the page has mounted.
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(activeContacts))
+      window.localStorage.setItem(storageKey, JSON.stringify(contacts))
     } catch {
       // Existing contacts remain readable in memory if browser storage is full.
     }
-  }, [storageKey])
+  }, [storageKey, contacts])
   const [templateKind, setTemplateKind] = useState('application_follow_up')
   const [messageDraft, setMessageDraft] = useState('')
   const [form, setForm] = useState(empty)
