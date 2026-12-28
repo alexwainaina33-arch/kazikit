@@ -23,6 +23,24 @@ export function normalizeDevelopmentGoal(input = {}) {
   }
 }
 
+
+export function normalizeSavedDevelopmentGoals(value) {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, 200).map(item => {
+    if (!item || typeof item !== 'object') return null
+    const normalized = normalizeDevelopmentGoal(item)
+    if (normalized.error) return null
+    const id = typeof item.id === 'number' && Number.isFinite(item.id)
+      ? item.id
+      : typeof item.id === 'string' ? item.id.slice(0, 100) : null
+    return {
+      ...normalized.goal,
+      id,
+      updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt.slice(0, 80) : null,
+    }
+  }).filter(Boolean)
+}
+
 export function summarizeDevelopmentPlan(goals = []) {
   const safe = Array.isArray(goals) ? goals : []
   const total = safe.length

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { pb } from '../api/pocketbase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
-import { mergeCvSkillsIntoPlan, normalizeDevelopmentGoal, summarizeDevelopmentPlan } from '../lib/career-development-plan'
+import { mergeCvSkillsIntoPlan, normalizeDevelopmentGoal, normalizeSavedDevelopmentGoals, summarizeDevelopmentPlan } from '../lib/career-development-plan'
 import { loadCandidateProfile } from '../lib/candidate-profile.js'
 
 const panel = { background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, padding:18 }
@@ -17,7 +17,7 @@ export default function CareerDevelopment() {
   const [goals, setGoals] = useState(() => {
     try {
       const parsed = JSON.parse(window.localStorage.getItem(`kazikit-career-development:${user?.id || 'guest'}`) || '[]')
-      return Array.isArray(parsed) ? parsed : []
+      return normalizeSavedDevelopmentGoals(parsed)
     } catch { return [] }
   })
   const [cvSkills, setCvSkills] = useState([])

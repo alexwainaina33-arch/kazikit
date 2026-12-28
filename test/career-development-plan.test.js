@@ -34,3 +34,23 @@ test('CV skills can seed a plan without duplicate skills', () => {
   assert.deepEqual(result.slice(1).map(item => item.skill), ['Xero', 'QuickBooks']);
   assert.equal(result[1].status, 'Demonstrated');
 });
+
+test('normalizes saved goals and discards malformed browser storage records', () => {
+  const result = normalizeSavedDevelopmentGoals([
+    null,
+    { id: 12, skill: ' SQL ', status: 'In progress', priority: 'High', action: 'Practise queries', evidence: 'Portfolio project' },
+    { id: 'bad', skill: '' },
+    { id: 13, skill: 'Unsafe status', status: 'invented', priority: 'urgent', action: 'x'.repeat(1400) },
+  ])
+  assert.equal(result.length, 2)
+  assert.equal(result[0].skill, 'SQL')
+  assert.equal(result[0].id, 12)
+  assert.equal(result[1].status, 'To learn')
+  assert.equal(result[1].priority, 'Medium')
+  assert.equal(result[1].action.length, 1000)
+})
+
+test('caps the number of saved development goals', () => {
+  const goals = Array.from({ length: 220 }, (_, index) => ({ id: index, skill: `Skill ${index}` }))
+  assert.equal(normalizeSavedDevelopmentGoals(goals).length, 200)
+})
