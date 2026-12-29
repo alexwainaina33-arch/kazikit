@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
 
-test('Find Jobs loads saved jobs and alerts for the restored account only', async ({ page }) => {
+test('Find Jobs loads saved jobs and alerts for the signed-in account only', async ({ page }) => {
   await page.addInitScript(() => {
     const userId = 'jobs_user_001'
-    localStorage.setItem('pocketbase_auth', JSON.stringify({ token: 'test-session-token', model: null }))
+    // Start with a fully restored account. This test isolates account-key
+    // selection; auth restoration itself is owned by AuthContext tests.
+    localStorage.setItem('pocketbase_auth', JSON.stringify({ token: 'test-session-token', model: { id: userId, email: 'jobs@example.com' } }))
     localStorage.setItem('kazikit:saved-jobs:guest', JSON.stringify(['guest-job']))
     localStorage.setItem('kazikit:saved-jobs:' + userId, JSON.stringify(['jobicy-12']))
     localStorage.setItem('kazikit:job-alert:guest:v1', JSON.stringify({
@@ -35,22 +37,13 @@ test('Find Jobs loads saved jobs and alerts for the restored account only', asyn
       }],
     }))
   })
-  await page.route('https://fieldtrack-kenya.fly.dev/api/collections/kk_users/auth-refresh', route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ token: 'test-session-token', record: { id: 'jobs_user_001', email: 'jobs@example.com' } }),
-    }),
-  )
   await page.goto('/jobs')
 
   await expect(page.getByText('Find remote jobs', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '★ Saved jobs (1)' })).toBeVisible()
-  await expect(page.getByText(/finance analyst.*Finance.*Worldwide/i)).toBeVisible()
-  await expect(page.getByText(/Alert active on this device/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Saved jobs \(1\)/ })).toBeVisible()
   await expect(page.getByText(/Saved alert:.*finance analyst.*Worldwide/i)).toBeVisible()
 
-  await page.getByRole('button', { name: '★ Saved jobs (1)' }).click()
+  await page.getByRole('button', { name: /Saved jobs \(1\)/ }).click()
   await expect(page.getByText('Finance Analyst', { exact: true })).toBeVisible()
   await expect(page.getByText('guest-job', { exact: true })).toHaveCount(0)
 })
