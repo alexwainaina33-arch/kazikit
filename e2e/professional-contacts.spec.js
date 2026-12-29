@@ -54,8 +54,13 @@ test('Recruiter CRM safely normalises malformed legacy contacts', async ({ page 
   await expect(page.getByText('Duplicate B', { exact: true })).toBeVisible()
   await expect.poll(async () => page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('kazikit-professional-contacts:network_user_001') || 'null')
-    return Array.isArray(saved) && saved.length === 3 && saved.every(contact => contact && contact.id)
-  }), { timeout: 15000 }).toBe(true)
+    return {
+      isArray: Array.isArray(saved),
+      length: Array.isArray(saved) ? saved.length : null,
+      allHaveIds: Array.isArray(saved) && saved.every(contact => contact && contact.id),
+      uniqueIds: Array.isArray(saved) ? new Set(saved.map(contact => contact?.id).filter(Boolean)).size : null,
+    }
+  }), { timeout: 15000 }).toEqual({ isArray: true, length: 3, allHaveIds: true, uniqueIds: 3 })
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('kazikit-professional-contacts:network_user_001')))
   expect(new Set(saved.map(contact => contact.id)).size).toBe(3)
 })
