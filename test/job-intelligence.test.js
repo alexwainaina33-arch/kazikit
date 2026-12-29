@@ -69,6 +69,13 @@ test('checks explicit country eligibility without treating broad regions as coun
   assert.equal(checkJobCountryEligibility({ location: 'EMEA remote', locationRestrictions: ['EMEA'] }, 'Kenya').status, 'unclear');
 });
 
+test('detects explicit country-only wording in the location field', () => {
+  const usOnly = { location: 'US Only' };
+  assert.equal(checkJobCountryEligibility(usOnly, 'Kenya').status, 'restricted');
+  assert.equal(checkJobCountryEligibility(usOnly, 'United States').status, 'listed');
+  assert.equal(checkJobCountryEligibility({ location: 'Remote - Canada only' }, 'Kenya').status, 'restricted');
+});
+
 test('worldwide and incomplete listings retain cautious country outcomes', () => {
   assert.equal(checkJobCountryEligibility({ location: 'Worldwide' }, 'Kenya').status, 'worldwide');
   assert.equal(checkJobCountryEligibility({ location: 'Location not specified' }, 'Kenya').status, 'unclear');
