@@ -32,15 +32,17 @@ export default function ProfessionalContacts() {
   )
 
   useEffect(() => {
-    // Persist the same sanitised collection that the UI renders. Depending on
-    // the resolved collection also covers the first authenticated render when
-    // the auth provider restores its user after the page has mounted.
+    // Run migration against the resolved account key itself. The initial state
+    // may have been created for the guest key before auth restoration; normalise
+    // and persist the account's stored legacy data when that key becomes active.
+    const normalized = loadContacts(storageKey)
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(contacts))
+      window.localStorage.setItem(storageKey, JSON.stringify(normalized))
     } catch {
-      // Existing contacts remain readable in memory if browser storage is full.
+      // Keep the normalised records available in memory if storage is full.
     }
-  }, [storageKey, contacts])
+    setContactStore({ key: storageKey, items: normalized })
+  }, [storageKey])
   const [templateKind, setTemplateKind] = useState('application_follow_up')
   const [messageDraft, setMessageDraft] = useState('')
   const [form, setForm] = useState(empty)
