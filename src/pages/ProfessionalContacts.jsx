@@ -41,7 +41,6 @@ export default function ProfessionalContacts() {
     } catch {
       // Keep the normalised records available in memory if storage is full.
     }
-    setContactStore({ key: storageKey, items: normalized })
   }, [storageKey])
   const [templateKind, setTemplateKind] = useState('application_follow_up')
   const [messageDraft, setMessageDraft] = useState('')
