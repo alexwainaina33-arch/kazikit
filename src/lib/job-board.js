@@ -1,4 +1,4 @@
-export const JOBICY_API = 'https://jobicy.com/api/jobs?count=100&geo=apac,emea,anywhere';
+export const JOBICY_API = 'https://jobicy.com/api/jobs?count=100&geo=usa,canada,europe,uk,latam,apac,emea,anywhere';
 export const REMOTE_OK_API = 'https://remoteok.com/api';
 
 function cleanText(value) {
