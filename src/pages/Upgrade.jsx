@@ -1,64 +1,94 @@
 ﻿import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { pb, PRODUCTS, PAYSTACK_PUBLIC_KEY } from '../api/pocketbase'
+import { verifyPurchase } from '../api/server'
 import toast from 'react-hot-toast'
+import { hasActiveEntitlement, hasActivePlan } from '../../lib/purchase-entitlements.js'
+
+function createPaymentReference(productKey, userId) {
+  return `kk_${productKey}_${userId}_${Date.now()}`
+}
 
 export default function Upgrade() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [loading, setLoading] = useState(null)
   const [purchases, setPurchases] = useState([])
+  const [purchaseLoading, setPurchaseLoading] = useState(true)
+  const [purchaseError, setPurchaseError] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
     pb.collection('kk_subscriptions')
-      .getList(1, 50, { filter: `user = "${user.id}"`, sort: '-created' })
-      .then(r => setPurchases(r.items))
-      .catch(() => {})
+      .getList(1, 100, { filter: `user = "${user.id}"`, sort: '-created' })
+      .then(result => { if (!cancelled) setPurchases(result.items) })
+      .catch(() => { if (!cancelled) setPurchaseError(true) })
+      .finally(() => { if (!cancelled) setPurchaseLoading(false) })
+    return () => { cancelled = true }
   }, [user.id])
 
-  const hasPurchased = (key) => {
-    if (key === 'interview_prep') return purchases.some(p => ['interview_prep','full_kit'].includes(p.plan))
-    if (key === 'cv_download') return false   // can always buy again
-    if (key === 'cover_letter') return false
-    if (key === 'bundle') return false
-    if (key === 'full_kit') return purchases.some(p => p.plan === 'full_kit')
+  const hasPurchased = key => {
+    if (key === 'interview_prep') return hasActiveEntitlement(purchases, 'interview_prep')
+    if (key === 'full_kit') return hasActivePlan(purchases, ['full_kit'])
     return false
   }
 
   function pay(productKey) {
     const product = PRODUCTS[productKey]
-    setLoading(productKey)
-    const handler = window.PaystackPop?.setup({
-      key: PAYSTACK_PUBLIC_KEY,
-      email: user.email,
-      amount: product.amount,
-      currency: 'KES',
-      ref: `kk_${productKey}_${user.id}_${Date.now()}`,
-      callback: async res => {
-        try {
-          await pb.collection('kk_subscriptions').create({
-            user: user.id,
-            plan: productKey,
-            paystack_reference: res.reference,
-            expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
-            active: true,
-          })
-          toast.success(`✅ ${product.name} unlocked!`)
-          setPurchases(prev => [...prev, { plan: productKey }])
+    if (!product) return toast.error('This product is unavailable.')
+    if (purchaseLoading) return toast('Checking your purchase history…')
+    if (purchaseError) return toast.error('Could not check your purchase history. Refresh before making another purchase.')
+    if (hasPurchased(productKey) && !['cv_download', 'cover_letter', 'bundle'].includes(productKey)) {
+      return toast('You already have an active purchase for this product.')
+    }
+    if (!PAYSTACK_PUBLIC_KEY || !window.PaystackPop?.setup) {
+      return toast.error('The payment service is unavailable. Please try again later.')
+    }
 
-          // If CV or bundle download, trigger print
-          if (['cv_download','bundle'].includes(productKey)) {
-            setTimeout(() => {
-              toast('Opening your CV for printing…', { icon: '🖨️' })
-              window.dispatchEvent(new CustomEvent('kk_print_cv'))
-            }, 1200)
+    setLoading(productKey)
+    try {
+      const handler = window.PaystackPop.setup({
+        key: PAYSTACK_PUBLIC_KEY,
+        email: user.email,
+        amount: product.amount,
+        currency: 'KES',
+        ref: createPaymentReference(productKey, user.id),
+        callback: async response => {
+          let verified = false
+          try {
+            await verifyPurchase(response.reference, productKey)
+            verified = true
+            toast.success(`Payment verified — ${product.name} unlocked!`)
+            const latest = await pb.collection('kk_subscriptions').getList(1, 100, {
+              filter: `user = "${user.id}"`, sort: '-created',
+            })
+            setPurchases(latest.items)
+            setPurchaseError(false)
+          } catch (error) {
+            if (verified) {
+              setPurchaseError(true)
+              toast.error('Payment is verified. Refresh the page to reload your purchase access.')
+            } else {
+              toast.error(error.message || 'Payment verification is pending. Contact support if you were charged.')
+            }
+          } finally {
+            setLoading(null)
           }
-        } catch {
-          toast.error('Payment received but activation failed. Email hello@kazikit.co.ke')
-        } finally { setLoading(null) }
-      },
-      onClose: () => { toast('Payment cancelled'); setLoading(null) },
-    })
-    handler?.openIframe()
+
+          if (verified && ['cv_download', 'bundle', 'full_kit'].includes(productKey)) {
+            toast('Your CV download is unlocked. Opening the CV Builder…', { icon: '🖨️' })
+            window.setTimeout(() => navigate('/cv'), 700)
+          }
+        },
+        onClose: () => { toast('Payment cancelled'); setLoading(null) },
+      })
+      if (!handler?.openIframe) throw new Error('The payment window could not be opened.')
+      handler.openIframe()
+    } catch (error) {
+      setLoading(null)
+      toast.error(error.message || 'The payment service could not be opened.')
+    }
   }
 
   const productList = [
@@ -74,23 +104,17 @@ export default function Upgrade() {
       <div className="page-title">Buy What You Need</div>
       <p className="page-sub">No subscription. No monthly charge. Pay once for exactly what you need.</p>
 
-      {/* Test mode */}
-      <div style={{ background: 'var(--amber-light)', border: '1px solid #E8C080', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 20, display: 'flex', gap: 10 }}>
-        <span style={{ fontSize: 18 }}>🧪</span>
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--amber)', marginBottom: 2 }}>TEST MODE — no real money charged</div>
-          <p style={{ fontSize: 12, color: '#7A5020' }}>Test card: <strong>4084 0840 8408 4081</strong> · Any future expiry · CVV: 408 · PIN: 0000</p>
-        </div>
-      </div>
-
       {/* Free reminder */}
-      <div style={{ background: 'var(--green-light)', border: '1px solid #A8D5B8', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 24, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ background: 'var(--green-light)', border: '1px solid #D5DEDA', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 24, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 18 }}>✅</span>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--green)' }}>These are always free for you</div>
-          <div style={{ fontSize: 12, color: '#1D4A2B', marginTop: 2 }}>Build & edit your CV · Live preview · Track 5 applications · Dashboard · Basic interview questions</div>
+          <div style={{ fontSize: 12, color: '#0B3B32', marginTop: 2 }}>Build & edit your CV · Live preview · Track 5 applications · Dashboard · Basic interview questions</div>
         </div>
       </div>
+
+      {purchaseLoading && <p style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 16 }}>Checking your purchase access…</p>}
+      {purchaseError && <p role="alert" style={{ fontSize: 12, color: 'var(--danger, #A33)', marginBottom: 16 }}>We could not verify your purchase history. Refresh this page before purchasing to avoid duplicate charges.</p>}
 
       {/* Purchase history */}
       {purchases.length > 0 && (
@@ -99,7 +123,7 @@ export default function Upgrade() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {purchases.map((p, i) => (
               <span key={i} style={{ background: 'var(--green-light)', color: 'var(--green)', fontSize: 12, fontWeight: 600, padding: '4px 12px', borderRadius: 20 }}>
-                ✓ {PRODUCTS[p.plan]?.name || p.plan}
+                {hasActivePlan([p], [p.plan]) ? '✓' : '⌛'} {PRODUCTS[p.plan]?.name || p.plan} · {hasActivePlan([p], [p.plan]) ? 'Active' : 'Expired/inactive'}
               </span>
             ))}
           </div>
@@ -142,24 +166,24 @@ export default function Upgrade() {
               )}
 
               {product.key === 'interview_prep' && purchased && (
-                <div style={{ background: 'var(--green-light)', border: '1px solid #A8D5B8', borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12, color: 'var(--green)', fontWeight: 600 }}>
+                <div style={{ background: 'var(--green-light)', border: '1px solid #D5DEDA', borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12, color: 'var(--green)', fontWeight: 600 }}>
                   ✅ Unlocked — full access active
                 </div>
               )}
 
               <button
                 onClick={() => pay(product.key)}
-                disabled={isLoading || (purchased && !product.canRepurchase)}
+                disabled={isLoading || purchaseLoading || purchaseError || (purchased && !product.canRepurchase)}
                 style={{
                   width: '100%', padding: 12, borderRadius: 8, border: 'none',
                   background: purchased && !product.canRepurchase ? 'rgba(255,255,255,0.2)' : isFeatured ? 'var(--amber)' : 'var(--green)',
                   color: 'white', fontSize: 14, fontWeight: 700,
-                  cursor: isLoading || (purchased && !product.canRepurchase) ? 'default' : 'pointer',
+                  cursor: isLoading || purchaseLoading || purchaseError || (purchased && !product.canRepurchase) ? 'default' : 'pointer',
                   fontFamily: 'inherit', opacity: isLoading ? 0.7 : 1,
                   transition: 'opacity 0.15s',
                 }}
               >
-                {isLoading ? 'Opening payment...'
+                {purchaseLoading ? 'Checking purchases…' : purchaseError ? 'Refresh to retry' : isLoading ? 'Opening payment...'
                   : purchased && !product.canRepurchase ? `✓ Already purchased`
                   : product.canRepurchase && purchases.some(p => p.plan === product.key) ? `Download again — Ksh ${product.price}`
                   : `Pay Ksh ${product.price} →`}
@@ -172,23 +196,12 @@ export default function Upgrade() {
         })}
       </div>
 
-      {/* Price context */}
+      {/* Pricing clarity */}
       <div style={{ marginTop: 28, maxWidth: 860, background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 12, padding: '16px 18px' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>💡 How KaziKit compares to alternatives</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8, fontSize: 13 }}>
-          {[
-            { label: 'Careergo (AI CV)', cost: 'Ksh 30', note: 'No tracker, no prep, AI-generated' },
-            { label: 'KaziKit CV', cost: 'Ksh 70', note: '9 sections, EA-specific, you write it', green: true },
-            { label: 'Human CV writer', cost: 'Ksh 1,000+', note: '2-5 day wait' },
-            { label: 'Interview coaching', cost: 'Ksh 2,000+', note: '1 session only' },
-          ].map(c => (
-            <div key={c.label} style={{ background: c.green ? 'var(--green-light)' : 'var(--surface)', border: `1px solid ${c.green ? 'var(--green)' : 'var(--border)'}`, borderRadius: 8, padding: '10px 12px' }}>
-              <div style={{ fontWeight: 700, color: c.green ? 'var(--green)' : 'var(--text)', marginBottom: 2 }}>{c.cost}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: c.green ? '#1D4A2B' : 'var(--text2)' }}>{c.label}</div>
-              <div style={{ fontSize: 11, color: c.green ? '#2D7A3E' : 'var(--text3)' }}>{c.note}</div>
-            </div>
-          ))}
-        </div>
+        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>Simple, one-time pricing</div>
+        <p style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.7 }}>
+          Build and edit your CV for free. Choose a one-time purchase only when you need a downloadable document, a cover letter or expanded interview preparation. No recurring subscription is shown at checkout.
+        </p>
       </div>
     </div>
   )
