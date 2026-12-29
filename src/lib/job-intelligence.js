@@ -61,8 +61,9 @@ export function checkJobCountryEligibility(job = {}, country = '') {
   if (restrictions.length && restrictions.some(item => REGION_TERMS.test(item))) {
     return { status: 'unclear', label: 'Regional restriction needs checking', detail: 'The source gives a broad region rather than a country-by-country list. Check the original listing for your country.' };
   }
-  if (restrictions.length && restrictions.some(item => /\b(only|must be based|residents of|eligible in|located in)\b/i.test(item))) {
-    return { status: 'restricted', label: 'Country not in stated restriction', detail: `The source states a geographic restriction that does not name ${requestedCountry}. Treat this as potentially ineligible and confirm with the employer.` };
+  const explicitLimits = evidence.filter(item => /\\b(only|must be based|residents of|eligible in|located in|based in)\\b/i.test(item));
+  if (explicitLimits.length) {
+    return { status: 'restricted', label: 'Country not in stated restriction', detail: `The source states a geographic restriction (${explicitLimits.join('; ')}) that does not name ${requestedCountry}. Treat this as potentially ineligible and confirm with the employer.` };
   }
   if (WORLDWIDE_TERMS.test(evidence.join(' '))) {
     return { status: 'worldwide', label: 'Worldwide stated', detail: 'The source says worldwide or anywhere, but this is not a guarantee. Confirm exclusions, work authorisation and time-zone requirements.' };
