@@ -37,6 +37,9 @@ test('Find Jobs loads saved jobs and alerts for the signed-in account only', asy
       }],
     }))
   })
+  await page.route('https://fieldtrack-kenya.fly.dev/api/collections/kk_users/auth-refresh', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ token: 'test-session-token', record: { id: 'jobs_user_001', email: 'jobs@example.com' } }) }),
+  )
   await page.goto('/jobs')
 
   await expect(page.getByText('Find remote jobs', { exact: true })).toBeVisible()
