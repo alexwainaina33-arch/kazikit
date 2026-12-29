@@ -15,7 +15,14 @@ const empty = { name:'', company:'', role:'', type:'Recruiter', email:'', phone:
 function loadContacts(key) {
   try {
     const raw = window.localStorage.getItem(key) || '[]'
-    return normalizeProfessionalContacts(JSON.parse(raw))
+    const parsed = JSON.parse(raw)
+    const normalized = normalizeProfessionalContacts(parsed)
+    // Migrate the exact account key at the point it is read. This also handles
+    // auth restoration where the first render used the guest key.
+    if (JSON.stringify(parsed) !== JSON.stringify(normalized)) {
+      window.localStorage.setItem(key, JSON.stringify(normalized))
+    }
+    return normalized
   } catch { return [] }
 }
 
@@ -24,23 +31,16 @@ export default function ProfessionalContacts() {
   const [searchParams] = useSearchParams()
   const storageKey = useMemo(() => `kazikit-professional-contacts:${user?.id || 'guest'}`, [user?.id])
   const [contactStore, setContactStore] = useState(() => ({ key: storageKey, items: loadContacts(storageKey) }))
-  // Resolve the current account's records during render, but never persist
-  // another account's stale state under the newly resolved account key.
+  // Resolve account-scoped records during render so an auth transition cannot
+  // briefly display or overwrite the previous guest/account's contacts.
   const contacts = useMemo(
     () => contactStore.key === storageKey ? contactStore.items : loadContacts(storageKey),
     [contactStore, storageKey],
   )
 
   useEffect(() => {
-    // Run migration against the resolved account key itself. The initial state
-    // may have been created for the guest key before auth restoration; normalise
-    // and persist the account's stored legacy data when that key becomes active.
-    const normalized = loadContacts(storageKey)
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(normalized))
-    } catch {
-      // Keep the normalised records available in memory if storage is full.
-    }
+    // Re-read after auth restoration; loadContacts performs idempotent migration.
+    loadContacts(storageKey)
   }, [storageKey])
   const [templateKind, setTemplateKind] = useState('application_follow_up')
   const [messageDraft, setMessageDraft] = useState('')
